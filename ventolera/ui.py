@@ -6,10 +6,11 @@ no cubre y los componentes que se repiten.
 """
 
 import re
+from datetime import datetime
 
 import streamlit as st
 
-from ventolera import datos
+from ventolera import config, datos
 
 LOGO = "static/logo.svg"
 LOGO_CLARO = "static/logo_claro.svg"   # para fondos oscuros
@@ -128,6 +129,11 @@ def url_imagen(s3_key):
     vuelve a descargar la imagen. La guardo 10 minutos; caduca a los 15.
     """
     return datos.url_firmada(s3_key)
+
+
+def fecha_local(iso):
+    """Fecha ISO en UTC -> "19/12/2026 00:14" en hora de Madrid."""
+    return datetime.fromisoformat(iso).astimezone(config.ZONA_HORARIA).strftime("%d/%m/%Y %H:%M")
 
 
 def iniciales(nombre):

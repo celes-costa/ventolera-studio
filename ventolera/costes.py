@@ -52,3 +52,47 @@ def formato_usd(cantidad):
 
 def formato_segundos(segundos):
     return f"{segundos:.1f}".replace(".", ",") + " s"
+
+
+
+# Modelos de texto: precio por token en USD, de la Price List API (18/12/2026).
+# El razonamiento de Claude cuenta como salida. Cuál se usa lo deciden
+# MODELO_TEXTO y REGION_TEXTO (config.py), para poder cambiarlo con un secreto.
+# "esfuerzo" indica si el modelo acepta output_config.effort.
+MODELOS_TEXTO = {
+    # Londres, sin perfil (el que usa la app, ver I14 y D20).
+    "anthropic.claude-haiku-5-5": {
+        "nombre": "Claude Haiku 5.5",
+        "entrada": 0.11 / 1_000_000,
+        "salida": 0.55 / 1_000_000,
+        "esfuerzo": True,
+    },
+    # Perfil de EE. UU. desde Oregón: misma tarifa, pero esta cuenta no tiene acceso.
+    "us.anthropic.claude-haiku-5-5": {
+        "nombre": "Claude Haiku 5.5",
+        "entrada": 0.11 / 1_000_000,
+        "salida": 0.55 / 1_000_000,
+        "esfuerzo": True,
+    },
+    # Alternativa que sí funciona desde Oregón: modelo anterior, 10 veces más caro.
+    "us.anthropic.claude-haiku-4-5-20251001-v1:0": {
+        "nombre": "Claude Haiku 4.5",
+        "entrada": 1.10 / 1_000_000,
+        "salida": 5.50 / 1_000_000,
+        "esfuerzo": False,
+    },
+}
+
+
+def nombre_modelo_texto(model_id):
+    if model_id == MODELO_SIMULADO:
+        return "texto simulado"
+    return MODELOS_TEXTO.get(model_id, {}).get("nombre", model_id)
+
+
+def coste_texto(model_id, tokens_entrada, tokens_salida):
+    """Coste de una edición de texto. Una edición simulada no cuesta nada."""
+    if model_id == MODELO_SIMULADO:
+        return 0.0
+    precio = MODELOS_TEXTO[model_id]
+    return round(tokens_entrada * precio["entrada"] + tokens_salida * precio["salida"], 6)

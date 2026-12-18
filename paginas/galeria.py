@@ -6,11 +6,10 @@ caducan a los 15 minutos, así que el enlace no sirve si se comparte fuera.
 """
 
 import html
-from datetime import datetime
 
 import streamlit as st
 
-from ventolera import auth, config, costes, datos, estilos, ui
+from ventolera import auth, costes, datos, estilos, ui
 from ventolera.ui import escapar_md
 from ventolera.permisos import puede
 
@@ -23,10 +22,6 @@ if not puede(usuario["rol"], "ver_galeria"):
     st.stop()
 
 
-def fecha_local(iso):
-    return datetime.fromisoformat(iso).astimezone(config.ZONA_HORARIA).strftime("%d/%m/%Y %H:%M")
-
-
 @st.dialog("Detalle de la pieza", width="large")
 def ver_detalle(imagen):
     """Ventana con la imagen en grande, sus datos y la descarga."""
@@ -35,7 +30,7 @@ def ver_detalle(imagen):
     with datos_pieza:
         ui.etiqueta_estado(imagen["estado"])
         st.markdown(f"**{escapar_md(imagen['descripcion'])}**")
-        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {fecha_local(imagen['fecha'])}")
+        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
         st.markdown(
             f"**Modelo:** {escapar_md(imagen['modelo_nombre'])}  \n"
             f"**Estilo:** {estilos.ESTILOS[imagen['estilo']]['nombre']}  \n"
@@ -103,7 +98,7 @@ for n, imagen in enumerate(visibles):
         # Título en una línea con puntos suspensivos; el texto completo, al pasar el ratón.
         st.html(f'<p class="vs-titulo" title="{html.escape(imagen["descripcion"])}">'
                 f'{html.escape(imagen["titulo"])}</p>')
-        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {fecha_local(imagen['fecha'])}")
+        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
             ui.etiqueta_estado(imagen["estado"])
             st.space("stretch")

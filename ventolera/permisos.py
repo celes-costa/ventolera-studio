@@ -19,6 +19,7 @@ MATRIZ = {
     "generar_imagen": {"administrador", "disenador"},
     "ver_galeria": {"administrador", "disenador", "redactor", "aprobador"},
     "descargar": {"administrador", "disenador", "redactor", "aprobador"},
+    "ver_textos": {"administrador", "disenador", "redactor", "aprobador"},
     "editar_texto": {"administrador", "redactor"},
     "comentar": {"administrador", "disenador", "redactor", "aprobador"},
     "enviar_a_revision": {"administrador", "disenador", "redactor"},

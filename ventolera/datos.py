@@ -2,7 +2,8 @@
 
 Tablas (las crea scripts/crear_tablas.py):
 - usuarios: una fila por usuario, con el hash bcrypt de la contraseña y el rol.
-- activos: una fila por pieza (de momento, imágenes) con sus metadatos.
+- activos: una fila por pieza (imagen o texto) con sus metadatos.
+- versiones: una fila por versión de cada texto (clave: activo_id + version).
 - eventos: registro de auditoría y de costes, agrupado por día.
 
 Las imágenes van al bucket privado de S3, que cifra cada objeto con SSE-KMS
@@ -88,6 +89,11 @@ def eventos_del_dia(dia=None):
             return eventos
 
 
+def gasto_del_dia(eventos):
+    """Suma el coste de todas las llamadas a Bedrock de una lista de eventos."""
+    return sum(float(e.get("coste_usd", 0)) for e in eventos)
+
+
 def imagenes_generadas_hoy(usuario):
     """Imágenes reales (no simuladas) que ha generado el usuario hoy."""
     return sum(
@@ -151,28 +157,32 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
     return activo
 
 
-def listar_imagenes():
-    """Todas las imágenes, de la más nueva a la más antigua.
+def _listar_activos(tipo, orden="fecha"):
+    """Todos los activos de un tipo, del más reciente al más antiguo.
 
     Uso Scan porque en el prototipo hay pocos cientos de piezas. Con miles,
     haría falta un índice secundario por tipo y fecha (ver DECISIONES.md).
     """
-    imagenes, inicio = [], None
+    activos, inicio = [], None
     while True:
         parametros = {
             "TableName": config.tabla("activos"),
             "FilterExpression": "#tipo = :t",
             "ExpressionAttributeNames": {"#tipo": "tipo"},
-            "ExpressionAttributeValues": {":t": {"S": "imagen"}},
+            "ExpressionAttributeValues": {":t": {"S": tipo}},
         }
         if inicio:
             parametros["ExclusiveStartKey"] = inicio
         respuesta = aws.dynamodb().scan(**parametros)
-        imagenes += [aws.de_dynamo(i) for i in respuesta["Items"]]
+        activos += [aws.de_dynamo(i) for i in respuesta["Items"]]
         inicio = respuesta.get("LastEvaluatedKey")
         if not inicio:
             break
-    return sorted(imagenes, key=lambda a: a["fecha"], reverse=True)
+    return sorted(activos, key=lambda a: a.get(orden, a["fecha"]), reverse=True)
+
+
+def listar_imagenes():
+    return _listar_activos("imagen")
 
 
 def url_firmada(s3_key, nombre_descarga=None):
@@ -184,3 +194,104 @@ def url_firmada(s3_key, nombre_descarga=None):
         "get_object", Params=parametros, ExpiresIn=config.CADUCIDAD_URL_SEGUNDOS
     )
 
+
+
+# --- Textos (bloque 2) ---------------------------------------------------------
+
+
+class Conflicto(Exception):
+    """Otra persona guardó una versión nueva del mismo texto mientras tanto."""
+
+
+def obtener_activo(activo_id):
+    respuesta = aws.dynamodb().get_item(
+        TableName=config.tabla("activos"), Key={"activo_id": {"S": activo_id}})
+    item = respuesta.get("Item")
+    return aws.de_dynamo(item) if item else None
+
+
+def listar_textos():
+    """Todos los textos, primero los que se han tocado hace menos."""
+    return _listar_activos("texto", orden="actualizado")
+
+
+def listar_versiones(activo_id):
+    """Versiones de un texto, de la más nueva a la más antigua."""
+    versiones, inicio = [], None
+    while True:
+        parametros = {
+            "TableName": config.tabla("versiones"),
+            "KeyConditionExpression": "activo_id = :a",
+            "ExpressionAttributeValues": {":a": {"S": activo_id}},
+            "ScanIndexForward": False,
+        }
+        if inicio:
+            parametros["ExclusiveStartKey"] = inicio
+        respuesta = aws.dynamodb().query(**parametros)
+        versiones += [aws.de_dynamo(i) for i in respuesta["Items"]]
+        inicio = respuesta.get("LastEvaluatedKey")
+        if not inicio:
+            return versiones
+
+
+def crear_texto(usuario, titulo, cliente, texto, marcas=()):
+    """Crea el texto con su v1. Devuelve el activo."""
+    exigir(usuario, "editar_texto")
+    from ventolera import textos   # import local: textos no depende de datos
+
+    fecha = ahora_utc()
+    activo = {
+        "activo_id": uuid.uuid4().hex,
+        "tipo": "texto",
+        "titulo": titulo.strip(),
+        "cliente": cliente.strip(),
+        "marcas": [m.strip() for m in marcas if m.strip()],
+        "autor": usuario["usuario"],
+        "autor_nombre": usuario["nombre"],
+        "fecha": fecha,
+        "actualizado": fecha,
+        "estado": "borrador",
+        "version_actual": 1,
+        "texto_actual": texto.strip(),
+    }
+    aws.dynamodb().put_item(TableName=config.tabla("activos"), Item=aws.a_dynamo(activo))
+    version = textos.nueva_version(0, texto, "inicial", usuario)
+    _escribir_version(activo["activo_id"], version, fecha)
+    registrar_evento(usuario["usuario"], "texto_creado", activo_id=activo["activo_id"])
+    return activo
+
+
+def guardar_version(usuario, activo_id, version):
+    """Guarda una versión preparada con textos.nueva_version (R6, R7).
+
+    Bloqueo optimista: la versión N+1 solo se escribe si no existe todavía. Si
+    dos personas aceptan cambios a la vez sobre la misma versión, la segunda
+    recibe Conflicto y no pisa a la primera.
+    """
+    exigir(usuario, "editar_texto")
+    fecha = ahora_utc()
+    _escribir_version(activo_id, version, fecha)
+    aws.dynamodb().update_item(
+        TableName=config.tabla("activos"),
+        Key={"activo_id": {"S": activo_id}},
+        UpdateExpression="SET version_actual = :v, texto_actual = :t, actualizado = :f",
+        # Por si una escritura más antigua llegara tarde: nunca hacia atrás.
+        ConditionExpression="version_actual < :v",
+        ExpressionAttributeValues=aws.a_dynamo(
+            {":v": version["version"], ":t": version["texto"], ":f": fecha}),
+    )
+    registrar_evento(usuario["usuario"], "version_guardada", activo_id=activo_id,
+                     version=version["version"], origen=version["origen"])
+    return version
+
+
+def _escribir_version(activo_id, version, fecha):
+    item = {"activo_id": activo_id, "fecha": fecha, **version}
+    try:
+        aws.dynamodb().put_item(
+            TableName=config.tabla("versiones"),
+            Item=aws.a_dynamo(item),
+            ConditionExpression="attribute_not_exists(version)",
+        )
+    except aws.dynamodb().exceptions.ConditionalCheckFailedException as error:
+        raise Conflicto(f"Ya existe la versión {version['version']}.") from error

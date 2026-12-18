@@ -30,6 +30,12 @@ def bedrock():
 
 
 @lru_cache
+def bedrock_texto():
+    """Cliente de Bedrock para Claude, que puede estar en otra región (I14)."""
+    return boto3.client("bedrock-runtime", region_name=config.REGION_TEXTO, config=_REINTENTOS)
+
+
+@lru_cache
 def dynamodb():
     return boto3.client("dynamodb", region_name=config.REGION)
 

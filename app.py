@@ -26,6 +26,9 @@ paginas = [st.Page("paginas/inicio.py", title="Inicio", icon=":material/home:", 
 if puede(rol, "generar_imagen"):
     paginas.append(st.Page("paginas/generar.py", title="Generar imagen",
                            icon=":material/auto_awesome:", url_path="generar"))
+if puede(rol, "ver_textos"):
+    paginas.append(st.Page("paginas/textos.py", title="Textos",
+                           icon=":material/edit_note:", url_path="textos"))
 if puede(rol, "ver_galeria"):
     paginas.append(st.Page("paginas/galeria.py", title="Galería",
                            icon=":material/photo_library:", url_path="galeria"))

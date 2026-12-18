@@ -35,13 +35,16 @@ else:
     load_dotenv()
 
 REGION = os.getenv("AWS_DEFAULT_REGION", "us-west-2")
-PERFIL_HAIKU = os.getenv("PERFIL_HAIKU", "us.anthropic.claude-haiku-5-5")
+# Claude Haiku 5.5 se llama en Londres sin perfil: esta cuenta no tiene acceso
+# con el perfil de EE. UU. (ITERACIONES.md, I14).
+PERFIL_HAIKU = os.getenv("MODELO_TEXTO", "anthropic.claude-haiku-5-5")
+REGION_TEXTO = os.getenv("REGION_TEXTO", "eu-west-2")
 
 # Precios de la lista oficial de AWS (us-west-2, consultada el 18/12/2026).
 ESTRUCTURA = "us.stability.stable-image-control-structure-v1:0"
 GUIA = "us.stability.stable-image-style-guide-v1:0"
 PRECIO_IMAGEN = {ESTRUCTURA: 0.07, GUIA: 0.07}
-PRECIO_HAIKU_ENTRADA = 0.11 / 1_000_000  # USD por token, perfil US
+PRECIO_HAIKU_ENTRADA = 0.11 / 1_000_000  # USD por token, Londres (igual que el perfil US)
 PRECIO_HAIKU_SALIDA = 0.55 / 1_000_000   # el razonamiento cuenta como salida
 
 PROMPT_IMAGEN = (
@@ -176,14 +179,15 @@ def main():
     else:
         print("  No se prueba: la imagen 1 fallo.")
     print("3. Claude Haiku 5.5, esfuerzo por defecto")
-    corregir_texto(bedrock, "haiku_esfuerzo_defecto")
+    bedrock_texto = boto3.client("bedrock-runtime", region_name=REGION_TEXTO)
+    corregir_texto(bedrock_texto, "haiku_esfuerzo_defecto")
     print("4. Claude Haiku 5.5, esfuerzo bajo")
-    corregir_texto(bedrock, "haiku_esfuerzo_bajo",
+    corregir_texto(bedrock_texto, "haiku_esfuerzo_bajo",
                    {"output_config": {"effort": "low"}})
 
     informe = {
         "fecha": datetime.now().isoformat(timespec="seconds"),
-        "region": REGION, "perfil_haiku": PERFIL_HAIKU, "resultados": resultados,
+        "region": REGION, "region_texto": REGION_TEXTO, "perfil_haiku": PERFIL_HAIKU, "resultados": resultados,
         "coste_total_usd": round(sum(r.get("coste_usd", 0) for r in resultados), 6),
     }
     ruta = SALIDA / "informe.json"

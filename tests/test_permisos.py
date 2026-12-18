@@ -10,6 +10,7 @@ ESPERADO = {
     "generar_imagen": {"administrador", "disenador"},
     "ver_galeria": set(ROLES),
     "descargar": set(ROLES),
+    "ver_textos": set(ROLES),
     "editar_texto": {"administrador", "redactor"},
     "comentar": set(ROLES),
     "enviar_a_revision": {"administrador", "disenador", "redactor"},

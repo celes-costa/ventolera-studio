@@ -26,12 +26,15 @@ with st.container(key="hero"):
                     "Mientras tanto, puedes repasar la galería.")
     else:
         st.markdown(f"# Hola, {ui.escapar_md(nombre_pila)}")
-        st.markdown("Desde aquí podrás corregir y adaptar textos con Claude. "
-                    "La edición de textos llega en el siguiente bloque; ya puedes ver la galería.")
+        st.markdown("Pega un texto y pide a Claude que lo resuma, lo amplíe, lo corrija o "
+                    "proponga variaciones. Tú decides qué cambios se quedan.")
     with st.container(horizontal=True, gap="small"):
         if puede(rol, "generar_imagen") and st.button(
                 "Generar imagen", icon=":material/auto_awesome:", key="hero_generar"):
             st.switch_page("paginas/generar.py")
+        if puede(rol, "editar_texto") and st.button(
+                "Editar textos", icon=":material/edit_note:", key="hero_textos"):
+            st.switch_page("paginas/textos.py")
         if st.button("Ver la galería", icon=":material/photo_library:", key="hero_galeria"):
             st.switch_page("paginas/galeria.py")
 
@@ -55,7 +58,7 @@ cifras.append(("Piezas en la galería", len(imagenes), None))
 cifras.append(("En revisión", sum(1 for i in imagenes if i["estado"] == "en_revision"),
                "Se llenará cuando esté el flujo de aprobación."))
 if puede(rol, "ver_costes"):
-    gasto = sum(float(e.get("coste_usd", 0)) for e in generadas_hoy)
+    gasto = datos.gasto_del_dia(eventos_hoy)
     cifras.append(("Gasto en IA hoy", costes.formato_usd(gasto), "Suma de las llamadas de hoy."))
 
 for columna, (etiqueta, valor, ayuda) in zip(st.columns(len(cifras)), cifras):
@@ -77,6 +80,7 @@ if imagenes:
 # --- Permisos --------------------------------------------------------------------
 nombres = {
     "generar_imagen": "Generar imágenes",
+    "ver_textos": "Leer los textos y su historial",
     "ver_galeria": "Ver la galería",
     "descargar": "Descargar imágenes",
     "editar_texto": "Editar textos con Claude",
@@ -86,7 +90,7 @@ nombres = {
     "ver_costes": "Ver el panel de costes",
     "gestionar_usuarios": "Gestionar usuarios",
 }
-disponibles = {"generar_imagen", "ver_galeria", "descargar"}
+disponibles = {"generar_imagen", "ver_galeria", "descargar", "ver_textos", "editar_texto"}
 with st.expander(f"Qué puedes hacer como {ROLES[rol]}", icon=":material/badge:"):
     lineas = []
     for accion, roles in MATRIZ.items():
