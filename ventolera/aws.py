@@ -5,6 +5,7 @@ sesiones de Streamlit sin problemas de hilos. Se crean una sola vez por
 proceso. Las credenciales las busca boto3 en las variables de entorno.
 """
 
+import os
 from decimal import Decimal
 from functools import lru_cache
 
@@ -35,9 +36,16 @@ def dynamodb():
 
 @lru_cache
 def s3():
-    # Firma v4: es la que exige S3 para objetos cifrados con KMS.
+    # Firma v4 (la que exige S3 para objetos cifrados con KMS) y endpoint de la
+    # región. Sin endpoint regional, las URL prefirmadas salen con el genérico
+    # s3.amazonaws.com, que en un bucket recién creado redirige a Oregón y la
+    # firma deja de valer: la imagen no carga (ITERACIONES.md, I7).
+    endpoint = None if os.getenv("AWS_ENDPOINT_URL") else f"https://s3.{config.REGION}.amazonaws.com"
     return boto3.client(
-        "s3", region_name=config.REGION, config=Config(signature_version="s3v4")
+        "s3",
+        region_name=config.REGION,
+        endpoint_url=endpoint,
+        config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}),
     )
 
 

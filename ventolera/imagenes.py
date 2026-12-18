@@ -8,6 +8,7 @@ gastar dinero.
 import base64
 import io
 import json
+import random
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -179,7 +180,8 @@ def _simular(cuerpo):
     imagen.save(salida, format="PNG")
     return Resultado(
         png=salida.getvalue(),
-        semilla=cuerpo["seed"] or 1234,
+        # Como el modelo real: con semilla 0 elige una al azar y la devuelve.
+        semilla=cuerpo["seed"] or random.randint(1, SEMILLA_MAX),
         segundos=0.0,
         model_id=costes.MODELO_SIMULADO,
         coste_usd=0.0,

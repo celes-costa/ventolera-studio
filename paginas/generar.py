@@ -59,8 +59,10 @@ with col_formulario:
         aspecto = c2.selectbox("Formato", list(imagenes.ASPECTOS),
                                format_func=lambda a: imagenes.ASPECTOS[a])
         semilla = c1.number_input(
-            "Semilla", min_value=0, max_value=imagenes.SEMILLA_MAX, value=0, step=1,
-            help="0 = aleatoria. Con la misma descripción, estilo y semilla sale la misma imagen.",
+            "Semilla (0 = al azar)", min_value=0, max_value=imagenes.SEMILLA_MAX, step=1,
+            key="semilla",
+            help="Con 0 el modelo elige una semilla al azar y te la enseña con el resultado. "
+                 "Con la misma descripción, estilo y semilla sale la misma imagen.",
         )
         negativo = c2.text_input("Prompt negativo", placeholder="texto, logotipos, personas",
                                  help="Lo que no quieres que aparezca. Mejor en inglés.")
@@ -88,6 +90,7 @@ if enviado:
             activo = datos.guardar_imagen(
                 usuario, resultado, descripcion=descripcion, estilo=estilo,
                 aspecto=aspecto, modelo_nombre=nombre_modelo,
+                semilla_aleatoria=int(semilla) == 0,
             )
             st.session_state["ultima_imagen"] = {"png": resultado.png, "activo": activo}
     except ValueError as e:
@@ -115,11 +118,16 @@ with col_resultado:
             "Descargar PNG", ultima["png"], file_name=f"ventolera_{activo['activo_id'][:8]}.png",
             mime="image/png", icon=":material/download:",
         )
+        al_azar = " (elegida al azar)" if activo.get("semilla_aleatoria") else ""
         st.caption(
             f"{activo['modelo_nombre']} · {estilos.ESTILOS[activo['estilo']]['nombre']} · "
-            f"semilla {activo['semilla']} · {costes.formato_segundos(activo['segundos'])} · "
+            f"semilla {activo['semilla']}{al_azar} · {costes.formato_segundos(activo['segundos'])} · "
             f"{costes.formato_usd(activo['coste_usd'])}. Guardada en la galería como borrador."
         )
+        if activo.get("semilla_aleatoria"):
+            # Copia la semilla al formulario para repetir la imagen o probar otro estilo.
+            st.button("Usar esta semilla", icon=":material/replay:", type="tertiary",
+                      on_click=lambda s=activo["semilla"]: st.session_state.update(semilla=s))
         with st.expander("Prompt enviado al modelo"):
             st.code(activo["prompt_modelo"], language=None, wrap_lines=True)
             st.write("**Prompt negativo:**")

@@ -149,7 +149,7 @@ Las acciones de textos, comentarios, revisión y costes llegan en los bloques 2 
 | R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico pendiente | Código listo |
 | R3 | `paginas/galeria.py`, `datos.url_firmada` | Captura; prueba de URL caducada pendiente | Código listo |
 | R4-R7, R9 | Bloques 2 y 3 | | Pendiente |
-| R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (36 celdas) | Hecho para imágenes |
+| R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (36 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png) | Hecho para imágenes |
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); resto de capturas de AWS pendientes | Parcial |
 | R11 | Metadatos "Generado con IA" en cada PNG | `tests/test_imagenes.py` | Parcial |
 | R12, R13, R14 | Bloques 4 y 5 | | Pendiente |
