@@ -9,6 +9,7 @@ Problemas que encontramos, por qué pasaron, cómo los resolvimos y dónde está
 | I3 | 18/12/2026 | Al recargar la página en el navegador se vuelve a pedir el usuario y la contraseña | Streamlit guarda la sesión por conexión: una recarga abre una sesión nueva | Lo aceptamos en el prototipo y se explica en la demo. Mantener la sesión exigiría una cookie firmada o un proveedor de identidad (paso a producción) | Prueba en el navegador del 18/12 |
 | I4 | 18/12/2026 | En las pruebas locales la app intentaba conectarse a `data.streamlit.io` | Streamlit envía estadísticas de uso por defecto | `gatherUsageStats = false` en `.streamlit/config.toml`: la app no manda datos a terceros que no sean AWS | Commit del bloque 1 |
 | I5 | 18/12/2026 | Los títulos de la galería se cortaban a mitad de palabra | Recortaba la descripción a 80 caracteres sin mirar los espacios | Recorte por palabras completas con puntos suspensivos | Captura de la galería |
+| I6 | 18/12/2026 | En CloudShell, `pip3 install --user bcrypt` falla: "User site-packages are not visible in this virtualenv" | El Python de CloudShell corre dentro de un entorno virtual, donde `--user` no se admite | Instalar con `pip3 install bcrypt` y corregir el README | Captura del error en CloudShell |
 
 ## Pruebas pendientes del bloque 1
 

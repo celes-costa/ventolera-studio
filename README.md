@@ -70,7 +70,7 @@ Entra en la consola de AWS con tu usuario administrador, comprueba arriba a la d
 git clone -b claude/project-thread-3pxz53 https://github.com/celes-costa/ventolera-studio.git
 cd ventolera-studio
 python3 scripts/crear_tablas.py
-pip3 install --user bcrypt
+pip3 install bcrypt
 ```
 
 Después crea un usuario por rol. Cada comando pide la contraseña dos veces (no se ve al escribir; mínimo 10 caracteres):
