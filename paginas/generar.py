@@ -17,59 +17,75 @@ if not puede(usuario["rol"], "generar_imagen"):
     st.error("Tu rol no permite generar imágenes.")
     st.stop()
 
-ui.cabecera("Generar imagen",
-            "Describe la pieza con detalle. La imagen se guarda en la galería como borrador.")
+FORMATOS_CORTOS = {  # etiqueta corta para los botones; la larga va en la ayuda
+    "1:1": "1:1 Post", "4:5": "4:5 Feed", "9:16": "9:16 Stories", "16:9": "16:9 Banner",
+    "3:2": "3:2 Foto", "2:3": "2:3 Cartel", "5:4": "5:4", "21:9": "21:9 Web", "9:21": "9:21",
+}
 
 usadas = datos.imagenes_generadas_hoy(usuario["usuario"])
 quedan = max(config.LIMITE_IMAGENES_DIA - usadas, 0)
-if config.SIMULAR_BEDROCK:
-    st.badge("Modo simulado: sin llamadas a Bedrock ni coste", icon=":material/science:",
-             color="violet")
-else:
-    st.badge(f"Hoy te quedan {quedan} de {config.LIMITE_IMAGENES_DIA} imágenes",
-             icon=":material/timer:", color="gray" if quedan else "red",
-             help="El límite diario protege el presupuesto de la demo.")
 
-col_formulario, col_resultado = st.columns([1, 1], gap="large")
+titulo, cupo = st.columns([3, 1.2], vertical_alignment="bottom")
+with titulo:
+    ui.cabecera("Generar imagen",
+                "Describe la pieza con detalle. Cada imagen se guarda en la galería como borrador.",
+                seccion="Estudio")
+with cupo:
+    if config.SIMULAR_BEDROCK:
+        st.badge("Modo simulado: sin Bedrock ni coste", icon=":material/science:",
+                 color="violet")
+    else:
+        st.caption(f"Hoy te quedan **{quedan} de {config.LIMITE_IMAGENES_DIA}** imágenes")
+        st.progress(usadas / config.LIMITE_IMAGENES_DIA if config.LIMITE_IMAGENES_DIA else 1.0)
 
-with col_formulario:
-    with st.form("generar"):
+col_formulario, col_resultado = st.columns([0.9, 1.1], gap="large")
+
+with col_formulario, st.container(key="tarjeta_formulario"):
+    with st.form("generar", border=False):
         descripcion = st.text_area(
             "Descripción de la imagen",
             max_chars=imagenes.MAX_CARACTERES,
-            height=140,
+            height=130,
             placeholder="Fotografía de producto de una botella de horchata artesanal "
                         "sobre una mesa de madera, luz de mañana",
             help="Cuanto más concreta (sujeto, fondo, luz, colores), mejor sale.",
         )
-        modelo = st.radio(
-            "Modelo",
-            list(costes.MODELOS_IMAGEN),
-            format_func=lambda m: (f"{costes.MODELOS_IMAGEN[m]['nombre']} · "
-                                   f"{costes.formato_usd(costes.MODELOS_IMAGEN[m]['precio_imagen'])}"),
-            captions=[m["descripcion"] for m in costes.MODELOS_IMAGEN.values()],
-        )
-        c1, c2 = st.columns(2)
-        estilo = c1.selectbox(
-            "Estilo",
-            list(estilos.ESTILOS),
-            index=list(estilos.ESTILOS).index(estilos.ESTILO_DEFECTO),
+        estilo = st.pills(
+            "Estilo", list(estilos.ESTILOS), default=estilos.ESTILO_DEFECTO,
             format_func=lambda e: estilos.ESTILOS[e]["nombre"],
         )
-        aspecto = c2.selectbox("Formato", list(imagenes.ASPECTOS),
-                               format_func=lambda a: imagenes.ASPECTOS[a])
-        semilla = c1.number_input(
-            "Semilla (0 = al azar)", min_value=0, max_value=imagenes.SEMILLA_MAX, step=1,
-            key="semilla",
-            help="Con 0 el modelo elige una semilla al azar y te la enseña con el resultado. "
-                 "Con la misma descripción, estilo y semilla sale la misma imagen.",
+        aspecto = st.pills(
+            "Formato", list(imagenes.ASPECTOS), default="1:1",
+            format_func=lambda a: FORMATOS_CORTOS[a],
+            help="  \n".join(imagenes.ASPECTOS.values()),
         )
-        negativo = c2.text_input("Prompt negativo", placeholder="texto, logotipos, personas",
-                                 help="Lo que no quieres que aparezca. Mejor en inglés.")
+        modelo = st.segmented_control(
+            "Modelo", list(costes.MODELOS_IMAGEN), default=costes.MODELO_IMAGEN_DEFECTO,
+            format_func=lambda m: (f"{costes.MODELOS_IMAGEN[m]['corto']} · "
+                                   f"{costes.formato_usd(costes.MODELOS_IMAGEN[m]['precio_imagen'])}"),
+            help="  \n".join(f"{m['nombre']}: {m['descripcion']}"
+                             for m in costes.MODELOS_IMAGEN.values()),
+            width="stretch",
+        )
+        with st.expander("Opciones avanzadas", icon=":material/tune:"):
+            semilla = st.number_input(
+                "Semilla (0 = al azar)", min_value=0, max_value=imagenes.SEMILLA_MAX, step=1,
+                key="semilla",
+                help="Con 0 el modelo elige una semilla al azar y te la enseña con el "
+                     "resultado. Con la misma descripción, estilo y semilla sale la misma imagen.",
+            )
+            negativo = st.text_input("Prompt negativo", placeholder="texto, logotipos, personas",
+                                     help="Lo que no quieres que aparezca. Mejor en inglés.")
         enviado = st.form_submit_button(
-            "Generar imagen", type="primary", icon=":material/auto_awesome:",
+            "Generar imagen", type="primary", icon=":material/auto_awesome:", width="stretch",
             disabled=quedan == 0 and not config.SIMULAR_BEDROCK,
         )
+
+# Los botones de selección se pueden desmarcar: si no hay nada marcado, uso
+# el valor por defecto en vez de dar error.
+estilo = estilo or "ninguno"
+aspecto = aspecto or "1:1"
+modelo = modelo or costes.MODELO_IMAGEN_DEFECTO
 
 if enviado:
     error = None
@@ -107,34 +123,45 @@ if enviado:
     if error:
         col_resultado.error(error, icon=":material/error:")
     else:
+        st.session_state["aviso"] = "Imagen guardada en la galería como borrador"
         st.rerun()  # actualiza el contador de imágenes que quedan
 
-with col_resultado:
+with col_resultado, st.container(key="lienzo"):
     ultima = st.session_state.get("ultima_imagen")
     if ultima:
         activo = ultima["activo"]
-        st.image(ultima["png"], caption=escapar_md(activo["titulo"]))
-        st.download_button(
-            "Descargar PNG", ultima["png"], file_name=f"ventolera_{activo['activo_id'][:8]}.png",
-            mime="image/png", icon=":material/download:",
-        )
-        al_azar = " (elegida al azar)" if activo.get("semilla_aleatoria") else ""
-        st.caption(
-            f"{activo['modelo_nombre']} · {estilos.ESTILOS[activo['estilo']]['nombre']} · "
-            f"semilla {activo['semilla']}{al_azar} · {costes.formato_segundos(activo['segundos'])} · "
-            f"{costes.formato_usd(activo['coste_usd'])}. Guardada en la galería como borrador."
-        )
-        if activo.get("semilla_aleatoria"):
-            # Copia la semilla al formulario para repetir la imagen o probar otro estilo.
-            st.button("Usar esta semilla", icon=":material/replay:", type="tertiary",
-                      on_click=lambda s=activo["semilla"]: st.session_state.update(semilla=s))
+        st.image(ultima["png"])
+        st.markdown(f"**{escapar_md(activo['titulo'])}**")
+        with st.container(horizontal=True, gap="small"):
+            st.badge(activo["modelo_nombre"], icon=":material/memory:", color="blue")
+            st.badge(estilos.ESTILOS[activo["estilo"]]["nombre"], icon=":material/palette:",
+                     color="gray")
+            al_azar = " (al azar)" if activo.get("semilla_aleatoria") else ""
+            st.badge(f"Semilla {activo['semilla']}{al_azar}", icon=":material/casino:",
+                     color="gray")
+            st.badge(f"{costes.formato_usd(activo['coste_usd'])} · "
+                     f"{costes.formato_segundos(activo['segundos'])}",
+                     icon=":material/payments:", color="gray")
+        with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+            st.download_button(
+                "Descargar PNG", ultima["png"],
+                file_name=f"ventolera_{activo['activo_id'][:8]}.png",
+                mime="image/png", icon=":material/download:",
+            )
+            if activo.get("semilla_aleatoria"):
+                # Copia la semilla al formulario para repetir la imagen o probar otro estilo.
+                st.button("Usar esta semilla", icon=":material/replay:",
+                          on_click=lambda s=activo["semilla"]: st.session_state.update(semilla=s))
+            st.page_link("paginas/galeria.py", label="Ver en la galería",
+                         icon=":material/photo_library:")
         with st.expander("Prompt enviado al modelo"):
             st.code(activo["prompt_modelo"], language=None, wrap_lines=True)
             st.write("**Prompt negativo:**")
             st.code(activo["negative_prompt"] or "(ninguno)", language=None, wrap_lines=True)
     else:
-        with st.container(border=True, height=420, horizontal_alignment="center",
-                          vertical_alignment="center"):
-            st.markdown(":material/image: &nbsp;Aquí aparecerá la imagen")
-            st.caption("Consejo: sujeto, fondo, luz y colores. Con la misma semilla "
-                       "puedes comparar estilos.")
+        with st.container(height=520, horizontal_alignment="center",
+                          vertical_alignment="center", border=False):
+            st.markdown("## :material/image:")
+            st.markdown("**Aquí aparecerá tu imagen**")
+            st.caption("Consejo: di el sujeto, el fondo, la luz y los colores. "
+                       "Con la misma semilla puedes comparar estilos.")

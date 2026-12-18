@@ -6,6 +6,7 @@ gastar dinero.
 """
 
 import base64
+import colorsys
 import io
 import json
 import random
@@ -14,7 +15,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from botocore.exceptions import BotoCoreError, ClientError
-from PIL import Image, ImageDraw, ImageFont, PngImagePlugin
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, PngImagePlugin
 
 from ventolera import aws, config, costes, estilos
 
@@ -166,22 +167,43 @@ _TAMANOS = {  # tamaño aproximado que devuelve Stable Image Core, reducido a la
 
 
 def _simular(cuerpo):
-    """Dibuja una imagen gris con el prompt. No llama a AWS ni cuesta nada."""
+    """Dibuja un degradado con una etiqueta. No llama a AWS ni cuesta nada.
+
+    El color sale de la semilla, así se ve que dos semillas dan dos imágenes
+    distintas y que la misma semilla repite la imagen.
+    """
+    semilla = cuerpo["seed"] or random.randint(1, SEMILLA_MAX)
+    azar = random.Random(semilla)
     ancho, alto = _TAMANOS[cuerpo["aspect_ratio"]]
-    imagen = Image.new("RGB", (ancho, alto), (214, 219, 223))
-    dibujo = ImageDraw.Draw(imagen)
-    dibujo.rectangle([8, 8, ancho - 9, alto - 9], outline=(120, 130, 140), width=3)
+    tono = azar.random()
+    arriba = [int(c * 255) for c in colorsys.hls_to_rgb(tono, 0.78, 0.55)]
+    abajo = [int(c * 255) for c in colorsys.hls_to_rgb((tono + 0.12) % 1, 0.42, 0.45)]
+    degradado = Image.linear_gradient("L").resize((ancho, alto))
+    imagen = Image.composite(Image.new("RGB", (ancho, alto), tuple(abajo)),
+                             Image.new("RGB", (ancho, alto), tuple(arriba)), degradado)
+    # Dos círculos suaves para que no parezca un bloque plano.
+    capa = Image.new("L", (ancho // 4, alto // 4), 0)
+    trazo = ImageDraw.Draw(capa)
+    for _ in range(2):
+        x, y, r = azar.random() * ancho / 4, azar.random() * alto / 4, min(ancho, alto) / 10
+        trazo.ellipse([x - r, y - r, x + r, y + r], fill=110)
+    capa = capa.filter(ImageFilter.GaussianBlur(8)).resize((ancho, alto))
+    imagen = Image.composite(Image.new("RGB", (ancho, alto), (255, 255, 255)), imagen, capa)
     # La fuente por defecto de Pillow no tiene tildes: las quito solo aquí.
     prompt = unicodedata.normalize("NFKD", cuerpo["prompt"]).encode("ascii", "ignore").decode()
-    texto = "IMAGEN SIMULADA (sin Bedrock)\n\n" + _partir(prompt, ancho // 11)
-    fuente = ImageFont.load_default(size=18)
-    dibujo.multiline_text((24, 24), texto, fill=(40, 45, 50), font=fuente, spacing=8)
+    dibujo = ImageDraw.Draw(imagen, "RGBA")
+    dibujo.rounded_rectangle([16, alto - 92, ancho - 16, alto - 16], radius=12,
+                             fill=(10, 37, 64, 190))
+    dibujo.text((30, alto - 82), "IMAGEN SIMULADA (sin Bedrock)", fill=(143, 211, 255),
+                font=ImageFont.load_default(size=13))
+    dibujo.multiline_text((30, alto - 62), _partir(prompt, (ancho - 60) // 8, 2),
+                          fill=(255, 255, 255), font=ImageFont.load_default(size=14), spacing=4)
     salida = io.BytesIO()
     imagen.save(salida, format="PNG")
     return Resultado(
         png=salida.getvalue(),
         # Como el modelo real: con semilla 0 elige una al azar y la devuelve.
-        semilla=cuerpo["seed"] or random.randint(1, SEMILLA_MAX),
+        semilla=semilla,
         segundos=0.0,
         model_id=costes.MODELO_SIMULADO,
         coste_usd=0.0,
@@ -190,7 +212,7 @@ def _simular(cuerpo):
     )
 
 
-def _partir(texto, ancho):
+def _partir(texto, ancho, maximo=14):
     lineas, linea = [], ""
     for palabra in texto.split():
         if len(linea) + len(palabra) + 1 > ancho:
@@ -199,4 +221,7 @@ def _partir(texto, ancho):
         else:
             linea = f"{linea} {palabra}".strip()
     lineas.append(linea)
-    return "\n".join(lineas[:14])
+    if len(lineas) > maximo:
+        lineas = lineas[:maximo]
+        lineas[-1] = lineas[-1][: ancho - 3] + "..."
+    return "\n".join(lineas)

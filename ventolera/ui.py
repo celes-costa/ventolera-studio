@@ -1,14 +1,18 @@
-"""Piezas de interfaz comunes: cabeceras, etiquetas de estado y textos seguros.
+"""Piezas de interfaz comunes: estilos, cabeceras, etiquetas y textos seguros.
 
 El aspecto general (colores, tipografía, esquinas) está en el tema de
-.streamlit/config.toml. Aquí solo hay componentes que se repiten.
+.streamlit/config.toml. Aquí hay una capa pequeña de CSS para lo que el tema
+no cubre y los componentes que se repiten.
 """
 
 import re
 
 import streamlit as st
 
+from ventolera import datos
+
 LOGO = "static/logo.svg"
+LOGO_CLARO = "static/logo_claro.svg"   # para fondos oscuros
 ICONO = "static/icono.svg"
 
 ESTADOS = {
@@ -31,11 +35,89 @@ def escapar_md(texto):
     return _ESPECIALES.sub(r"\\\1", texto or "")
 
 
-def cabecera(titulo, subtitulo=None):
+# CSS mínimo. Solo toca contenedores con clave propia (clase st-key-...) y
+# unos pocos selectores data-testid de Streamlit. Si una versión nueva de
+# Streamlit los cambia, la app sigue funcionando con el aspecto del tema.
+_CSS = """
+<style>
+[data-testid="stMainBlockContainer"] { padding-top: 2.25rem; max-width: 1320px; }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stMainBlockContainer"] h1 { padding-top: .1rem; }
+/* Píldoras marcadas: relleno azul noche para que se vea bien la elección */
+[data-testid="stMainBlockContainer"] button[data-variant][aria-checked="true"] {
+  background: #0A2540; border-color: #0A2540;
+}
+[data-testid="stMainBlockContainer"] button[data-variant][aria-checked="true"] * { color: #FFFFFF; }
+
+/* Tarjetas blancas con sombra suave sobre el fondo gris */
+[class*="st-key-tarjeta"], [data-testid="stMetric"] {
+  background: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 16px rgba(15, 23, 42, .05);
+}
+[class*="st-key-tarjeta"] { border: 1px solid #E2E6EC; border-radius: .875rem; padding: 1.1rem; }
+[class*="st-key-tarjeta"] img, [class*="st-key-lienzo"] img { border-radius: .6rem; }
+[data-testid="stMetric"] { border-radius: .875rem; }
+
+/* Galería: la imagen manda; título en una sola línea */
+[class*="st-key-tarjeta_img"] { padding: .6rem .6rem .8rem; }
+[class*="st-key-tarjeta_img"] [data-testid="stImage"] img { aspect-ratio: 1 / 1; object-fit: contain; background: #EEF1F5; }
+.vs-titulo { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+
+/* Lienzo de la página Generar */
+[class*="st-key-lienzo"] {
+  background: #FFFFFF; border: 1px dashed #C9D2DD; border-radius: 1rem; padding: 1.25rem;
+}
+
+/* Panel de marca del login */
+.st-key-panel_marca {
+  background: radial-gradient(120% 90% at 0% 0%, #133A5E 0%, #0A2540 55%, #071A2E 100%);
+  border-radius: 1.25rem; padding: 2.75rem 2.5rem; min-height: 78vh; color: #DCE6F0;
+}
+.st-key-panel_marca h1 { color: #FFFFFF; font-size: 2.4rem; line-height: 1.15; }
+.st-key-panel_marca p, .st-key-panel_marca li { color: #B8C7D9; }
+.st-key-panel_marca [data-testid="stCaptionContainer"] { color: #7F93AB; }
+
+/* Etiqueta de sección pequeña en mayúsculas */
+.vs-seccion { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
+  color: #64748B; font-weight: 600; margin: 0 0 -1.25rem; }
+</style>
+"""
+
+
+def aplicar_estilos():
+    """Inyecta la capa de CSS. Se llama una vez por ejecución desde app.py."""
+    st.html(_CSS)
+
+
+def cabecera(titulo, subtitulo=None, seccion=None):
     """Título de página con una línea de explicación debajo."""
-    st.markdown(f"## {titulo}")
+    if seccion:
+        st.html(f'<p class="vs-seccion">{seccion}</p>')
+    st.markdown(f"# {titulo}")
     if subtitulo:
         st.caption(subtitulo)
+
+
+def aviso_pendiente():
+    """Muestra el aviso que dejó la ejecución anterior (antes de un st.rerun)."""
+    texto = st.session_state.pop("aviso", None)
+    if texto:
+        st.toast(texto, icon=":material/check_circle:")
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def url_imagen(s3_key):
+    """URL prefirmada para mostrar una imagen privada de S3.
+
+    Firmar no llama a AWS, pero si la URL cambia en cada clic el navegador
+    vuelve a descargar la imagen. La guardo 10 minutos; caduca a los 15.
+    """
+    return datos.url_firmada(s3_key)
+
+
+def iniciales(nombre):
+    partes = [p for p in nombre.replace("(", " ").split() if p[:1].isalpha()]
+    return "".join(p[0] for p in partes[:2]).upper() or "?"
 
 
 def etiqueta_estado(estado):

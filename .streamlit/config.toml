@@ -14,10 +14,12 @@ gatherUsageStats = false
 enableStaticServing = true
 maxUploadSize = 5
 
-# --- Sistema de diseño ------------------------------------------------------
-# Neutros en escala de grises fríos, un solo color de acento (azul petróleo,
-# por el viento y el mar de "Ventolera"), tipografía Inter, esquinas suaves y
-# bordes finos en lugar de sombras. Todo con el tema de Streamlit, sin CSS.
+# --- Sistema de diseño "Ventolera UI" ---------------------------------------
+# Barra lateral azul noche con la marca, contenido sobre un gris muy claro y
+# tarjetas blancas. Un azul noche (#0A2540) para acciones principales y un
+# azul cielo (#8FD3FF) solo como acento sobre fondo oscuro. Títulos en Hanken
+# Grotesk y texto en Inter, las dos servidas desde static/.
+# Lo que el tema no cubre (sombras, panel del login) está en ventolera/ui.py.
 
 [[theme.fontFaces]]
 family = "Inter"
@@ -25,27 +27,36 @@ url = "app/static/inter-latin-wght-normal.woff2"
 weight = "100 900"
 style = "normal"
 
+[[theme.fontFaces]]
+family = "Hanken Grotesk"
+url = "app/static/hanken-grotesk-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
 [theme]
 base = "light"
 font = "Inter, system-ui, sans-serif"
-headingFont = "Inter, system-ui, sans-serif"
-headingFontWeights = [650, 600, 600, 600, 600, 600]
-headingFontSizes = ["1.875rem", "1.375rem", "1.125rem", "1rem", "0.95rem", "0.9rem"]
+headingFont = "Hanken Grotesk, Inter, system-ui, sans-serif"
+headingFontWeights = [650, 650, 600, 600, 600, 600]
+headingFontSizes = ["2rem", "1.375rem", "1.125rem", "1rem", "0.95rem", "0.9rem"]
 baseFontSize = 15
-primaryColor = "#0E7490"
-backgroundColor = "#FFFFFF"
-secondaryBackgroundColor = "#F4F4F5"
-textColor = "#18181B"
-linkColor = "#0E7490"
-borderColor = "#E4E4E7"
+primaryColor = "#0A2540"
+backgroundColor = "#F6F7F9"
+secondaryBackgroundColor = "#EEF1F5"
+textColor = "#0F172A"
+linkColor = "#0B6BCB"
+borderColor = "#E2E6EC"
 showWidgetBorder = true
-baseRadius = "0.6rem"
+baseRadius = "0.625rem"
 buttonRadius = "0.5rem"
-codeBackgroundColor = "#F4F4F5"
+codeBackgroundColor = "#EEF1F5"
 codeFontSize = "0.8rem"
-showSidebarBorder = true
+showSidebarBorder = false
 
 [theme.sidebar]
-backgroundColor = "#FAFAFA"
-secondaryBackgroundColor = "#F4F4F5"
-borderColor = "#E4E4E7"
+backgroundColor = "#0A2540"
+secondaryBackgroundColor = "#133A5E"
+textColor = "#DCE6F0"
+primaryColor = "#8FD3FF"
+borderColor = "#1D4673"
+linkColor = "#8FD3FF"

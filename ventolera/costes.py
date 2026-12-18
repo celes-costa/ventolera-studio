@@ -11,11 +11,13 @@ FECHA_PRECIOS = "18/12/2026"
 MODELOS_IMAGEN = {
     "stability.stable-image-core-v1:1": {
         "nombre": "Stable Image Core",
+        "corto": "Core",
         "precio_imagen": 0.04,
         "descripcion": "Rápido y el más barato. Modelo por defecto.",
     },
     "stability.sd3-5-large-v1:0": {
         "nombre": "Stable Diffusion 3.5 Large",
+        "corto": "SD 3.5 Large",
         "precio_imagen": 0.08,
         "descripcion": "Más detalle, el doble de caro.",
     },

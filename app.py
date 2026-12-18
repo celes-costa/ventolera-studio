@@ -13,12 +13,13 @@ from ventolera import auth, config, ui
 from ventolera.permisos import puede
 
 st.set_page_config(page_title="Ventolera Studio", page_icon=ui.ICONO, layout="wide")
+ui.aplicar_estilos()
 
 if auth.usuario_actual() is None:
     auth.pantalla_login()
     st.stop()
 
-st.logo(ui.LOGO, icon_image=ui.ICONO, size="large")
+st.logo(ui.LOGO_CLARO, icon_image=ui.ICONO, size="large")
 
 rol = auth.usuario_actual()["rol"]
 paginas = [st.Page("paginas/inicio.py", title="Inicio", icon=":material/home:", default=True)]
@@ -33,4 +34,5 @@ navegacion = st.navigation(paginas)
 auth.barra_lateral()
 if config.SIMULAR_BEDROCK:
     st.sidebar.caption(":material/science: Modo simulado: sin llamadas a Bedrock")
+ui.aviso_pendiente()
 navegacion.run()

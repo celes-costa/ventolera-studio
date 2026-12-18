@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="220" height="40" viewBox="0 0 220 40" role="img" aria-label="Ventolera Studio">
-  <g fill="none" stroke="#0E7490" stroke-width="2.6" stroke-linecap="round">
+  <g fill="none" stroke="#0A2540" stroke-width="2.6" stroke-linecap="round">
     <path d="M4 13h17a5 5 0 1 0-5-5"/>
     <path d="M4 21h25a5 5 0 1 1-5 5"/>
     <path d="M4 29h10"/>
   </g>
-  <text x="40" y="26" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="650" fill="#18181B">Ventolera <tspan font-weight="400" fill="#71717A">Studio</tspan></text>
+  <text x="40" y="26" font-family="Inter, system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="650" fill="#0F172A">Ventolera <tspan font-weight="400" fill="#71717A">Studio</tspan></text>
 </svg>

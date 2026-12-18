@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="220" height="40" viewBox="0 0 220 40" role="img" aria-label="Ventolera Studio">
+  <g fill="none" stroke="#8FD3FF" stroke-width="2.6" stroke-linecap="round">
+    <path d="M4 13h17a5 5 0 1 0-5-5"/>
+    <path d="M4 21h25a5 5 0 1 1-5 5"/>
+    <path d="M4 29h10"/>
+  </g>
+  <text x="40" y="26" font-family="Hanken Grotesk, Inter, system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="650" fill="#FFFFFF">Ventolera <tspan font-weight="400" fill="#9FB3C8">Studio</tspan></text>
+</svg>
