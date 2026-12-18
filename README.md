@@ -2,6 +2,8 @@
 
 Prototipo del caso práctico 3 de la asignatura Generative AI (IEP): una aplicación web para que los diseñadores y redactores de **Ventolera Creativa**, una agencia de marketing ficticia de Valencia, generen imágenes con Stability AI y editen textos con Claude sobre Amazon Bedrock, y luego los comenten y aprueben en un solo sitio.
 
+**Demo:** https://ventolera-studio.streamlit.app (acceso con usuario y contraseña de prueba).
+
 Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son supuestos para el caso.
 
 ## Estado
