@@ -124,7 +124,9 @@ streamlit run app.py
 
 ## Diseño
 
-Un sistema de diseño pequeño y sin CSS propio, definido en el tema de `.streamlit/config.toml`: neutros en grises fríos, un solo color de acento (azul petróleo `#0E7490`), tipografía Inter servida desde `static/` (licencia OFL, sin pedir nada a Google Fonts), esquinas suaves y bordes finos en lugar de sombras. Los iconos son los Material Symbols que trae Streamlit y los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo rechazado).
+"Ventolera UI", un sistema de diseño pequeño. La base está en el tema de `.streamlit/config.toml`: barra lateral azul noche (`#0A2540`) con acento azul cielo (`#8FD3FF`), fondo gris muy claro (`#F6F7F9`) con tarjetas blancas, títulos en Hanken Grotesk y texto en Inter, las dos servidas desde `static/` (licencia OFL, sin pedir nada a Google Fonts). Lo que el tema no cubre (sombras de las tarjetas, panel de marca del acceso, píldoras marcadas) está en unas 40 líneas de CSS en `ventolera/ui.py`, que solo tocan contenedores con clave propia (ver D17).
+
+Los controles con pocas opciones se muestran a la vista (píldoras para estilo, formato y estado; control segmentado para el modelo) y los avanzados van plegados. Los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo rechazado) y al guardar una imagen aparece un aviso breve.
 
 ## Roles y permisos (R8)
 

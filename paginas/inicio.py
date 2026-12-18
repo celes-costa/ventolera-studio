@@ -12,9 +12,10 @@ rol = usuario["rol"]
 
 nombre_pila = usuario["nombre"].split(" (")[0]
 fecha = datetime.now(config.ZONA_HORARIA).strftime("%d/%m/%Y")
-ui.cabecera(f"Hola, {ui.escapar_md(nombre_pila)}",
-            f"{ROLES[rol]} · {fecha}. Esto es lo que hay hoy en el estudio.",
-            seccion="Inicio")
+ui.cabecera(f"Hola, {ui.escapar_md(nombre_pila)}", seccion="Inicio")
+with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+    st.badge(f"Has entrado como {ROLES[rol]}", icon=":material/badge:", color="blue")
+    st.caption(f"{fecha} · Esto es lo que hay hoy en el estudio.")
 
 # --- Cifras del día ------------------------------------------------------------
 # Salen de las tablas de activos y eventos; no llaman a Bedrock.

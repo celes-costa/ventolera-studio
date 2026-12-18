@@ -77,6 +77,10 @@ _CSS = """
 .st-key-panel_marca p, .st-key-panel_marca li { color: #B8C7D9; }
 .st-key-panel_marca [data-testid="stCaptionContainer"] { color: #7F93AB; }
 
+/* Textos pequeños de la barra lateral oscura con más contraste */
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: #C9D6E4; opacity: 1; }
+
 /* Etiqueta de sección pequeña en mayúsculas */
 .vs-seccion { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
   color: #64748B; font-weight: 600; margin: 0 0 -1.25rem; }

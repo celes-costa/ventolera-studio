@@ -88,7 +88,7 @@ def barra_lateral():
                   f'color:#0A2540;display:flex;align-items:center;justify-content:center;'
                   f'font-weight:700;font-size:.85rem">{html.escape(iniciales(sesion["nombre"]))}</div>')
         texto.markdown(f"**{escapar_md(sesion['nombre'])}**  \n"
-                       f":gray[{ROLES[sesion['rol']]}]")
+                       f"{ROLES[sesion['rol']]}")
         if st.button("Cerrar sesión", icon=":material/logout:", type="tertiary"):
             datos.registrar_evento(sesion["usuario"], "logout")
             st.session_state.clear()
