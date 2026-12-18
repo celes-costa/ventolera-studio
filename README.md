@@ -147,7 +147,7 @@ Las acciones de textos, comentarios, revisión y costes llegan en los bloques 2 
 |---|---|---|---|
 | R1 | `paginas/generar.py`, `ventolera/imagenes.py` | Captura + activo en DynamoDB | Código listo; falta prueba con Bedrock |
 | R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico pendiente | Código listo |
-| R3 | `paginas/galeria.py`, `datos.url_firmada` | Captura; prueba de URL caducada pendiente | Código listo |
+| R3 | `paginas/galeria.py`, `datos.url_firmada` | [Galería en la demo](evidencias/R3_galeria_demo.png) (modo simulado); prueba de URL caducada pendiente | Funciona en la demo |
 | R4-R7, R9 | Bloques 2 y 3 | | Pendiente |
 | R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (36 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png) | Hecho para imágenes |
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); resto de capturas de AWS pendientes | Parcial |
