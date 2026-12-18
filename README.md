@@ -87,7 +87,12 @@ python3 scripts/crear_usuarios.py aprobador "Marta (cuentas)" aprobador
 
 ### 2. Permisos del usuario de la app, en IAM
 
-IAM > Users > `ventolera-app` > pestaña Permissions > Add permissions > Create inline policy > pestaña JSON. Borra lo que haya, pega `iam/politica_ventolera_app.json` cambiando `<ID_CUENTA>` por el ID de la cuenta (12 cifras) y `<BUCKET>` por el nombre del bucket, y pulsa Next. Nombre: `ventolera-app-minimo` > Create policy.
+Las políticas en línea de un usuario no pueden pasar de 2.048 caracteres (sin contar espacios) y la nuestra ronda los 2.500, así que va como política administrada por el cliente, que admite 6.144 (I11).
+
+1. IAM > Policies > Create policy > pestaña JSON. Borra lo que haya, pega `iam/politica_ventolera_app.json` cambiando `<ID_CUENTA>` por el ID de la cuenta (12 cifras) y `<BUCKET>` por el nombre del bucket, y pulsa Next.
+2. Nombre: `ventolera-app-politica` > Create policy.
+3. IAM > Users > `ventolera-app` > pestaña Permissions > Add permissions > Add permissions > Attach policies directly. Busca `ventolera-app-politica`, márcala y pulsa Next > Add permissions.
+4. Si el usuario tenía la política en línea antigua `ventolera-app-minimo`, quítala en esa misma pestaña (Remove). La app solo debe quedarse con `ventolera-app-politica`.
 
 ### 3. La app, en Streamlit Community Cloud
 
