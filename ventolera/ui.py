@@ -60,7 +60,7 @@ _CSS = """
 
 /* Galería: la imagen manda; título en una sola línea */
 [class*="st-key-tarjeta_img"] { padding: .6rem .6rem .8rem; }
-[class*="st-key-tarjeta_img"] [data-testid="stImage"] img { aspect-ratio: 1 / 1; object-fit: contain; background: #EEF1F5; }
+[class*="st-key-tarjeta_img"] [data-testid="stImage"] img { aspect-ratio: 1 / 1; object-fit: cover; background: #EEF1F5; }
 .vs-titulo { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 
 /* Lienzo de la página Generar */
@@ -80,6 +80,17 @@ _CSS = """
 /* Textos pequeños de la barra lateral oscura con más contraste */
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { color: #C9D6E4; opacity: 1; }
+
+/* Bloque principal del inicio */
+.st-key-hero {
+  background: radial-gradient(120% 140% at 0% 0%, #133A5E 0%, #0A2540 60%, #071A2E 100%);
+  border-radius: 1.25rem; padding: 2rem 2.25rem;
+}
+.st-key-hero h1 { color: #FFFFFF; }
+.st-key-hero p { color: #B8C7D9; }
+.st-key-hero button { background: #FFFFFF; border-color: #FFFFFF; }
+.st-key-hero button * { color: #0A2540; }
+.st-key-hero button:hover { background: #DCEFFF; border-color: #DCEFFF; }
 
 /* Etiqueta de sección pequeña en mayúsculas */
 .vs-seccion { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;

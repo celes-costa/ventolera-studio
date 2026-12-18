@@ -1,4 +1,4 @@
-"""Página de inicio: resumen del día, accesos directos y últimas piezas."""
+"""Página de inicio: saludo con la acción principal del rol, cifras del día y últimas piezas."""
 
 from datetime import datetime
 
@@ -12,10 +12,30 @@ rol = usuario["rol"]
 
 nombre_pila = usuario["nombre"].split(" (")[0]
 fecha = datetime.now(config.ZONA_HORARIA).strftime("%d/%m/%Y")
-ui.cabecera(f"Hola, {ui.escapar_md(nombre_pila)}", seccion="Inicio")
-with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-    st.badge(f"Has entrado como {ROLES[rol]}", icon=":material/badge:", color="blue")
-    st.caption(f"{fecha} · Esto es lo que hay hoy en el estudio.")
+
+# --- Bloque principal: qué puede hacer hoy este rol ---------------------------------
+with st.container(key="hero"):
+    st.html(f'<p class="vs-seccion" style="color:#8FD3FF">{ROLES[rol]} · {fecha}</p>')
+    if puede(rol, "generar_imagen"):
+        st.markdown(f"# ¿Qué creamos hoy, {ui.escapar_md(nombre_pila)}?")
+        st.markdown("Describe una pieza y en unos 30 segundos tendrás la imagen en la galería, "
+                    "lista para revisar.")
+    elif puede(rol, "aprobar"):
+        st.markdown(f"# Hola, {ui.escapar_md(nombre_pila)}")
+        st.markdown("Aquí verás las piezas que el equipo envíe a revisión. "
+                    "Mientras tanto, puedes repasar la galería.")
+    else:
+        st.markdown(f"# Hola, {ui.escapar_md(nombre_pila)}")
+        st.markdown("Desde aquí podrás corregir y adaptar textos con Claude. "
+                    "La edición de textos llega en el siguiente bloque; ya puedes ver la galería.")
+    with st.container(horizontal=True, gap="small"):
+        if puede(rol, "generar_imagen") and st.button(
+                "Generar imagen", icon=":material/auto_awesome:", key="hero_generar"):
+            st.switch_page("paginas/generar.py")
+        if st.button("Ver la galería", icon=":material/photo_library:", key="hero_galeria"):
+            st.switch_page("paginas/galeria.py")
+
+st.space("small")
 
 # --- Cifras del día ------------------------------------------------------------
 # Salen de las tablas de activos y eventos; no llaman a Bedrock.
@@ -41,36 +61,18 @@ if puede(rol, "ver_costes"):
 for columna, (etiqueta, valor, ayuda) in zip(st.columns(len(cifras)), cifras):
     columna.metric(etiqueta, valor, help=ayuda, border=True)
 
-st.space("small")
-
-# --- Accesos directos ----------------------------------------------------------
-accesos = []
-if puede(rol, "generar_imagen"):
-    accesos.append(("paginas/generar.py", ":material/auto_awesome:", "Generar imagen",
-                    "Describe la pieza y elige estilo, formato y modelo."))
-if puede(rol, "ver_galeria"):
-    accesos.append(("paginas/galeria.py", ":material/photo_library:", "Galería",
-                    "Todas las imágenes del equipo, con filtros y descarga."))
-
-columnas = st.columns(3)
-for n, (columna, (pagina, icono, titulo, texto)) in enumerate(zip(columnas, accesos)):
-    with columna, st.container(key=f"tarjeta_acceso_{n}", height="stretch"):
-        st.markdown(f"### {icono} {titulo}")
-        st.caption(texto)
-        st.page_link(pagina, label="Abrir", icon=":material/arrow_forward:")
-
 # --- Últimas piezas -------------------------------------------------------------
 if imagenes:
     st.space("small")
     cabeza, enlace = st.columns([4, 1], vertical_alignment="bottom")
-    cabeza.markdown("### Últimas piezas")
+    cabeza.subheader("Últimas piezas", anchor=False)
     with enlace:
         st.page_link("paginas/galeria.py", label="Ver todas", icon=":material/arrow_forward:")
     recientes = st.columns(5)
     for columna, imagen in zip(recientes, imagenes[:5]):
         with columna, st.container(key=f"tarjeta_img_ini_{imagen['activo_id'][:8]}"):
             st.image(ui.url_imagen(imagen["s3_key"]))
-            st.caption(ui.escapar_md(datos.titulo_corto(imagen["descripcion"], 34)))
+            st.caption(ui.escapar_md(datos.titulo_corto(imagen["descripcion"], 24)))
 
 # --- Permisos --------------------------------------------------------------------
 nombres = {

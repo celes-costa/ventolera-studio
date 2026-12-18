@@ -27,6 +27,33 @@ def fecha_local(iso):
     return datetime.fromisoformat(iso).astimezone(config.ZONA_HORARIA).strftime("%d/%m/%Y %H:%M")
 
 
+@st.dialog("Detalle de la pieza", width="large")
+def ver_detalle(imagen):
+    """Ventana con la imagen en grande, sus datos y la descarga."""
+    grande, datos_pieza = st.columns([1.5, 1], gap="medium")
+    grande.image(ui.url_imagen(imagen["s3_key"]))
+    with datos_pieza:
+        ui.etiqueta_estado(imagen["estado"])
+        st.markdown(f"**{escapar_md(imagen['descripcion'])}**")
+        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {fecha_local(imagen['fecha'])}")
+        st.markdown(
+            f"**Modelo:** {escapar_md(imagen['modelo_nombre'])}  \n"
+            f"**Estilo:** {estilos.ESTILOS[imagen['estilo']]['nombre']}  \n"
+            f"**Formato:** {imagen['aspecto']} · **Semilla:** {imagen['semilla']}  \n"
+            f"**Coste:** {costes.formato_usd(imagen['coste_usd'])}"
+        )
+        if puede(usuario["rol"], "descargar"):
+            # La URL de descarga se firma en el momento y caduca a los 15 minutos.
+            nombre = f"ventolera_{imagen['activo_id'][:8]}.png"
+            st.link_button("Descargar PNG", datos.url_firmada(imagen["s3_key"], nombre),
+                           icon=":material/download:", type="primary", width="stretch")
+    with st.expander("Prompt enviado al modelo"):
+        st.code(imagen["prompt_modelo"], language=None, wrap_lines=True)
+        if imagen["negative_prompt"]:
+            st.write("**Prompt negativo:**")
+            st.code(imagen["negative_prompt"], language=None, wrap_lines=True)
+
+
 imagenes = datos.listar_imagenes()
 ui.cabecera("Galería", f"{len(imagenes)} piezas del equipo, de la más reciente a la más antigua.",
             seccion="Biblioteca")
@@ -80,18 +107,6 @@ for n, imagen in enumerate(visibles):
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
             ui.etiqueta_estado(imagen["estado"])
             st.space("stretch")
-            with st.popover("", icon=":material/info:", help="Detalles"):
-                st.write(f"**Modelo:** {imagen['modelo_nombre']}")
-                st.write(f"**Estilo:** {estilos.ESTILOS[imagen['estilo']]['nombre']}")
-                st.write(f"**Semilla:** {imagen['semilla']} · **Formato:** {imagen['aspecto']}")
-                st.write(f"**Coste:** {costes.formato_usd(imagen['coste_usd'])}")
-                st.write("**Prompt enviado al modelo:**")
-                st.code(imagen["prompt_modelo"], language=None, wrap_lines=True)
-                if imagen["negative_prompt"]:
-                    st.write("**Prompt negativo:**")
-                    st.code(imagen["negative_prompt"], language=None, wrap_lines=True)
-            if puede(usuario["rol"], "descargar"):
-                # La URL de descarga se firma en el momento y caduca a los 15 minutos.
-                nombre = f"ventolera_{imagen['activo_id'][:8]}.png"
-                st.link_button("", datos.url_firmada(imagen["s3_key"], nombre),
-                               icon=":material/download:", help="Descargar PNG")
+            if st.button("Ver", icon=":material/open_in_full:", key=f"ver_{imagen['activo_id']}",
+                         type="tertiary", help="Ver en grande, con sus datos y la descarga"):
+                ver_detalle(imagen)
