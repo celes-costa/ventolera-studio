@@ -1,0 +1,16 @@
+[client]
+# En el navegador solo se ve un mensaje genérico; el detalle del error queda
+# en el registro del servidor. Así no se filtran rutas ni datos internos.
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[theme]
+primaryColor = "#1f6f78"
+
+[server]
+# Tamaño máximo de subida (de momento la app no sube archivos)
+maxUploadSize = 5
+
+[browser]
+# No enviar estadísticas de uso a Streamlit.
+gatherUsageStats = false

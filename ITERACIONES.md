@@ -1,0 +1,19 @@
+# Registro de iteraciones
+
+Problemas que encontramos, por qué pasaron, cómo los resolvimos y dónde está la evidencia. Se apunta el mismo día. De aquí sale la tabla del apartado 2.4 de la memoria.
+
+| # | Fecha | Problema | Causa | Solución | Evidencia |
+|---|---|---|---|---|---|
+| I1 | 18/12/2026 | La primera llamada a Bedrock devuelve AccessDenied | La cuenta de AWS es nueva y Amazon todavía la está verificando | Seguimos programando con el modo simulado (D6). Repetir la prueba de humo cuando termine la verificación | Mensaje de la consola, pendiente de captura |
+| I2 | 18/12/2026 | La idea inicial era subir la temperatura para generar variaciones de texto | Claude Haiku 5.5 no acepta valores de temperatura, top_p ni top_k distintos de los predeterminados y razona por defecto (documentación de Anthropic) | Las variaciones se pedirán en el prompt y el esfuerzo de razonamiento al mínimo. Se comprueba en la prueba de humo | Pendiente: `scripts/prueba_humo.py` |
+| I3 | 18/12/2026 | Al recargar la página en el navegador se vuelve a pedir el usuario y la contraseña | Streamlit guarda la sesión por conexión: una recarga abre una sesión nueva | Lo aceptamos en el prototipo y se explica en la demo. Mantener la sesión exigiría una cookie firmada o un proveedor de identidad (paso a producción) | Prueba en el navegador del 18/12 |
+| I4 | 18/12/2026 | En las pruebas locales la app intentaba conectarse a `data.streamlit.io` | Streamlit envía estadísticas de uso por defecto | `gatherUsageStats = false` en `.streamlit/config.toml`: la app no manda datos a terceros que no sean AWS | Commit del bloque 1 |
+| I5 | 18/12/2026 | Los títulos de la galería se cortaban a mitad de palabra | Recortaba la descripción a 80 caracteres sin mirar los espacios | Recorte por palabras completas con puntos suspensivos | Captura de la galería |
+
+## Pruebas pendientes del bloque 1
+
+- Prueba de humo con los dos modelos de imagen cuando Bedrock dé acceso (R1).
+- Tríptico: misma descripción y semilla con anime, pintura al óleo y fotografía realista (R2).
+- Descripción en español frente a la misma en inglés, para decidir si hace falta traducir (D4).
+- URL de descarga caducada pasados 15 minutos y acceso sin firma con respuesta 403 (R3, R10).
+- Saber si Bedrock cobra una imagen que bloquea el filtro de Stability (para los costes de AI First).
