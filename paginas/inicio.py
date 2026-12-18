@@ -18,7 +18,7 @@ with st.container(key="hero"):
     st.html(f'<p class="vs-seccion" style="color:#8FD3FF">{ROLES[rol]} · {fecha}</p>')
     if puede(rol, "generar_imagen"):
         st.markdown(f"# ¿Qué creamos hoy, {ui.escapar_md(nombre_pila)}?")
-        st.markdown("Describe una pieza y en unos 30 segundos tendrás la imagen en la galería, "
+        st.markdown("Describe una pieza y en menos de un minuto tendrás la imagen en la galería, "
                     "lista para revisar.")
     elif puede(rol, "aprobar"):
         st.markdown(f"# Hola, {ui.escapar_md(nombre_pila)}")

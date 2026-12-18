@@ -31,7 +31,7 @@ El navegador solo habla con Streamlit. Las credenciales de AWS están en variabl
 Dos detalles que conviene saber:
 
 - **Las llamadas de pago solo se hacen al pulsar "Generar imagen".** Streamlit vuelve a ejecutar la página con cada clic, así que la llamada a Bedrock está dentro del envío del formulario y el resultado se guarda en la sesión.
-- **Qué modelo genera las imágenes.** Stable Image Core y SD 3.5 Large pasaron a Legacy en Bedrock y una cuenta nueva ya no puede usarlos (I10). Por eso usamos dos servicios de imagen de Stability que siguen activos: Control Structure, que con un lienzo liso y muy poca influencia funciona como texto a imagen, y Style Guide, que copia el estilo de una imagen que sube el usuario. Los dos cuestan 0,07 USD por imagen y tardan de 20 a 35 s (D18).
+- **Qué modelo genera las imágenes.** Stable Image Core y SD 3.5 Large pasaron a Legacy en Bedrock y una cuenta nueva ya no puede usarlos (I10). Por eso usamos dos servicios de imagen de Stability que siguen activos: Control Structure, que con un lienzo liso y muy poca influencia funciona como texto a imagen, y Style Guide, que copia el estilo de una imagen que sube el usuario. Los dos cuestan 0,07 USD por imagen y en las primeras pruebas tardaron entre 9 y 44 s (D18, I13).
 - **Modo simulado.** Con `SIMULAR_BEDROCK=1` la app no llama a Bedrock: dibuja un degradado con el prompt y no cuesta nada. S3 y DynamoDB sí son reales. Sirve para enseñar la app sin gastar.
 
 ## Estructura
@@ -153,7 +153,7 @@ Las acciones de textos, comentarios, revisión y costes llegan en los bloques 2 
 
 | Req. | Dónde se cumple | Evidencia | Estado |
 |---|---|---|---|
-| R1 | `paginas/generar.py`, `ventolera/imagenes.py` (Control Structure y Style Guide) | Prueba en CloudShell (I10); captura desde la demo pendiente | Código listo |
+| R1 | `paginas/generar.py`, `ventolera/imagenes.py` (Control Structure y Style Guide) | Prueba en CloudShell (I10); demo con Bedrock real: [Control Structure](evidencias/R1_control_structure_demo.png) (9,2 s) y [Style Guide](evidencias/R1_style_guide_demo.png) (43,5 s), 0,07 USD cada una | Hecho |
 | R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico pendiente | Código listo |
 | R3 | `paginas/galeria.py`, `datos.url_firmada` | [Galería en la demo](evidencias/R3_galeria_demo.png) (modo simulado); prueba de URL caducada pendiente | Funciona en la demo |
 | R4-R7, R9 | Bloques 2 y 3 | | Pendiente |

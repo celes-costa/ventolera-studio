@@ -66,8 +66,9 @@ def prompt_final(descripcion, estilo_id):
 
 
 # Siempre se añade: los modelos escriben mal las letras ("Horclata" en la
-# primera prueba, ver I10). El texto de una pieza se pone después, en diseño.
-NEGATIVO_BASE = "text, letters, watermark"
+# primera prueba, I10; "HRICHAAL" en la demo, I13). Las etiquetas y logos de un
+# producto los pone después el equipo de diseño, así que también se evitan.
+NEGATIVO_BASE = "text, letters, words, typography, label, logo, watermark"
 
 
 def negativo_final(negativo_usuario, estilo_id):

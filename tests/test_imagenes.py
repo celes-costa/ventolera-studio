@@ -94,8 +94,9 @@ def test_mismo_prompt_y_semilla_con_tres_estilos_da_prompts_distintos():
 
 
 def test_negativo_sin_repetidos():
-    assert estilos.negativo_final("Photograph, texto, Text", "anime") == \
-        "Photograph, texto, Text, photorealistic, 3d render, letters, watermark"
+    assert estilos.negativo_final("Photograph, texto, Text", "anime") == (
+        "Photograph, texto, Text, photorealistic, 3d render, letters, words, typography, "
+        "label, logo, watermark")
 
 
 def test_hay_al_menos_seis_estilos_incluidos_los_del_enunciado():

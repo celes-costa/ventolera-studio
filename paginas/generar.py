@@ -181,7 +181,7 @@ with col_formulario, st.container(key="tarjeta_formulario"):
             disabled=quedan == 0 and not config.SIMULAR_BEDROCK,
         )
     precio = costes.formato_usd(costes.MODELOS_IMAGEN[ESTRUCTURA]["precio_imagen"])
-    st.caption(f":material/info: {precio} por imagen · de 20 a 35 s · "
+    st.caption(f":material/info: {precio} por imagen · de 10 a 45 s · "
                "la imagen lleva la marca \"Generado con IA\"")
 
 # --- Generación -----------------------------------------------------------------
@@ -254,7 +254,7 @@ with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"
             st.markdown(
                 "1. **Describe** qué quieres ver: sujeto, lugar, luz y colores.\n"
                 "2. **Elige** un estilo y el formato de la pieza.\n"
-                "3. **Genera**. En unos 30 segundos tendrás la imagen y quedará "
+                "3. **Genera**. En menos de un minuto tendrás la imagen y quedará "
                 "guardada en la galería."
             )
             st.caption("Si quieres que se parezca a una campaña, sube una imagen en "
