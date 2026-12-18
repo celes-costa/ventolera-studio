@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from ventolera import datos  # noqa: E402
-from ventolera.auth import hash_contrasena  # noqa: E402
+from ventolera.contrasenas import hash_contrasena  # noqa: E402
 from ventolera.permisos import ROLES  # noqa: E402
 
 

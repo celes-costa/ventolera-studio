@@ -8,7 +8,7 @@ mostrándolo en las siguientes ejecuciones.
 
 import streamlit as st
 
-from ventolera import auth, config, costes, datos, estilos, imagenes
+from ventolera import auth, config, costes, datos, estilos, imagenes, ui
 from ventolera.permisos import puede
 from ventolera.ui import escapar_md
 
@@ -17,15 +17,18 @@ if not puede(usuario["rol"], "generar_imagen"):
     st.error("Tu rol no permite generar imágenes.")
     st.stop()
 
-st.title("Generar imagen")
+ui.cabecera("Generar imagen",
+            "Describe la pieza con detalle. La imagen se guarda en la galería como borrador.")
 
 usadas = datos.imagenes_generadas_hoy(usuario["usuario"])
 quedan = max(config.LIMITE_IMAGENES_DIA - usadas, 0)
 if config.SIMULAR_BEDROCK:
-    st.info("Modo simulado: se dibuja una imagen de prueba y no se llama a Bedrock.")
+    st.badge("Modo simulado: sin llamadas a Bedrock ni coste", icon=":material/science:",
+             color="violet")
 else:
-    st.caption(f"Hoy te quedan {quedan} de {config.LIMITE_IMAGENES_DIA} imágenes. "
-               "El límite protege el presupuesto de la demo.")
+    st.badge(f"Hoy te quedan {quedan} de {config.LIMITE_IMAGENES_DIA} imágenes",
+             icon=":material/timer:", color="gray" if quedan else "red",
+             help="El límite diario protege el presupuesto de la demo.")
 
 col_formulario, col_resultado = st.columns([1, 1], gap="large")
 
@@ -62,7 +65,7 @@ with col_formulario:
         negativo = c2.text_input("Prompt negativo", placeholder="texto, logotipos, personas",
                                  help="Lo que no quieres que aparezca. Mejor en inglés.")
         enviado = st.form_submit_button(
-            "Generar imagen", type="primary",
+            "Generar imagen", type="primary", icon=":material/auto_awesome:",
             disabled=quedan == 0 and not config.SIMULAR_BEDROCK,
         )
 
@@ -99,7 +102,7 @@ if enviado:
                                motivo=str(e))
         error = str(e)
     if error:
-        col_resultado.error(error)
+        col_resultado.error(error, icon=":material/error:")
     else:
         st.rerun()  # actualiza el contador de imágenes que quedan
 
@@ -110,7 +113,7 @@ with col_resultado:
         st.image(ultima["png"], caption=escapar_md(activo["titulo"]))
         st.download_button(
             "Descargar PNG", ultima["png"], file_name=f"ventolera_{activo['activo_id'][:8]}.png",
-            mime="image/png",
+            mime="image/png", icon=":material/download:",
         )
         st.caption(
             f"{activo['modelo_nombre']} · {estilos.ESTILOS[activo['estilo']]['nombre']} · "
@@ -122,4 +125,8 @@ with col_resultado:
             st.write("**Prompt negativo:**")
             st.code(activo["negative_prompt"] or "(ninguno)", language=None, wrap_lines=True)
     else:
-        st.info("Aquí aparecerá la imagen cuando pulses Generar.")
+        with st.container(border=True, height=420, horizontal_alignment="center",
+                          vertical_alignment="center"):
+            st.markdown(":material/image: &nbsp;Aquí aparecerá la imagen")
+            st.caption("Consejo: sujeto, fondo, luz y colores. Con la misma semilla "
+                       "puedes comparar estilos.")

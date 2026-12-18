@@ -36,10 +36,13 @@ Dos detalles que conviene saber:
 ```
 app.py                  Entrada: login y menú según el rol
 paginas/                Inicio, Generar imagen, Galería
+static/                 Logo, icono y fuente Inter
 ventolera/
   config.py             Configuración desde variables de entorno
   permisos.py           Roles y matriz de permisos (R8)
-  auth.py               Login con bcrypt
+  auth.py               Pantalla de login y sesión
+  contrasenas.py        Hash bcrypt (sin Streamlit, para usarlo en CloudShell)
+  ui.py                 Cabeceras, etiquetas de estado, escape de texto
   imagenes.py           Petición a Stability, lectura de la respuesta, modo simulado
   estilos.py            Los 6 estilos como plantillas de prompt (R2)
   datos.py              DynamoDB y S3
@@ -55,45 +58,71 @@ ITERACIONES.md          Problemas encontrados y cómo se resolvieron
 DECISIONES.md           Decisiones con alternativas y motivo
 ```
 
-## Puesta en marcha
+## Puesta en marcha (sin instalar nada en tu equipo)
 
-### 1. AWS (una sola vez, con el usuario administrador)
+Todo se hace desde el navegador: AWS CloudShell para preparar AWS y Streamlit Community Cloud para ejecutar la app.
 
-1. **Tablas.** En la consola de AWS, región Oregón (us-west-2), abre CloudShell, sube `scripts/crear_tablas.py` (Actions > Upload file) y ejecuta `python3 crear_tablas.py`. Debe terminar con las cinco tablas en `ACTIVE` y cifrado `KMS ENABLED`.
-2. **Permisos del usuario de la app.** En IAM > Users > `ventolera-app` > Add permissions > Create inline policy > JSON, pega el contenido de `iam/politica_ventolera_app.json` cambiando `<ID_CUENTA>` por el ID de la cuenta (12 cifras, sin guiones) y `<BUCKET>` por el nombre del bucket. Nombre de la política: `ventolera-app-minimo`.
+### 1. Tablas y usuarios, en AWS CloudShell
 
-### 2. En tu equipo
+Entra en la consola de AWS con tu usuario administrador, comprueba arriba a la derecha que la región es **Oregon (us-west-2)** y abre CloudShell (icono `>_` de la barra superior). Cuando aparezca el terminal, pega:
 
 ```bash
-git clone https://github.com/celes-costa/ventolera-studio.git
+git clone -b claude/project-thread-3pxz53 https://github.com/celes-costa/ventolera-studio.git
 cd ventolera-studio
-python -m venv .venv
-# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+python3 scripts/crear_tablas.py
+pip3 install --user bcrypt
+```
+
+Después crea un usuario por rol. Cada comando pide la contraseña dos veces (no se ve al escribir; mínimo 10 caracteres):
+
+```bash
+python3 scripts/crear_usuarios.py admin "Admin" administrador
+python3 scripts/crear_usuarios.py disenador "Lucía (diseño)" disenador
+python3 scripts/crear_usuarios.py redactor "Pablo (redacción)" redactor
+python3 scripts/crear_usuarios.py aprobador "Marta (cuentas)" aprobador
+```
+
+### 2. Permisos del usuario de la app, en IAM
+
+IAM > Users > `ventolera-app` > pestaña Permissions > Add permissions > Create inline policy > pestaña JSON. Borra lo que haya, pega `iam/politica_ventolera_app.json` cambiando `<ID_CUENTA>` por el ID de la cuenta (12 cifras) y `<BUCKET>` por el nombre del bucket, y pulsa Next. Nombre: `ventolera-app-minimo` > Create policy.
+
+### 3. La app, en Streamlit Community Cloud
+
+En [share.streamlit.io](https://share.streamlit.io), entra con GitHub > Create app > Deploy a public app from GitHub:
+
+- Repository: `celes-costa/ventolera-studio`
+- Branch: la rama del PR o `main` cuando esté fusionado
+- Main file path: `app.py`
+- Advanced settings: Python 3.14 y, en Secrets, lo siguiente con la clave de `ventolera-app`:
+
+```toml
+AWS_ACCESS_KEY_ID = "..."
+AWS_SECRET_ACCESS_KEY = "..."
+AWS_DEFAULT_REGION = "us-west-2"
+VENTOLERA_BUCKET = "nombre-del-bucket"
+LIMITE_IMAGENES_DIA = "10"
+SIMULAR_BEDROCK = "1"
+```
+
+Con `SIMULAR_BEDROCK = "1"` la app funciona entera sin llamar a Bedrock. Cuando AWS termine de verificar la cuenta se cambia a `"0"` en Settings > Secrets.
+
+### 4. Cuando Bedrock dé acceso
+
+En CloudShell, desde la carpeta `ventolera-studio`: `python3 scripts/prueba_humo.py`. Genera una imagen con cada modelo y una corrección con Claude, y guarda el coste en `salida_prueba_humo/informe.json`.
+
+### En local (opcional)
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements-dev.txt
-cp .env.example .env      # en Windows: copy .env.example .env
-```
-
-Rellena `.env` con la clave de `ventolera-app`, el nombre del bucket y, mientras Bedrock no dé acceso, `SIMULAR_BEDROCK=1`.
-
-Crea un usuario por rol (la contraseña se pide por teclado y solo se guarda su hash):
-
-```bash
-python scripts/crear_usuarios.py admin "Admin" administrador
-python scripts/crear_usuarios.py disenador "Lucía (diseño)" disenador
-python scripts/crear_usuarios.py redactor "Pablo (redacción)" redactor
-python scripts/crear_usuarios.py aprobador "Marta (cuentas)" aprobador
-```
-
-Comprueba y arranca:
-
-```bash
+cp .env.example .env    # y rellénalo
 pytest
 streamlit run app.py
 ```
 
-### 3. Streamlit Community Cloud
+## Diseño
 
-Se despliega desde este repositorio con `app.py` como archivo principal y Python 3.14. En Settings > Secrets van las mismas variables que en `.env`, en formato TOML (`AWS_DEFAULT_REGION = "us-west-2"`), con `SIMULAR_BEDROCK = "0"`.
+Un sistema de diseño pequeño y sin CSS propio, definido en el tema de `.streamlit/config.toml`: neutros en grises fríos, un solo color de acento (azul petróleo `#0E7490`), tipografía Inter servida desde `static/` (licencia OFL, sin pedir nada a Google Fonts), esquinas suaves y bordes finos en lugar de sombras. Los iconos son los Material Symbols que trae Streamlit y los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo rechazado).
 
 ## Roles y permisos (R8)
 
@@ -119,7 +148,7 @@ Las acciones de textos, comentarios, revisión y costes llegan en los bloques 2 
 | R3 | `paginas/galeria.py`, `datos.url_firmada` | Captura; prueba de URL caducada pendiente | Código listo |
 | R4-R7, R9 | Bloques 2 y 3 | | Pendiente |
 | R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (36 celdas) | Hecho para imágenes |
-| R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, `.env` fuera del repo | `tests/test_auth.py`; capturas de AWS pendientes | Parcial |
+| R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; capturas de AWS pendientes | Parcial |
 | R11 | Metadatos "Generado con IA" en cada PNG | `tests/test_imagenes.py` | Parcial |
 | R12, R13, R14 | Bloques 4 y 5 | | Pendiente |
 | R15 | Reintentos de botocore, mensajes de error, límite diario | Pendiente de error provocado | Parcial |

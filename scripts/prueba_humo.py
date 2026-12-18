@@ -11,7 +11,8 @@ modelos responden desde us-west-2 y apunta lo que cuesta cada llamada:
 Uso (en la carpeta del proyecto, con el entorno virtual activado):
     python scripts/prueba_humo.py
 
-Lee las credenciales del archivo .env. No imprime nunca la clave.
+En tu equipo lee las credenciales del archivo .env; en AWS CloudShell usa las
+de tu usuario de la consola. No imprime nunca la clave.
 """
 
 import base64
@@ -23,9 +24,12 @@ from pathlib import Path
 
 import boto3
 from botocore.exceptions import ClientError
-from dotenv import load_dotenv
-
-load_dotenv()
+try:
+    from dotenv import load_dotenv
+except ImportError:  # en CloudShell no hay .env: usa tu usuario de la consola
+    pass
+else:
+    load_dotenv()
 
 REGION = os.getenv("AWS_DEFAULT_REGION", "us-west-2")
 PERFIL_HAIKU = os.getenv("PERFIL_HAIKU", "us.anthropic.claude-haiku-5-5")

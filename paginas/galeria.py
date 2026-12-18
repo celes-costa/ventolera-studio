@@ -9,13 +9,11 @@ from datetime import datetime
 
 import streamlit as st
 
-from ventolera import auth, config, costes, datos, estilos
+from ventolera import auth, config, costes, datos, estilos, ui
 from ventolera.ui import escapar_md
 from ventolera.permisos import puede
 
 POR_PAGINA = 12
-ESTADOS = {"borrador": "Borrador", "en_revision": "En revisión",
-           "aprobado": "Aprobado", "rechazado": "Rechazado"}
 
 usuario = auth.usuario_actual()
 if not puede(usuario["rol"], "ver_galeria"):
@@ -34,11 +32,12 @@ def fecha_local(iso):
     return datetime.fromisoformat(iso).astimezone(config.ZONA_HORARIA).strftime("%d/%m/%Y %H:%M")
 
 
-st.title("Galería")
+ui.cabecera("Galería", "Las imágenes de todo el equipo, de la más reciente a la más antigua.")
 imagenes = datos.listar_imagenes()
 
 if not imagenes:
-    st.info("Todavía no hay imágenes. Genera la primera desde Generar imagen.")
+    st.info("Todavía no hay imágenes. Genera la primera desde Generar imagen.",
+            icon=":material/photo_library:")
     st.stop()
 
 c1, c2, c3 = st.columns(3)
@@ -47,7 +46,8 @@ filtro_autor = c1.multiselect("Autor", autores, placeholder="Todos")
 filtro_estilo = c2.multiselect("Estilo", list(estilos.ESTILOS),
                                format_func=lambda e: estilos.ESTILOS[e]["nombre"],
                                placeholder="Todos")
-filtro_estado = c3.multiselect("Estado", list(ESTADOS), format_func=ESTADOS.get,
+filtro_estado = c3.multiselect("Estado", list(ui.ESTADOS),
+                               format_func=lambda e: ui.ESTADOS[e][0],
                                placeholder="Todos")
 
 filtradas = [
@@ -59,22 +59,25 @@ filtradas = [
 st.caption(f"{len(filtradas)} de {len(imagenes)} imágenes")
 
 paginas = max((len(filtradas) - 1) // POR_PAGINA + 1, 1)
-pagina = st.number_input("Página", 1, paginas, 1) if paginas > 1 else 1
+pagina = st.segmented_control("Página", range(1, paginas + 1), default=1) if paginas > 1 else 1
+pagina = pagina or 1
 visibles = filtradas[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]
 
 columnas = st.columns(3)
 for n, imagen in enumerate(visibles):
     with columnas[n % 3], st.container(border=True):
         st.image(url_ver(imagen["s3_key"]))
-        st.write(f"**{escapar_md(imagen['titulo'])}**")
+        ui.etiqueta_estado(imagen["estado"])
+        st.markdown(f"**{escapar_md(imagen['titulo'])}**")
         st.caption(
             f"{escapar_md(imagen['autor_nombre'])} · {fecha_local(imagen['fecha'])} · "
-            f"{estilos.ESTILOS[imagen['estilo']]['nombre']} · {ESTADOS[imagen['estado']]}"
+            f"{estilos.ESTILOS[imagen['estilo']]['nombre']}"
         )
         if puede(usuario["rol"], "descargar"):
             # La URL de descarga se firma en el momento y caduca a los 15 minutos.
             nombre = f"ventolera_{imagen['activo_id'][:8]}.png"
-            st.link_button("Descargar PNG", datos.url_firmada(imagen["s3_key"], nombre))
+            st.link_button("Descargar PNG", datos.url_firmada(imagen["s3_key"], nombre),
+                           icon=":material/download:")
         with st.expander("Detalles"):
             st.write(f"**Modelo:** {imagen['modelo_nombre']}")
             st.write(f"**Semilla:** {imagen['semilla']} · **Formato:** {imagen['aspecto']}")

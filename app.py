@@ -9,24 +9,28 @@ comprobar el permiso por si alguien entra por la URL.
 
 import streamlit as st
 
-from ventolera import auth, config
+from ventolera import auth, config, ui
 from ventolera.permisos import puede
 
-st.set_page_config(page_title="Ventolera Studio", layout="wide")
+st.set_page_config(page_title="Ventolera Studio", page_icon=ui.ICONO, layout="wide")
 
 if auth.usuario_actual() is None:
     auth.pantalla_login()
     st.stop()
 
+st.logo(ui.LOGO, icon_image=ui.ICONO, size="large")
+
 rol = auth.usuario_actual()["rol"]
-paginas = [st.Page("paginas/inicio.py", title="Inicio", default=True)]
+paginas = [st.Page("paginas/inicio.py", title="Inicio", icon=":material/home:", default=True)]
 if puede(rol, "generar_imagen"):
-    paginas.append(st.Page("paginas/generar.py", title="Generar imagen", url_path="generar"))
+    paginas.append(st.Page("paginas/generar.py", title="Generar imagen",
+                           icon=":material/auto_awesome:", url_path="generar"))
 if puede(rol, "ver_galeria"):
-    paginas.append(st.Page("paginas/galeria.py", title="Galería", url_path="galeria"))
+    paginas.append(st.Page("paginas/galeria.py", title="Galería",
+                           icon=":material/photo_library:", url_path="galeria"))
 
 navegacion = st.navigation(paginas)
 auth.barra_lateral()
 if config.SIMULAR_BEDROCK:
-    st.sidebar.warning("Modo simulado: las imágenes no se generan con Bedrock.")
+    st.sidebar.caption(":material/science: Modo simulado: sin llamadas a Bedrock")
 navegacion.run()

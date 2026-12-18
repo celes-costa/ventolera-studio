@@ -4,13 +4,48 @@
 showErrorDetails = "none"
 toolbarMode = "minimal"
 
-[theme]
-primaryColor = "#1f6f78"
-
-[server]
-# Tamaño máximo de subida (de momento la app no sube archivos)
-maxUploadSize = 5
-
 [browser]
 # No enviar estadísticas de uso a Streamlit.
 gatherUsageStats = false
+
+[server]
+# Sirve la carpeta static/ (la fuente Inter va dentro del repositorio, así el
+# navegador no pide nada a Google Fonts).
+enableStaticServing = true
+maxUploadSize = 5
+
+# --- Sistema de diseño ------------------------------------------------------
+# Neutros en escala de grises fríos, un solo color de acento (azul petróleo,
+# por el viento y el mar de "Ventolera"), tipografía Inter, esquinas suaves y
+# bordes finos en lugar de sombras. Todo con el tema de Streamlit, sin CSS.
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/inter-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[theme]
+base = "light"
+font = "Inter, system-ui, sans-serif"
+headingFont = "Inter, system-ui, sans-serif"
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+headingFontSizes = ["1.875rem", "1.375rem", "1.125rem", "1rem", "0.95rem", "0.9rem"]
+baseFontSize = 15
+primaryColor = "#0E7490"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F4F5"
+textColor = "#18181B"
+linkColor = "#0E7490"
+borderColor = "#E4E4E7"
+showWidgetBorder = true
+baseRadius = "0.6rem"
+buttonRadius = "0.5rem"
+codeBackgroundColor = "#F4F4F5"
+codeFontSize = "0.8rem"
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#FAFAFA"
+secondaryBackgroundColor = "#F4F4F5"
+borderColor = "#E4E4E7"

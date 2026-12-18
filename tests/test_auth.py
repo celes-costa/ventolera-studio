@@ -2,7 +2,7 @@
 
 import pytest
 
-from ventolera.auth import comprobar_contrasena, hash_contrasena
+from ventolera.contrasenas import comprobar_contrasena, hash_contrasena
 
 
 def test_hash_y_comprobacion():

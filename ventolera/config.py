@@ -9,9 +9,12 @@ credenciales nunca están en el código ni en GitHub.
 import os
 from zoneinfo import ZoneInfo
 
-from dotenv import load_dotenv
-
-load_dotenv()
+try:
+    from dotenv import load_dotenv
+except ImportError:  # en CloudShell no hace falta: no hay archivo .env
+    pass
+else:
+    load_dotenv()
 
 
 def _entero(nombre, defecto):
