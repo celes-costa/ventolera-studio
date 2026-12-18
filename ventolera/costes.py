@@ -8,22 +8,28 @@ hay que tocar este archivo.
 FECHA_PRECIOS = "18/12/2026"
 
 # Modelos de imagen: precio por imagen en USD.
+# Core y SD 3.5 Large pasaron a Legacy el 09/11/2026 y una cuenta nueva no
+# puede usarlos (ver I10 y D18). Usamos los servicios de imagen de Stability,
+# que siguen activos y se invocan con el perfil "us." (Oregón, Ohio y Virginia).
 MODELOS_IMAGEN = {
-    "stability.stable-image-core-v1:1": {
-        "nombre": "Stable Image Core",
-        "corto": "Core",
-        "precio_imagen": 0.04,
-        "descripcion": "Rápido y el más barato. Modelo por defecto.",
+    "us.stability.stable-image-control-structure-v1:0": {
+        "nombre": "Stability Control Structure",
+        "corto": "Solo texto",
+        "precio_imagen": 0.07,
+        "descripcion": "Genera a partir de la descripción. Modo por defecto.",
+        "necesita_referencia": False,
     },
-    "stability.sd3-5-large-v1:0": {
-        "nombre": "Stable Diffusion 3.5 Large",
-        "corto": "SD 3.5 Large",
-        "precio_imagen": 0.08,
-        "descripcion": "Más detalle, el doble de caro.",
+    "us.stability.stable-image-style-guide-v1:0": {
+        "nombre": "Stability Style Guide",
+        "corto": "Con imagen de referencia",
+        "precio_imagen": 0.07,
+        "descripcion": "Copia el estilo y los colores de una imagen que subes "
+                       "(un moodboard o una pieza de la campaña).",
+        "necesita_referencia": True,
     },
 }
 
-MODELO_IMAGEN_DEFECTO = "stability.stable-image-core-v1:1"
+MODELO_IMAGEN_DEFECTO = "us.stability.stable-image-control-structure-v1:0"
 MODELO_SIMULADO = "simulado"
 
 

@@ -2,13 +2,34 @@
   "Version": "2012-10-17",
   "Statement": [
     {
-      "Sid": "ModelosDeImagenEnOregon",
+      "Sid": "PerfilesUSDeStability",
       "Effect": "Allow",
       "Action": "bedrock:InvokeModel",
       "Resource": [
-        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-core-v1:1",
-        "arn:aws:bedrock:us-west-2::foundation-model/stability.sd3-5-large-v1:0"
+        "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-style-guide-v1:0"
       ]
+    },
+    {
+      "Sid": "StabilityEnLasRegionesDelPerfilUS",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-style-guide-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-style-guide-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-style-guide-v1:0"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": [
+            "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-control-structure-v1:0",
+            "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-style-guide-v1:0"
+          ]
+        }
+      }
     },
     {
       "Sid": "PerfilUSDeHaiku",
@@ -34,7 +55,11 @@
     {
       "Sid": "GaleriaS3",
       "Effect": "Allow",
-      "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
       "Resource": "arn:aws:s3:::<BUCKET>/*"
     },
     {
@@ -47,9 +72,14 @@
       "Sid": "TablasDynamoDB",
       "Effect": "Allow",
       "Action": [
-        "dynamodb:GetItem", "dynamodb:PutItem", "dynamodb:UpdateItem",
-        "dynamodb:DeleteItem", "dynamodb:Query", "dynamodb:Scan",
-        "dynamodb:BatchGetItem", "dynamodb:ConditionCheckItem",
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:BatchGetItem",
+        "dynamodb:ConditionCheckItem",
         "dynamodb:DescribeTable"
       ],
       "Resource": "arn:aws:dynamodb:us-west-2:<ID_CUENTA>:table/ventolera_*"

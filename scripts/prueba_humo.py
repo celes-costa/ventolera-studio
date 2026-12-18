@@ -3,8 +3,9 @@
 Comprueba, con el usuario de la aplicacion (ventolera-app), que los tres
 modelos responden desde us-west-2 y apunta lo que cuesta cada llamada:
 
-  1. Una imagen con Stable Image Core.
-  2. La misma imagen con Stable Diffusion 3.5 Large.
+  1. Una imagen solo con texto (Stability Control Structure sobre un lienzo
+     neutro, ver D18).
+  2. Otra con Stability Style Guide, usando la imagen 1 como referencia.
   3. Una correccion de texto con Claude Haiku 5.5 (esfuerzo por defecto).
   4. La misma correccion pidiendo esfuerzo bajo, para ver si Bedrock lo acepta.
 
@@ -18,7 +19,9 @@ de tu usuario de la consola. No imprime nunca la clave.
 import base64
 import json
 import os
+import struct
 import time
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -35,10 +38,9 @@ REGION = os.getenv("AWS_DEFAULT_REGION", "us-west-2")
 PERFIL_HAIKU = os.getenv("PERFIL_HAIKU", "us.anthropic.claude-haiku-5-5")
 
 # Precios de la lista oficial de AWS (us-west-2, consultada el 18/12/2026).
-PRECIO_IMAGEN = {
-    "stability.stable-image-core-v1:1": 0.04,
-    "stability.sd3-5-large-v1:0": 0.08,
-}
+ESTRUCTURA = "us.stability.stable-image-control-structure-v1:0"
+GUIA = "us.stability.stable-image-style-guide-v1:0"
+PRECIO_IMAGEN = {ESTRUCTURA: 0.07, GUIA: 0.07}
 PRECIO_HAIKU_ENTRADA = 0.11 / 1_000_000  # USD por token, perfil US
 PRECIO_HAIKU_SALIDA = 0.55 / 1_000_000   # el razonamiento cuenta como salida
 
@@ -46,7 +48,7 @@ PROMPT_IMAGEN = (
     "Fotografia de producto de una lata de horchata artesanal sobre una mesa "
     "de madera, luz natural de manana, fondo de huerta valenciana desenfocado"
 )
-NEGATIVO = "texto, logotipos, marcas de agua, personas"
+NEGATIVO = "text, letters, watermark, people"
 SEMILLA = 42
 
 TEXTO_CON_ERRORES = (
@@ -65,13 +67,28 @@ SALIDA = Path("salida_prueba_humo")
 resultados = []
 
 
-def generar_imagen(cliente, model_id):
+def lienzo_neutro(ancho=1024, alto=1024):
+    """PNG gris con un degradado suave, hecho solo con la biblioteca estandar
+    (CloudShell no tiene Pillow)."""
+    filas = b"".join(b"\x00" + bytes([110 + y * 64 // alto] * 3 * ancho) for y in range(alto))
+
+    def bloque(tipo, datos):
+        trozo = struct.pack(">I", len(datos)) + tipo + datos
+        return trozo + struct.pack(">I", zlib.crc32(tipo + datos) & 0xFFFFFFFF)
+    png = (b"\x89PNG\r\n\x1a\n" + bloque(b"IHDR", struct.pack(">IIBBBBB", ancho, alto, 8, 2, 0, 0, 0))
+           + bloque(b"IDAT", zlib.compress(filas, 9)) + bloque(b"IEND", b""))
+    return base64.b64encode(png).decode()
+
+
+def generar_imagen(cliente, model_id, imagen_base, **extra):
+    """Devuelve la imagen generada en base64 (o None si falla)."""
     cuerpo = {
         "prompt": PROMPT_IMAGEN,
         "negative_prompt": NEGATIVO,
-        "aspect_ratio": "1:1",
+        "image": imagen_base,
         "seed": SEMILLA,
         "output_format": "png",
+        **extra,
     }
     inicio = time.time()
     try:
@@ -79,7 +96,7 @@ def generar_imagen(cliente, model_id):
     except ClientError as error:
         resultados.append({"prueba": model_id, "ok": False, "error": str(error)})
         print(f"  ERROR: {error}")
-        return
+        return None
     segundos = round(time.time() - inicio, 1)
     datos = json.loads(respuesta["body"].read())
     motivo = (datos.get("finish_reasons") or [None])[0]
@@ -87,8 +104,8 @@ def generar_imagen(cliente, model_id):
         # Stability devuelve aqui los filtros (por ejemplo "Filter reason: prompt").
         resultados.append({"prueba": model_id, "ok": False, "motivo": motivo})
         print(f"  Sin imagen: {motivo}")
-        return
-    nombre = SALIDA / f"{model_id.split('.')[1].split(':')[0]}.png"
+        return None
+    nombre = SALIDA / f"{model_id.split('.')[2].split(':')[0]}.png"
     nombre.write_bytes(base64.b64decode(datos["images"][0]))
     coste = PRECIO_IMAGEN[model_id]
     resultados.append({
@@ -96,6 +113,7 @@ def generar_imagen(cliente, model_id):
         "semilla": datos.get("seeds"), "coste_usd": coste, "archivo": str(nombre),
     })
     print(f"  OK en {segundos} s, coste {coste} USD, guardada en {nombre}")
+    return datos["images"][0]
 
 
 def corregir_texto(cliente, etiqueta, campos_extra=None):
@@ -150,10 +168,13 @@ def main():
 
     bedrock = boto3.client("bedrock-runtime", region_name=REGION)
 
-    print("1. Stable Image Core")
-    generar_imagen(bedrock, "stability.stable-image-core-v1:1")
-    print("2. Stable Diffusion 3.5 Large")
-    generar_imagen(bedrock, "stability.sd3-5-large-v1:0")
+    print("1. Solo texto (Control Structure sobre lienzo neutro)")
+    primera = generar_imagen(bedrock, ESTRUCTURA, lienzo_neutro(), control_strength=0.1)
+    print("2. Con referencia (Style Guide, la imagen 1 como referencia)")
+    if primera:
+        generar_imagen(bedrock, GUIA, primera, aspect_ratio="1:1", fidelity=0.5)
+    else:
+        print("  No se prueba: la imagen 1 fallo.")
     print("3. Claude Haiku 5.5, esfuerzo por defecto")
     corregir_texto(bedrock, "haiku_esfuerzo_defecto")
     print("4. Claude Haiku 5.5, esfuerzo bajo")

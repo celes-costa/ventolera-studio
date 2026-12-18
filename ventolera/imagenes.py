@@ -1,8 +1,16 @@
 """Generación de imágenes con Stability AI en Amazon Bedrock (R1, R2).
 
-Las dos piezas que no dependen de AWS (montar la petición y leer la
-respuesta) están separadas de la llamada para poder probarlas con pytest sin
-gastar dinero.
+Usa dos servicios de imagen de Stability (ver D18):
+
+- Control Structure: genera la imagen que dice el prompt respetando la
+  estructura de una imagen base. Con una base lisa (un "lienzo neutro") y una
+  influencia muy baja, en la práctica es texto a imagen. El tamaño del lienzo
+  fija el formato de la imagen.
+- Style Guide: genera la imagen del prompt con el estilo y los colores de una
+  imagen de referencia que sube el usuario.
+
+Las piezas que no dependen de AWS (montar la petición y leer la respuesta)
+están separadas de la llamada para poder probarlas con pytest sin gastar.
 """
 
 import base64
@@ -13,14 +21,15 @@ import random
 import time
 import unicodedata
 from dataclasses import dataclass
+from functools import lru_cache
 
 from botocore.exceptions import BotoCoreError, ClientError
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, PngImagePlugin
 
 from ventolera import aws, config, costes, estilos
 
-# Relaciones de aspecto que admiten los dos modelos según la documentación
-# de Bedrock (consultada el 18/12/2026), con el uso típico en la agencia.
+# Relaciones de aspecto que admite Style Guide según la documentación de
+# Bedrock (consultada el 18/12/2026), con el uso típico en la agencia.
 ASPECTOS = {
     "1:1": "1:1 cuadrado (post)",
     "4:5": "4:5 vertical (feed)",
@@ -34,7 +43,19 @@ ASPECTOS = {
 }
 
 MAX_CARACTERES = 2000      # la API admite 10.000; para una pieza sobra con 2.000
-SEMILLA_MAX = 4294967294   # el máximo que admiten los dos modelos
+SEMILLA_MAX = 4294967294   # el máximo que admiten los dos servicios
+
+# Lienzo de Control Structure para cada formato: unos 1 Mpx, lados múltiplos de
+# 64. La imagen sale del tamaño del lienzo (comprobado el 18/12 en CloudShell).
+LIENZOS = {
+    "1:1": (1024, 1024), "4:5": (896, 1120), "5:4": (1120, 896),
+    "9:16": (768, 1344), "16:9": (1344, 768), "2:3": (832, 1216),
+    "3:2": (1216, 832), "9:21": (640, 1536), "21:9": (1536, 640),
+}
+# Influencia del lienzo: 0,1 dio una foto natural en la prueba (I10).
+INFLUENCIA_LIENZO = 0.1
+FIDELIDAD_DEFECTO = 0.5     # parecido al estilo de la referencia (0 a 1)
+MAX_PIXELES_REFERENCIA = 1024 * 1024   # la API admite 9,4 Mpx; más no aporta
 
 
 class ImagenFiltrada(Exception):
@@ -56,8 +77,52 @@ class Resultado:
     negativo: str
 
 
-def construir_peticion(descripcion, estilo_id, aspecto, semilla, negativo_usuario=""):
-    """Comprueba los datos del formulario y monta el cuerpo de la petición."""
+@lru_cache(maxsize=None)
+def lienzo_neutro(aspecto):
+    """PNG gris con un degradado suave, en base64, del tamaño del formato."""
+    ancho, alto = LIENZOS[aspecto]
+    degradado = Image.linear_gradient("L").resize((ancho, alto)).point(lambda v: 110 + v // 4)
+    salida = io.BytesIO()
+    degradado.convert("RGB").save(salida, format="PNG")
+    return base64.b64encode(salida.getvalue()).decode()
+
+
+def preparar_referencia(datos):
+    """Comprueba la imagen de referencia que sube el usuario y la deja lista.
+
+    Devuelve el PNG en base64, reducido a 1 Mpx como mucho. Lanza ValueError
+    con un mensaje para el usuario si la imagen no sirve.
+    """
+    try:
+        imagen = Image.open(io.BytesIO(datos))
+        imagen.load()
+    except Exception as error:  # Pillow lanza varios tipos según el archivo
+        raise ValueError("La imagen de referencia no se puede abrir. "
+                         "Sube un PNG, JPG o WEBP.") from error
+    if imagen.format not in ("PNG", "JPEG", "WEBP"):
+        raise ValueError("La imagen de referencia debe ser PNG, JPG o WEBP.")
+    ancho, alto = imagen.size
+    if min(ancho, alto) < 64:
+        raise ValueError("La imagen de referencia es demasiado pequeña (mínimo 64 px por lado).")
+    if not 1 / 2.5 <= ancho / alto <= 2.5:
+        raise ValueError("La imagen de referencia es demasiado alargada "
+                         "(la proporción debe estar entre 1:2,5 y 2,5:1).")
+    if ancho * alto > MAX_PIXELES_REFERENCIA:
+        escala = (MAX_PIXELES_REFERENCIA / (ancho * alto)) ** 0.5
+        imagen = imagen.resize((max(64, int(ancho * escala)), max(64, int(alto * escala))))
+    salida = io.BytesIO()
+    imagen.convert("RGB").save(salida, format="PNG")
+    return base64.b64encode(salida.getvalue()).decode()
+
+
+def construir_peticion(descripcion, estilo_id, aspecto, semilla, negativo_usuario="",
+                       modelo=costes.MODELO_IMAGEN_DEFECTO, referencia=None,
+                       fidelidad=FIDELIDAD_DEFECTO):
+    """Comprueba los datos del formulario y monta el cuerpo de la petición.
+
+    referencia es el resultado de preparar_referencia() y solo hace falta con
+    Style Guide.
+    """
     descripcion = (descripcion or "").strip()
     if not descripcion:
         raise ValueError("Escribe una descripción de la imagen.")
@@ -69,13 +134,22 @@ def construir_peticion(descripcion, estilo_id, aspecto, semilla, negativo_usuari
         raise ValueError(f"Relación de aspecto no admitida: {aspecto}")
     if not 0 <= int(semilla) <= SEMILLA_MAX:
         raise ValueError(f"La semilla debe estar entre 0 y {SEMILLA_MAX}.")
+    if modelo not in costes.MODELOS_IMAGEN:
+        raise ValueError(f"Modelo no permitido: {modelo}")
 
     cuerpo = {
         "prompt": estilos.prompt_final(descripcion, estilo_id),
-        "aspect_ratio": aspecto,
         "seed": int(semilla),  # 0 = el modelo elige una al azar
         "output_format": "png",
     }
+    if costes.MODELOS_IMAGEN[modelo]["necesita_referencia"]:
+        if not referencia:
+            raise ValueError("Sube una imagen de referencia para copiar su estilo.")
+        if not 0 <= float(fidelidad) <= 1:
+            raise ValueError("El parecido con la referencia debe estar entre 0 y 1.")
+        cuerpo.update(image=referencia, aspect_ratio=aspecto, fidelity=float(fidelidad))
+    else:
+        cuerpo.update(image=lienzo_neutro(aspecto), control_strength=INFLUENCIA_LIENZO)
     negativo = estilos.negativo_final(negativo_usuario or "", estilo_id)
     if negativo:
         cuerpo["negative_prompt"] = negativo
@@ -111,6 +185,10 @@ def mensaje_error(error):
                 "Avisa al administrador.")
     if codigo == "ValidationException":
         return "Bedrock rechazó la petición por un dato no válido."
+    if codigo == "ResourceNotFoundException":
+        # Es lo que devolvían Core y SD 3.5 Large al pasar a Legacy (I10).
+        return ("Este modelo ya no está disponible en Bedrock para esta cuenta. "
+                "Avisa al administrador.")
     if codigo == "ModelTimeoutException":
         return "El modelo tardó demasiado en responder. Prueba otra vez."
     return f"Error de Bedrock ({codigo or 'desconocido'}). Prueba otra vez en unos minutos."
@@ -159,11 +237,6 @@ def marcar_como_ia(png, modelo_nombre):
 
 # --- Modo simulado -----------------------------------------------------------
 
-_TAMANOS = {  # tamaño aproximado que devuelve Stable Image Core, reducido a la mitad
-    "1:1": (512, 512), "4:5": (464, 576), "9:16": (384, 672), "16:9": (672, 384),
-    "3:2": (624, 416), "2:3": (416, 624), "5:4": (576, 464), "21:9": (784, 336),
-    "9:21": (336, 784),
-}
 
 
 def _simular(cuerpo):
@@ -174,7 +247,11 @@ def _simular(cuerpo):
     """
     semilla = cuerpo["seed"] or random.randint(1, SEMILLA_MAX)
     azar = random.Random(semilla)
-    ancho, alto = _TAMANOS[cuerpo["aspect_ratio"]]
+    if "aspect_ratio" in cuerpo:  # Style Guide: el formato va en la petición
+        ancho, alto = LIENZOS[cuerpo["aspect_ratio"]]
+    else:                         # Control Structure: el del lienzo
+        ancho, alto = Image.open(io.BytesIO(base64.b64decode(cuerpo["image"]))).size
+    ancho, alto = ancho // 2, alto // 2  # a la mitad, para que pese poco
     tono = azar.random()
     arriba = [int(c * 255) for c in colorsys.hls_to_rgb(tono, 0.78, 0.55)]
     abajo = [int(c * 255) for c in colorsys.hls_to_rgb((tono + 0.12) % 1, 0.42, 0.45)]

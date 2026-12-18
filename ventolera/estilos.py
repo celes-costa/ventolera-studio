@@ -1,9 +1,9 @@
 """Estilos de imagen (R2).
 
-La API de Stable Image Core en Bedrock no documenta el parámetro style_preset,
-así que cada estilo es una plantilla: un texto que se añade al final de la
-descripción y un prompt negativo con lo que no queremos ver. Así funcionan
-igual con los dos modelos y quedan versionados en el repositorio.
+Cada estilo es una plantilla: un texto que se añade al final de la descripción
+y un prompt negativo con lo que no queremos ver. Así funcionan igual con los
+dos servicios de imagen (Control Structure no tiene parámetro de estilo) y
+quedan versionados en el repositorio.
 
 Las plantillas están en inglés porque los modelos de Stability se entrenaron
 sobre todo con descripciones en inglés. La descripción del usuario va tal
@@ -65,10 +65,15 @@ def prompt_final(descripcion, estilo_id):
     return f"{descripcion}, {sufijo}" if sufijo else descripcion
 
 
+# Siempre se añade: los modelos escriben mal las letras ("Horclata" en la
+# primera prueba, ver I10). El texto de una pieza se pone después, en diseño.
+NEGATIVO_BASE = "text, letters, watermark"
+
+
 def negativo_final(negativo_usuario, estilo_id):
-    """Une el prompt negativo del usuario con el del estilo, sin repetir."""
+    """Une el negativo del usuario, el del estilo y el fijo, sin repetir."""
     partes = []
-    for texto in (negativo_usuario, ESTILOS[estilo_id]["negativo"]):
+    for texto in (negativo_usuario, ESTILOS[estilo_id]["negativo"], NEGATIVO_BASE):
         for termino in texto.split(","):
             termino = termino.strip()
             if termino and termino.lower() not in (p.lower() for p in partes):

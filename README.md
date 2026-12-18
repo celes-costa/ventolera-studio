@@ -11,7 +11,7 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 | Bloque | Requisitos | Estado |
 |---|---|---|
 | 0. Preparación | Estructura, login, permisos | Hecho, a falta de probar con AWS real |
-| 1. Generación de imágenes | R1, R2, R3 | Hecho en modo simulado; falta la prueba con Bedrock |
+| 1. Generación de imágenes | R1, R2, R3 | Hecho; servicios de Stability probados en CloudShell, falta la prueba desde la demo |
 | 2. Edición de contenido | R4, R5, R6 | Pendiente |
 | 3. Colaboración | R7, R8, R9 | Matriz de permisos hecha; resto pendiente |
 | 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA") |
@@ -21,7 +21,7 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 
 ```
 Navegador ──HTTPS──> Streamlit (app.py)
-                       ├─ Bedrock (us-west-2): Stable Image Core, SD3.5 Large  [y Claude Haiku 5.5 en el bloque 2]
+                       ├─ Bedrock (perfil us.): Stability Control Structure y Style Guide  [y Claude Haiku 5.5 en el bloque 2]
                        ├─ S3 privado, cifrado SSE-KMS: las imágenes
                        └─ DynamoDB cifrado: usuarios, activos y eventos (auditoría y costes)
 ```
@@ -31,7 +31,8 @@ El navegador solo habla con Streamlit. Las credenciales de AWS están en variabl
 Dos detalles que conviene saber:
 
 - **Las llamadas de pago solo se hacen al pulsar "Generar imagen".** Streamlit vuelve a ejecutar la página con cada clic, así que la llamada a Bedrock está dentro del envío del formulario y el resultado se guarda en la sesión.
-- **Modo simulado.** Con `SIMULAR_BEDROCK=1` la app no llama a Bedrock: dibuja una imagen gris con el prompt y no cuesta nada. S3 y DynamoDB sí son reales. Lo usamos mientras AWS verifica la cuenta; en la demo está desactivado.
+- **Qué modelo genera las imágenes.** Stable Image Core y SD 3.5 Large pasaron a Legacy en Bedrock y una cuenta nueva ya no puede usarlos (I10). Por eso usamos dos servicios de imagen de Stability que siguen activos: Control Structure, que con un lienzo liso y muy poca influencia funciona como texto a imagen, y Style Guide, que copia el estilo de una imagen que sube el usuario. Los dos cuestan 0,07 USD por imagen y tardan de 20 a 35 s (D18).
+- **Modo simulado.** Con `SIMULAR_BEDROCK=1` la app no llama a Bedrock: dibuja un degradado con el prompt y no cuesta nada. S3 y DynamoDB sí son reales. Sirve para enseñar la app sin gastar.
 
 ## Estructura
 
@@ -106,11 +107,11 @@ LIMITE_IMAGENES_DIA = "10"
 SIMULAR_BEDROCK = "1"
 ```
 
-Con `SIMULAR_BEDROCK = "1"` la app funciona entera sin llamar a Bedrock. Cuando AWS termine de verificar la cuenta se cambia a `"0"` en Settings > Secrets.
+Con `SIMULAR_BEDROCK = "1"` la app funciona entera sin llamar a Bedrock. Con `"0"` genera imágenes reales; se cambia en Settings > Secrets.
 
-### 4. Cuando Bedrock dé acceso
+### 4. Prueba de humo
 
-En CloudShell, desde la carpeta `ventolera-studio`: `python3 scripts/prueba_humo.py`. Genera una imagen con cada modelo y una corrección con Claude, y guarda el coste en `salida_prueba_humo/informe.json`.
+En CloudShell, desde la carpeta `ventolera-studio`: `python3 scripts/prueba_humo.py`. Genera una imagen solo con texto, otra con esa imagen como referencia de estilo y una corrección con Claude, y guarda el coste en `salida_prueba_humo/informe.json`.
 
 ### En local (opcional)
 
@@ -147,7 +148,7 @@ Las acciones de textos, comentarios, revisión y costes llegan en los bloques 2 
 
 | Req. | Dónde se cumple | Evidencia | Estado |
 |---|---|---|---|
-| R1 | `paginas/generar.py`, `ventolera/imagenes.py` | Captura + activo en DynamoDB | Código listo; falta prueba con Bedrock |
+| R1 | `paginas/generar.py`, `ventolera/imagenes.py` (Control Structure y Style Guide) | Prueba en CloudShell (I10); captura desde la demo pendiente | Código listo |
 | R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico pendiente | Código listo |
 | R3 | `paginas/galeria.py`, `datos.url_firmada` | [Galería en la demo](evidencias/R3_galeria_demo.png) (modo simulado); prueba de URL caducada pendiente | Funciona en la demo |
 | R4-R7, R9 | Bloques 2 y 3 | | Pendiente |

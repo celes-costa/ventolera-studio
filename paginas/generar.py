@@ -41,6 +41,17 @@ with cupo:
 col_formulario, col_resultado = st.columns([0.9, 1.1], gap="large")
 
 with col_formulario, st.container(key="tarjeta_formulario"):
+    # El modo va fuera del formulario para que, al cambiarlo, aparezca o
+    # desaparezca el campo de la imagen de referencia.
+    modelo = st.segmented_control(
+        "Cómo generar", list(costes.MODELOS_IMAGEN), default=costes.MODELO_IMAGEN_DEFECTO,
+        format_func=lambda m: costes.MODELOS_IMAGEN[m]["corto"],
+        help="  \n".join(f"{m['corto']} ({m['nombre']}, "
+                         f"{costes.formato_usd(m['precio_imagen'])}): {m['descripcion']}"
+                         for m in costes.MODELOS_IMAGEN.values()),
+        width="stretch", key="modo_generacion",
+    ) or costes.MODELO_IMAGEN_DEFECTO
+    con_referencia = costes.MODELOS_IMAGEN[modelo]["necesita_referencia"]
     with st.form("generar", border=False):
         descripcion = st.text_area(
             "Descripción de la imagen",
@@ -59,14 +70,16 @@ with col_formulario, st.container(key="tarjeta_formulario"):
             format_func=lambda a: FORMATOS_CORTOS[a],
             help="  \n".join(imagenes.ASPECTOS.values()),
         )
-        modelo = st.segmented_control(
-            "Modelo", list(costes.MODELOS_IMAGEN), default=costes.MODELO_IMAGEN_DEFECTO,
-            format_func=lambda m: (f"{costes.MODELOS_IMAGEN[m]['corto']} · "
-                                   f"{costes.formato_usd(costes.MODELOS_IMAGEN[m]['precio_imagen'])}"),
-            help="  \n".join(f"{m['nombre']}: {m['descripcion']}"
-                             for m in costes.MODELOS_IMAGEN.values()),
-            width="stretch",
-        )
+        if con_referencia:
+            archivo_referencia = st.file_uploader(
+                "Imagen de referencia", type=["png", "jpg", "jpeg", "webp"],
+                help="Un moodboard o una pieza de la campaña. Se copia su estilo y sus "
+                     "colores, no su contenido. No se guarda.",
+            )
+            fidelidad = st.slider("Parecido al estilo de la referencia", 0.0, 1.0,
+                                  imagenes.FIDELIDAD_DEFECTO, 0.1)
+        else:
+            archivo_referencia, fidelidad = None, imagenes.FIDELIDAD_DEFECTO
         with st.expander("Opciones avanzadas", icon=":material/tune:"):
             semilla = st.number_input(
                 "Semilla (0 = al azar)", min_value=0, max_value=imagenes.SEMILLA_MAX, step=1,
@@ -85,7 +98,6 @@ with col_formulario, st.container(key="tarjeta_formulario"):
 # el valor por defecto en vez de dar error.
 estilo = estilo or "ninguno"
 aspecto = aspecto or "1:1"
-modelo = modelo or costes.MODELO_IMAGEN_DEFECTO
 
 if enviado:
     error = None
@@ -94,9 +106,14 @@ if enviado:
             # Se vuelve a comprobar aquí: el botón desactivado no basta.
             datos.registrar_evento(usuario["usuario"], "limite_alcanzado")
             raise ValueError("Has llegado al límite de imágenes de hoy.")
-        cuerpo = imagenes.construir_peticion(descripcion, estilo, aspecto, semilla, negativo)
+        referencia = (imagenes.preparar_referencia(archivo_referencia.getvalue())
+                      if archivo_referencia else None)
+        cuerpo = imagenes.construir_peticion(descripcion, estilo, aspecto, semilla, negativo,
+                                             modelo=modelo, referencia=referencia,
+                                             fidelidad=fidelidad)
         nombre_modelo = costes.MODELOS_IMAGEN[modelo]["nombre"]
-        with col_resultado, st.spinner(f"Generando con {nombre_modelo}..."):
+        with col_resultado, st.spinner(f"Generando con {nombre_modelo}. "
+                                       "Suele tardar entre 20 y 35 segundos..."):
             # Entre la llamada y el guardado no hay ningún elemento de Streamlit,
             # para que un clic a medias no deje una imagen pagada sin guardar.
             resultado = imagenes.generar(cuerpo, modelo)
