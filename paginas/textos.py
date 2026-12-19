@@ -5,8 +5,10 @@ lo corrija o proponga variaciones, y compara la propuesta con su versión antes
 de aceptarla. Cada versión aceptada queda en el historial; revertir crea una
 versión nueva y no borra ninguna. El resto de roles puede leer los textos.
 
-En la columna derecha está la revisión (bloque 3): la nota de briefing, el
-estado con sus botones y los comentarios, al lado del texto y no debajo.
+La revisión (bloque 3) sigue la misma disposición que la ficha de la Galería:
+una cabecera con el cliente, el paso en que está el texto y el botón que toca
+a quien lo mira; el briefing en una franja encima del texto, y los
+comentarios al lado, con la actividad automática en otra pestaña (I23).
 """
 
 import zlib
@@ -45,7 +47,8 @@ def nuevo_texto():
     with st.form("nuevo_texto", border=False):
         titulo = st.text_input("Título", max_chars=80,
                                placeholder="Post de Instagram, campaña de verano")
-        cliente = st.text_input("Cliente", max_chars=60, placeholder="Nombre del cliente")
+        cliente = st.text_input("Cliente", max_chars=60, placeholder="Nombre del cliente",
+                                help="Hace falta para enviarlo a revisión.")
         marcas = st.text_input(
             "Marcas o productos que no se pueden cambiar (opcional)", max_chars=200,
             placeholder="Separados por comas",
@@ -58,8 +61,8 @@ def nuevo_texto():
                  "enviarlo a revisión.")
         if st.form_submit_button("Crear texto", type="primary", width="stretch",
                                  icon=":material/add:"):
-            if not titulo.strip() or not texto.strip():
-                st.error("Pon al menos el título y el texto.")
+            if not titulo.strip() or not cliente.strip() or not texto.strip():
+                st.error("Pon el título, el cliente y el texto.")
                 return
             activo = datos.crear_texto(usuario, titulo, cliente, texto, marcas.split(","),
                                        briefing)
@@ -122,25 +125,38 @@ with col_lista, st.container(key="tarjeta_lista"):
     if editor and st.button("Nuevo texto", icon=":material/add:", type="primary",
                             width="stretch"):
         nuevo_texto()
+    # "Me toca" primero: lo que espera algo de este usuario (I23).
+    tocan = [t for t in lista if revision.me_toca(t, usuario)]
+    filtro = st.segmented_control(
+        "Mostrar", ["me_toca", "todos"], default="me_toca" if tocan else "todos",
+        format_func=lambda f: f"Me toca · {len(tocan)}" if f == "me_toca"
+        else f"Todos · {len(lista)}",
+        key="filtro_textos", label_visibility="collapsed", width="stretch") or "todos"
     buscar = st.text_input("Buscar", placeholder="Buscar por título o cliente",
                            label_visibility="collapsed", icon=":material/search:")
-    filtrados = [t for t in lista if buscar.lower() in
+    actual = st.session_state.get("texto_abierto")
+    # El texto abierto se queda en la lista aunque deje de tocarte (al aprobarlo,
+    # por ejemplo): si no, la pantalla saltaría a otro texto sin avisar.
+    base = (lista if filtro == "todos" else
+            [t for t in lista if t in tocan or t["activo_id"] == actual])
+    filtrados = [t for t in base if buscar.lower() in
                  f"{t['titulo']} {t.get('cliente', '')}".lower()]
     elegido = None
     if not lista:
         st.caption("Todavía no hay textos.")
     elif not filtrados:
-        st.caption("Ningún texto coincide con la búsqueda.")
+        st.caption("Ningún texto coincide con la búsqueda." if buscar else
+                   "Ahora mismo no tienes nada pendiente. Mira en Todos.")
     else:
         ids = [t["activo_id"] for t in filtrados]
         por_id = {t["activo_id"]: t for t in filtrados}
-        actual = st.session_state.get("texto_abierto")
         # La clave cambia cuando cambia la lista (texto nuevo o búsqueda). Si no,
         # Streamlit conserva la selección anterior y no abre el texto recién creado.
         elegido = st.radio(
             "Textos", ids, index=ids.index(actual) if actual in ids else 0,
             key=f"lista_textos_{zlib.crc32('|'.join(ids).encode())}",
-            format_func=lambda i: escapar_md(por_id[i]["titulo"]),
+            format_func=lambda i: (":orange[●] " if por_id[i] in tocan else "")
+            + escapar_md(por_id[i]["titulo"]),
             captions=[_resumen_lista(t) for t in filtrados],
             label_visibility="collapsed",
         )
@@ -174,31 +190,29 @@ with col_texto:
     # Mientras el aprobador lo revisa, nadie lo edita (ni siquiera redacción).
     editable = editor and not en_revision
 
-    st.subheader(escapar_md(activo["titulo"]), anchor=False)
-    st.caption(
-        f"{escapar_md(activo.get('cliente') or 'Sin cliente')} · creado por "
-        f"{escapar_md(activo['autor_nombre'])} · v{v_actual} del "
-        f"{ui.fecha_local(activo['actualizado'])}")
-
-    col_pieza, col_revision = st.columns([1.55, 1], gap="medium")
-
-# --- Revisión: briefing, estado y comentarios (columna derecha) ---------------------
-with col_revision:
-    panel_revision.nota_briefing(activo, usuario)
     # Antes de enviar, los mismos controles de R5: datos del texto inicial que faltan.
     inicial = versiones[-1]["texto"] if versiones else texto_actual
     avisos = [a.replace("del original", "del texto inicial")
               for a in textos.revisar(inicial, texto_actual, "manual", marcas)]
-    panel_revision.barra_decision(activo, usuario, avisos=avisos)
-    if revision.puede_descargar_para_publicar(activo, usuario):
+
+    def descargar():
         st.download_button(
             "Descargar para publicar", texto_actual,
             file_name=f"ventolera_{elegido[:8]}_v{v_actual}.txt", mime="text/plain",
-            icon=":material/download:", width="stretch", type="primary",
-            on_click="ignore")
-    panel_revision.hilo_comentarios(activo, usuario)
+            icon=":material/download:", type="primary", on_click="ignore")
+
+    panel_revision.cabecera_pieza(
+        activo, usuario, titulo=activo["titulo"],
+        detalle=f"v{v_actual} · {ui.fecha_local(activo['actualizado'])}", avisos=avisos,
+        descarga=descargar if revision.puede_descargar_para_publicar(activo, usuario)
+        else None)
+    col_pieza, col_revision = st.columns([1.55, 1], gap="medium")
+
+with col_revision:
+    panel_revision.panel_comentarios(activo, usuario)
 
 with col_pieza:
+    panel_revision.franja_briefing(activo, usuario)
     error_texto = st.session_state.pop("error_texto", None)
     if error_texto:
         st.error(error_texto[0], icon=":material/sync_problem:")
@@ -212,12 +226,6 @@ with col_pieza:
         if not editable:
             with st.container(key="tarjeta_lectura"):
                 st.text(texto_actual)
-            if en_revision and editor:
-                st.caption(":material/lock: Está en revisión: no se puede editar hasta que el "
-                           "aprobador decida o lo retires de revisión.")
-            else:
-                st.caption("Puedes leer el texto, su historial y comentarlo. "
-                           "Solo redacción lo edita.")
         else:
             clave_edicion = f"edicion_{elegido}_{v_actual}"
             editado = st.text_area(

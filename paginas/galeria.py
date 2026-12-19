@@ -4,9 +4,9 @@ Muestra las imágenes de todo el equipo, con filtros. Las imágenes están en un
 bucket privado: el navegador las carga con URL prefirmadas que caducan a los
 15 minutos, así que el enlace no sirve si se comparte fuera.
 
-La ficha de cada imagen tiene la revisión al lado de la imagen: nota de
-briefing, estado con sus botones y comentarios. Solo se descarga para
-publicar una imagen aprobada (R11).
+La ficha de cada imagen tiene la misma disposición que Textos: cabecera con
+el cliente, el paso y el botón que toca; briefing en franja y comentarios al
+lado de la imagen. Solo se descarga para publicar una imagen aprobada (R11).
 """
 
 import html
@@ -36,21 +36,23 @@ def ver_detalle(activo_id):
     """
     ui.aviso_pendiente()
     imagen = datos.obtener_activo(activo_id)
-    grande, lado = st.columns([1.3, 1], gap="medium")
+
+    def descargar():
+        # La URL de descarga se firma en el momento y caduca a los 15 minutos.
+        nombre = f"ventolera_{imagen['activo_id'][:8]}.png"
+        st.link_button("Descargar para publicar", datos.url_firmada(imagen["s3_key"], nombre),
+                       icon=":material/download:", type="primary")
+
+    panel_revision.cabecera_pieza(
+        imagen, usuario, titulo=imagen["titulo"], detalle=ui.fecha_local(imagen["fecha"]),
+        descarga=descargar if revision.puede_descargar_para_publicar(imagen, usuario)
+        else None)
+    grande, lado = st.columns([1, 1.1], gap="medium")
     with grande:
         st.image(ui.url_imagen(imagen["s3_key"]))
-        st.markdown(f"**{escapar_md(imagen['descripcion'])}**")
-        st.caption(f"{escapar_md(imagen.get('cliente') or 'Sin cliente')} · "
-                   f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
-        if revision.puede_descargar_para_publicar(imagen, usuario):
-            # La URL de descarga se firma en el momento y caduca a los 15 minutos.
-            nombre = f"ventolera_{imagen['activo_id'][:8]}.png"
-            st.link_button("Descargar para publicar", datos.url_firmada(imagen["s3_key"], nombre),
-                           icon=":material/download:", type="primary", width="stretch")
-        else:
-            st.caption(":material/lock: Se podrá descargar para publicar cuando el aprobador "
-                       "la apruebe.")
-        with st.expander("Datos de generación"):
+        # La descripción y los datos técnicos, plegados: los consulta quien los necesita.
+        with st.expander("Descripción y datos de generación"):
+            st.markdown(escapar_md(imagen["descripcion"]))
             st.markdown(
                 f"**Modelo:** {escapar_md(imagen['modelo_nombre'])}  \n"
                 f"**Estilo:** {estilos.ESTILOS[imagen['estilo']]['nombre']}  \n"
@@ -63,12 +65,8 @@ def ver_detalle(activo_id):
                 st.markdown("**Prompt negativo**")
                 st.code(imagen["negative_prompt"], language=None, wrap_lines=True)
     with lado:
-        panel_revision.nota_briefing(imagen, usuario, ambito="fragment", con_cliente=True)
-        panel_revision.barra_decision(imagen, usuario)
-        if imagen["estado"] == "rechazado" and revision.es_autor_o_admin(imagen, usuario):
-            st.caption("Las imágenes no tienen versiones: genera otra con los cambios "
-                       "pedidos y envíala como pieza nueva.")
-        panel_revision.hilo_comentarios(imagen, usuario, ambito="fragment")
+        panel_revision.franja_briefing(imagen, usuario, ambito="fragment")
+        panel_revision.panel_comentarios(imagen, usuario, ambito="fragment")
 
 
 imagenes = datos.listar_imagenes()

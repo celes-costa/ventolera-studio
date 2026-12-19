@@ -83,6 +83,8 @@ def comprobar(pieza, usuario, accion, comentario=""):
     if accion == "enviar" and not (pieza.get("briefing") or "").strip():
         raise ErrorRevision("Añade la nota de briefing antes de enviar la pieza a revisión: "
                             "el aprobador la usa para juzgarla.")
+    if accion == "enviar" and not (pieza.get("cliente") or "").strip():
+        raise ErrorRevision("Indica el cliente antes de enviar la pieza a revisión.")
     if accion == "pedir_cambios" and not comentario.strip():
         raise ErrorRevision("Para pedir cambios hay que explicar qué cambiar en un comentario.")
     if len(comentario) > MAX_COMENTARIO:
@@ -103,6 +105,44 @@ def acciones_posibles(pieza, usuario):
             continue
         posibles.append(accion)
     return posibles
+
+
+def falta_para_enviar(pieza):
+    """Lo que falta para poder enviar la pieza, en palabras, o cadena vacía."""
+    faltan = [nombre for campo, nombre in (("cliente", "el cliente"),
+                                           ("briefing", "la nota de briefing"))
+              if not (pieza.get(campo) or "").strip()]
+    return " y ".join(faltan)
+
+
+def me_toca(pieza, usuario):
+    """¿Espera la pieza algo de este usuario? (filtro "Me toca" y punto naranja).
+
+    Al aprobador le toca lo que está en revisión. Al autor, sus borradores y
+    las piezas en las que le han pedido cambios.
+    """
+    if pieza["estado"] == "en_revision":
+        return puede(usuario["rol"], "aprobar")
+    return (pieza["estado"] in ("borrador", "rechazado")
+            and pieza["autor"] == usuario["usuario"])
+
+
+def turno(pieza, usuario):
+    """Frase corta de a quién le toca, para la cabecera de la pieza.
+
+    Devuelve (le_toca_a_este_usuario, frase).
+    """
+    estado = pieza["estado"]
+    autor = pieza.get("autor_nombre") or "el autor"
+    if me_toca(pieza, usuario):
+        return True, {"en_revision": "Te toca decidir",
+                      "rechazado": "Te toca hacer los cambios pedidos",
+                      "borrador": "Te toca terminarla y enviarla a revisión"}[estado]
+    if estado == "en_revision":
+        return False, "Esperando la decisión del aprobador"
+    if estado == "aprobado":
+        return False, "Aprobada: lista para publicar"
+    return False, f"Esperando a {autor}"
 
 
 def estado_tras_editar(estado):

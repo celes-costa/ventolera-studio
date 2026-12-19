@@ -110,7 +110,7 @@ def imagenes_generadas_hoy(usuario):
 
 
 def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_nombre,
-                   semilla_aleatoria=False):
+                   semilla_aleatoria=False, cliente=""):
     """Sube el PNG a S3, crea el activo en DynamoDB y registra el coste.
 
     Devuelve el activo guardado. Comprueba el permiso otra vez aquí, en el
@@ -138,6 +138,7 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         "autor_nombre": usuario["nombre"],
         "fecha": fecha,
         "descripcion": descripcion.strip(),
+        "cliente": (cliente or "").strip(),
         "prompt_modelo": resultado.prompt,
         "negative_prompt": resultado.negativo,
         "estilo": estilo,

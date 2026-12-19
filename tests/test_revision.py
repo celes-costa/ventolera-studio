@@ -14,8 +14,10 @@ USUARIOS = {
 }
 
 
-def pieza(estado="borrador", autor="redactor", briefing="Post de verano, tono cercano"):
-    return {"activo_id": "a1", "autor": autor, "estado": estado, "briefing": briefing}
+def pieza(estado="borrador", autor="redactor", briefing="Post de verano, tono cercano",
+          cliente="Horchatería Ayora"):
+    return {"activo_id": "a1", "autor": autor, "autor_nombre": "Pablo", "estado": estado,
+            "briefing": briefing, "cliente": cliente}
 
 
 def test_el_autor_envia_a_revision():
@@ -25,6 +27,36 @@ def test_el_autor_envia_a_revision():
 def test_sin_briefing_no_se_envia():
     with pytest.raises(revision.ErrorRevision, match="briefing"):
         revision.comprobar(pieza(briefing="  "), USUARIOS["redactor"], "enviar")
+
+
+def test_sin_cliente_no_se_envia():
+    with pytest.raises(revision.ErrorRevision, match="cliente"):
+        revision.comprobar(pieza(cliente=""), USUARIOS["redactor"], "enviar")
+    assert revision.falta_para_enviar(pieza(cliente="", briefing="")) == (
+        "el cliente y la nota de briefing")
+    assert revision.falta_para_enviar(pieza()) == ""
+
+
+@pytest.mark.parametrize("estado, quien, toca", [
+    ("en_revision", "aprobador", True),
+    ("en_revision", "redactor", False),
+    ("borrador", "redactor", True),
+    ("rechazado", "redactor", True),
+    ("rechazado", "otro_redactor", False),
+    ("borrador", "aprobador", False),
+    ("aprobado", "redactor", False),
+    ("aprobado", "aprobador", False),
+])
+def test_me_toca(estado, quien, toca):
+    assert revision.me_toca(pieza(estado), USUARIOS[quien]) is toca
+    assert revision.turno(pieza(estado), USUARIOS[quien])[0] is toca
+
+
+def test_turno_dice_a_quien_esperar():
+    assert revision.turno(pieza("rechazado"), USUARIOS["aprobador"]) == (
+        False, "Esperando a Pablo")
+    assert revision.turno(pieza("en_revision"), USUARIOS["aprobador"]) == (
+        True, "Te toca decidir")
 
 
 def test_otro_redactor_no_envia_una_pieza_ajena():

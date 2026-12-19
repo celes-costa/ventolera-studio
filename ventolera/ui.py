@@ -124,6 +124,29 @@ _CSS = """
 /* Etiqueta de sección pequeña en mayúsculas */
 .vs-seccion { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
   color: #64748B; font-weight: 600; margin: 0 0 -1.25rem; }
+/* Cabecera de la pieza (Textos y ficha de Galería): cliente, pasos y turno */
+/* Dentro de la ventana de la Galería Streamlit encoge los títulos: mismo tamaño que en Textos */
+[class*="st-key-tarjeta_cabecera"] h3 { font-size: 1.125rem !important; }
+.vs-meta { font-size: .875rem; color: #475569; margin: 0 0 .5rem; }
+.vs-meta b { color: #0F172A; font-weight: 600; }
+.vs-meta .falta { color: #C2570C; font-weight: 600; }
+.vs-pasos { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .8125rem; }
+.vs-paso { display: inline-flex; align-items: center; gap: .375rem; color: #94A3B8;
+  font-weight: 500; white-space: nowrap; }
+.vs-paso i { width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 2px solid #CBD5E1;
+  display: inline-grid; place-items: center; font-style: normal; font-size: .6875rem; box-sizing: border-box; }
+.vs-paso.hecho { color: #1F7A45; }
+.vs-paso.hecho i { background: #1F7A45; border-color: #1F7A45; color: #FFFFFF; }
+.vs-paso.ahora { color: #C2570C; font-weight: 650; }
+.vs-paso.ahora i { border-color: #C2570C; background: #FFF1E3; }
+.vs-paso.pedido { color: #B42318; font-weight: 650; }
+.vs-paso.pedido i { border-color: #B42318; background: #FDECEC; }
+.vs-linea { width: 2rem; height: 2px; background: #CBD5E1; }
+.vs-linea.ok { background: #1F7A45; }
+.vs-turno { font-size: .8125rem; font-weight: 600; color: #475569; margin: 0; text-align: right; }
+.vs-turno.toca { color: #C2570C; }
+[class*="st-key-franja_briefing"] { background: #F3F8FD; border: 1px solid #D6E6F5;
+  border-radius: .625rem; padding: .6rem .9rem; }
 </style>
 """
 

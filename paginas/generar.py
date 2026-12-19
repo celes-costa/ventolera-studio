@@ -91,6 +91,7 @@ def generar_y_guardar(peticion, zona):
                 usuario, resultado, descripcion=peticion["descripcion"],
                 estilo=peticion["estilo"], aspecto=peticion["aspecto"],
                 modelo_nombre=nombre_modelo, semilla_aleatoria=int(peticion["semilla"]) == 0,
+                cliente=peticion.get("cliente", ""),
             )
             estado.update(label="Imagen lista", state="complete")
     except (ValueError, imagenes.ImagenFiltrada, imagenes.ErrorGeneracion) as e:
@@ -168,6 +169,9 @@ with col_formulario, st.container(key="tarjeta_formulario"):
             "3. Formato", list(FORMATOS), default="1:1",
             format_func=lambda a: FORMATOS[a],
         )
+        cliente = st.text_input(
+            "Cliente", max_chars=60, key="cliente_imagen", placeholder="Nombre del cliente",
+            help="Puedes dejarlo para luego, pero hace falta para enviar la imagen a revisión.")
         with st.expander("Copiar el estilo de una imagen (opcional)",
                          icon=":material/palette:"):
             archivo_referencia = st.file_uploader(
@@ -211,7 +215,7 @@ if enviado:
             # Los botones de selección se pueden desmarcar: uso el valor por defecto.
             "descripcion": descripcion, "estilo": estilo or "ninguno",
             "aspecto": aspecto or "1:1", "semilla": int(semilla), "negativo": negativo,
-            "referencia": referencia, "fidelidad": fidelidad,
+            "referencia": referencia, "fidelidad": fidelidad, "cliente": cliente,
         }, col_resultado)
 elif st.session_state.pop("pedir_variacion", False) and "ultima_peticion" in st.session_state:
     # Misma petición con otra semilla al azar.

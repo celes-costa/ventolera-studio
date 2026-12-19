@@ -1,11 +1,13 @@
-"""Piezas de interfaz del bloque 3: nota de briefing, decisión y comentarios.
+"""Piezas de interfaz del bloque 3: cabecera de la pieza, briefing y comentarios.
 
-Las usan Textos (en la columna derecha) y la ficha de la Galería (dentro de
-una ventana). Por eso no abren ventanas propias: Streamlit no permite una
-ventana dentro de otra. `ambito` dice qué recargar después de un cambio: la
+Las usan Textos y la ficha de la Galería (dentro de una ventana), con la
+misma disposición en las dos: cabecera arriba con el paso y el botón que
+toca, briefing en una franja y comentarios al lado. No abren ventanas
+propias: Streamlit no permite una ventana dentro de otra. `ambito` dice qué recargar después de un cambio: la
 página entera ("app") o solo la ventana ("fragment").
 """
 
+import html
 import zlib
 
 import streamlit as st
@@ -24,79 +26,55 @@ def _clave(*partes):
     return "_".join(str(zlib.crc32(str(p).encode())) for p in partes)
 
 
-# --- Nota de briefing -------------------------------------------------------------
+# --- Cabecera de la pieza -------------------------------------------------------------
+
+PASOS = ("Borrador", "En revisión", "Aprobado")
+_PASO_ACTUAL = {"borrador": 0, "en_revision": 1, "rechazado": 1, "aprobado": 2}
 
 
-def nota_briefing(pieza, usuario, *, ambito="app", con_cliente=False):
-    """Tarjeta con lo que pidió el cliente, siempre a la vista (patrón de Jasper).
+def pasos_html(estado):
+    """Los tres pasos del flujo con el actual resaltado (como el seguimiento de un pedido).
 
-    La edición se abre en la propia tarjeta y no en un desplegable: un
-    desplegable se quedaba abierto tras guardar y tapaba el botón de enviar.
+    "Cambios pedidos" ocupa el segundo paso en rojo: la pieza vuelve al autor.
     """
-    briefing = (pieza.get("briefing") or "").strip()
-    editable = revision.es_autor_o_admin(pieza, usuario)
-    clave_edicion = f"editar_briefing_{pieza['activo_id']}"
-    editando = editable and st.session_state.get(clave_edicion, False)
-    with st.container(key=f"tarjeta_briefing_{pieza['activo_id'][:8]}"):
-        st.markdown("**:material/assignment: Nota de briefing**")
-        if editando:
-            with st.form(f"briefing_{pieza['activo_id']}", border=False):
-                cliente = None
-                if con_cliente:
-                    cliente = st.text_input("Cliente", value=pieza.get("cliente", ""),
-                                            max_chars=60)
-                nueva = st.text_area(
-                    "Qué pidió el cliente", value=briefing, height=120,
-                    max_chars=revision.MAX_BRIEFING,
-                    placeholder="Objetivo, público, tono y palabras que evitar")
-                with st.container(horizontal=True, gap="small"):
-                    guardar = st.form_submit_button("Guardar nota", type="primary")
-                    cancelar = st.form_submit_button("Cancelar", type="tertiary")
-            if cancelar:
-                st.session_state[clave_edicion] = False
-                st.rerun(scope=ambito)
-            if guardar:
-                try:
-                    datos.guardar_briefing(usuario, pieza, nueva, cliente)
-                except (revision.ErrorRevision, PermisoDenegado) as error:
-                    st.error(str(error))
-                else:
-                    st.session_state[clave_edicion] = False
-                    _recargar(ambito, "Nota de briefing guardada")
-        elif briefing:
-            st.markdown(escapar_md(briefing))
-        elif editable:
-            st.caption("Todavía no hay nota. Escribe qué pidió el cliente: es obligatoria "
-                       "para enviar la pieza a revisión.")
+    actual = _PASO_ACTUAL[estado]
+    partes = []
+    for i, nombre in enumerate(PASOS):
+        if estado == "rechazado" and i == 1:
+            clase, marca, nombre = "pedido", "!", "Cambios pedidos"
+        elif i < actual or estado == "aprobado":
+            clase, marca = "hecho", "✓"
+        elif i == actual:
+            clase, marca = "ahora", str(i + 1)
         else:
-            st.caption("Sin nota de briefing.")
-        # El botón va debajo de la nota: en la columna estrecha no cabe junto al título.
-        if editable and not editando and st.button(
-                "Editar" if briefing else "Escribir la nota", icon=":material/edit:",
-                type="tertiary", key=_clave("briefing", pieza["activo_id"])):
-            st.session_state[clave_edicion] = True
-            st.rerun(scope=ambito)
-
-
-# --- Estado y decisión ----------------------------------------------------------------
+            clase, marca = "falta", str(i + 1)
+        partes.append(f'<span class="vs-paso {clase}"><i>{marca}</i>{nombre}</span>')
+        if i < len(PASOS) - 1:
+            hecha = i < actual or estado == "aprobado"
+            partes.append(f'<span class="vs-linea{" ok" if hecha else ""}"></span>')
+    return f'<div class="vs-pasos">{"".join(partes)}</div>'
 
 
 def _linea_estado(pieza):
     estado = pieza["estado"]
-    version = pieza.get("version_actual")
     if estado == "en_revision" and pieza.get("enviado"):
         return (f"Enviada por {escapar_md(pieza.get('estado_por_nombre', ''))} el "
-                f"{ui.fecha_local(pieza['enviado'])}")
+                f"{ui.fecha_local(pieza['enviado'])}. Mientras está en revisión nadie la edita.")
     if estado == "aprobado":
-        return (f"Aprobada por {escapar_md(pieza.get('aprobado_por_nombre', ''))} el "
+        version = f"la v{pieza['version_aprobada']}" if pieza.get("version_aprobada") else "la"
+        return (f"{escapar_md(pieza.get('aprobado_por_nombre', ''))} aprobó {version} el "
                 f"{ui.fecha_local(pieza['aprobado_fecha'])}")
     if estado == "rechazado":
-        return (f"{escapar_md(pieza.get('estado_por_nombre', ''))} pidió cambios el "
-                f"{ui.fecha_local(pieza['estado_fecha'])}. Mira sus comentarios.")
+        texto = (f"{escapar_md(pieza.get('estado_por_nombre', ''))} pidió cambios el "
+                 f"{ui.fecha_local(pieza['estado_fecha'])}. Los tienes en Comentarios.")
+        if pieza.get("tipo") == "imagen":
+            texto += (" Las imágenes no tienen versiones: genera otra con los cambios y "
+                      "envíala como pieza nueva.")
+        return texto
     if pieza.get("version_aprobada"):
         return (f"La v{pieza['version_aprobada']} estaba aprobada; desde entonces hay "
                 "cambios sin revisar.")
-    return "Aún no se ha enviado a revisión."
+    return ""
 
 
 CONFLICTO = ("Esta pieza ha cambiado mientras la mirabas (otra persona la ha movido o "
@@ -119,74 +97,153 @@ def _aplicar(pieza, usuario, accion, clave_comentario=None):
         datos.cambiar_estado(usuario, pieza, accion, comentario)
     except datos.Conflicto:
         st.session_state[clave_error] = CONFLICTO
+        st.session_state.pop(f"pidiendo_cambios_{pieza['activo_id']}", None)
         datos.registrar_evento(usuario["usuario"], "conflicto", activo_id=pieza["activo_id"],
                                accion=accion)
     except (revision.ErrorRevision, PermisoDenegado) as error:
         st.session_state[clave_error] = str(error)
     else:
+        st.session_state.pop(f"pidiendo_cambios_{pieza['activo_id']}", None)
         st.session_state["aviso"] = AVISOS[accion]
 
 
-def barra_decision(pieza, usuario, *, avisos=()):
-    """Estado de la pieza y los botones que tocan a este usuario.
+def _marcar(clave, valor):
+    st.session_state[clave] = valor
 
-    El aprobador solo ve dos botones, Aprobar y Pedir cambios (patrón de
-    GenStudio y Filestage). El autor ve Enviar o Retirar.
+
+def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None):
+    """Tarjeta de arriba: qué pieza es, en qué paso está, a quién le toca y su botón.
+
+    Junta lo que antes eran tres tarjetas (briefing, estado y decisión) para
+    que no haya que buscar. Solo enseña los botones de quien tiene el turno:
+    el aprobador ve Aprobar y Pedir cambios; el autor, Enviar o Retirar.
+    `descarga` es una función que pinta el botón de descargar para publicar.
     """
+    activo_id = pieza["activo_id"]
     acciones = revision.acciones_posibles(pieza, usuario)
-    error = st.session_state.pop(f"error_revision_{pieza['activo_id']}", None)
-    with st.container(key=f"tarjeta_estado_{pieza['activo_id'][:8]}"):
-        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            ui.etiqueta_estado(pieza["estado"])
-            if pieza.get("version_actual"):
-                st.caption(f"v{pieza['version_actual']}")
-        st.caption(_linea_estado(pieza))
+    error = st.session_state.pop(f"error_revision_{activo_id}", None)
+    clave_pidiendo = f"pidiendo_cambios_{activo_id}"
+    pidiendo = "pedir_cambios" in acciones and st.session_state.get(clave_pidiendo, False)
+    le_toca, frase = revision.turno(pieza, usuario)
+    nombre_version = (f"la v{pieza['version_actual']}" if pieza.get("version_actual")
+                      else "la imagen")
+
+    with st.container(key=f"tarjeta_cabecera_{activo_id[:8]}"):
+        izquierda, derecha = st.columns([1.35, 1], vertical_alignment="center")
+        with izquierda:
+            st.subheader(escapar_md(titulo), anchor=False)
+            cliente = (pieza.get("cliente") or "").strip()
+            cliente = (f"<b>{html.escape(cliente)}</b>" if cliente
+                       else '<span class="falta">Sin cliente</span>')
+            st.html(f'<p class="vs-meta">{cliente} · {html.escape(pieza["autor_nombre"])} · '
+                    f'{html.escape(detalle)}</p>' + pasos_html(pieza["estado"]))
+        with derecha:
+            st.html(f'<p class="vs-turno{" toca" if le_toca else ""}">{html.escape(frase)}</p>')
+            with st.container(horizontal=True, horizontal_alignment="right", gap="small"):
+                if "retirar" in acciones:
+                    st.button("Retirar de revisión", icon=":material/undo:",
+                              key=_clave("retirar", activo_id),
+                              on_click=_aplicar, args=(pieza, usuario, "retirar"))
+                if "enviar" in acciones:
+                    falta = revision.falta_para_enviar(pieza)
+                    st.button("Enviar a revisión", type="primary", icon=":material/send:",
+                              disabled=bool(falta), key=_clave("enviar", activo_id),
+                              help=f"Falta {falta}" if falta else None,
+                              on_click=_aplicar, args=(pieza, usuario, "enviar"))
+                if "aprobar" in acciones and not pidiendo:
+                    st.button("Pedir cambios", key=_clave("pedir", activo_id),
+                              on_click=_marcar, args=(clave_pidiendo, True))
+                    st.button(f"Aprobar {nombre_version}", type="primary",
+                              icon=":material/check:", key=_clave("aprobar", activo_id),
+                              on_click=_aplicar, args=(pieza, usuario, "aprobar"))
+                if descarga:
+                    descarga()
+            if "enviar" in acciones and revision.falta_para_enviar(pieza):
+                st.caption(f"Para enviarla falta {revision.falta_para_enviar(pieza)}. "
+                           "Añádelo en Editar, junto al briefing.")
+
+        linea = _linea_estado(pieza)
+        if linea:
+            st.caption(linea)
         if error:
             st.error(error, icon=":material/sync_problem:" if error == CONFLICTO
                      else ":material/error:")
-
         if "enviar" in acciones:
             for aviso in avisos:
                 st.warning(aviso, icon=":material/warning:")
-            sin_nota = not (pieza.get("briefing") or "").strip()
-            st.button("Enviar a revisión", type="primary", icon=":material/send:",
-                      width="stretch", disabled=sin_nota,
-                      key=_clave("enviar", pieza["activo_id"]),
-                      help="Añade antes la nota de briefing" if sin_nota else None,
-                      on_click=_aplicar, args=(pieza, usuario, "enviar"))
-        if "retirar" in acciones:
-            st.caption("Mientras está en revisión nadie puede editarla.")
-            st.button("Retirar de revisión", icon=":material/undo:", type="tertiary",
-                      key=_clave("retirar", pieza["activo_id"]),
-                      on_click=_aplicar, args=(pieza, usuario, "retirar"))
-        if "aprobar" in acciones:
-            clave_comentario = f"comentario_decision_{pieza['activo_id']}"
-            with st.form(f"decision_{pieza['activo_id']}", border=False):
-                st.text_area(
-                    "Comentario", height=76, max_chars=revision.MAX_COMENTARIO,
-                    key=clave_comentario,
-                    placeholder="Opcional al aprobar, obligatorio al pedir cambios")
+        if pidiendo:
+            clave_comentario = f"comentario_cambios_{activo_id}"
+            with st.form(f"pedir_cambios_{activo_id}", border=False):
+                st.text_area("Qué hay que cambiar", height=90, max_chars=revision.MAX_COMENTARIO,
+                             key=clave_comentario,
+                             placeholder="El autor lo verá en Comentarios. Por ejemplo: falta "
+                                         "la llamada a la acción con el enlace")
                 with st.container(horizontal=True, gap="small"):
-                    st.form_submit_button("Aprobar", type="primary", width="content",
+                    st.form_submit_button("Enviar la petición de cambios", type="primary",
                                           on_click=_aplicar,
-                                          args=(pieza, usuario, "aprobar", clave_comentario))
-                    st.form_submit_button("Pedir cambios", width="content", on_click=_aplicar,
                                           args=(pieza, usuario, "pedir_cambios",
                                                 clave_comentario))
-        elif pieza["estado"] == "en_revision" and not acciones:
-            st.caption(":material/hourglass_top: Pendiente de que el aprobador decida.")
+                    st.form_submit_button("Cancelar", type="tertiary",
+                                          on_click=_marcar, args=(clave_pidiendo, False))
 
 
-# --- Comentarios ----------------------------------------------------------------------
+# --- Franja de briefing -----------------------------------------------------------
+
+
+def franja_briefing(pieza, usuario, *, ambito="app"):
+    """Lo que pidió el cliente, en una franja encima de la pieza (patrón de Jasper).
+
+    Aquí también se edita el cliente: los dos hacen falta para enviar a revisión.
+    """
+    briefing = (pieza.get("briefing") or "").strip()
+    editable = revision.es_autor_o_admin(pieza, usuario)
+    clave_edicion = f"editar_briefing_{pieza['activo_id']}"
+    editando = editable and st.session_state.get(clave_edicion, False)
+    with st.container(key=f"franja_briefing_{pieza['activo_id'][:8]}"):
+        if editando:
+            with st.form(f"briefing_{pieza['activo_id']}", border=False):
+                cliente = st.text_input("Cliente", value=pieza.get("cliente", ""),
+                                        max_chars=60)
+                nueva = st.text_area(
+                    "Nota de briefing: qué pidió el cliente", value=briefing, height=110,
+                    max_chars=revision.MAX_BRIEFING,
+                    placeholder="Objetivo, público, tono y palabras que evitar")
+                with st.container(horizontal=True, gap="small"):
+                    guardar = st.form_submit_button("Guardar", type="primary")
+                    cancelar = st.form_submit_button("Cancelar", type="tertiary")
+            if cancelar:
+                st.session_state[clave_edicion] = False
+                st.rerun(scope=ambito)
+            if guardar:
+                try:
+                    datos.guardar_briefing(usuario, pieza, nueva, cliente)
+                except (revision.ErrorRevision, PermisoDenegado) as error:
+                    st.error(str(error))
+                else:
+                    st.session_state[clave_edicion] = False
+                    _recargar(ambito, "Briefing guardado")
+            return
+        with st.container(horizontal=True, vertical_alignment="top", gap="small"):
+            st.markdown("**:material/assignment: Briefing**", width="content")
+            if briefing:
+                st.markdown(escapar_md(briefing), width="stretch")
+            elif editable:
+                st.caption("Escribe qué pidió el cliente: hace falta para enviar la pieza a "
+                           "revisión.", width="stretch")
+            else:
+                st.caption("Sin nota de briefing.", width="stretch")
+            if editable and st.button("Editar" if briefing else "Escribir",
+                                      icon=":material/edit:", type="tertiary", width="content",
+                                      key=_clave("briefing", pieza["activo_id"])):
+                st.session_state[clave_edicion] = True
+                st.rerun(scope=ambito)
+
+
+# --- Comentarios y actividad ---------------------------------------------------------
 
 
 def _un_comentario(comentario, pieza, usuario, ambito):
     version = f" · v{comentario['version']}" if comentario.get("version") else ""
-    if comentario["tipo"] == "evento":
-        st.caption(f":material/history: **{escapar_md(comentario['autor_nombre'])}** "
-                   f"{escapar_md(comentario['texto'])} · "
-                   f"{ui.fecha_local(comentario['fecha'])}")
-        return
     with st.container(border=True):
         st.caption(f"**{escapar_md(comentario['autor_nombre'])}** · "
                    f"{ROLES.get(comentario['rol'], comentario['rol'])} · "
@@ -206,23 +263,38 @@ def _un_comentario(comentario, pieza, usuario, ambito):
                               else "Comentario resuelto")
 
 
-def hilo_comentarios(pieza, usuario, *, ambito="app"):
-    """Conversación y actividad de la pieza, de la más antigua a la más nueva."""
+def panel_comentarios(pieza, usuario, *, ambito="app"):
+    """Comentarios de las personas y, en otra pestaña, la actividad automática.
+
+    Antes iban mezclados en un solo hilo y los avisos ("envió la v1...")
+    tapaban los comentarios de verdad.
+    """
     hilo = datos.listar_comentarios(pieza["activo_id"])
-    resueltos = [c for c in hilo if c["tipo"] == "comentario" and c.get("resuelto")]
-    a_la_vista = [c for c in hilo if c not in resueltos]
-    abiertos = sum(1 for c in a_la_vista if c["tipo"] == "comentario")
-
+    comentarios = [c for c in hilo if c["tipo"] == "comentario"]
+    eventos = [c for c in hilo if c["tipo"] == "evento"]
+    abiertos = [c for c in comentarios if not c.get("resuelto")]
+    resueltos = [c for c in comentarios if c.get("resuelto")]
     with st.container(key=f"tarjeta_comentarios_{pieza['activo_id'][:8]}"):
-        _hilo(pieza, usuario, ambito, a_la_vista, resueltos, abiertos, vacio=not hilo)
+        # Pestañas y no un selector: caben en la columna estrecha y no recargan la página.
+        pestana_comentarios, pestana_actividad = st.tabs(
+            [f"Comentarios ({len(comentarios)})", f"Actividad ({len(eventos)})"])
+        with pestana_actividad:
+            if not eventos:
+                st.caption("Todavía no ha pasado nada con esta pieza.")
+            for evento in reversed(eventos):   # lo último, arriba
+                st.caption(f":material/history: **{escapar_md(evento['autor_nombre'])}** "
+                           f"{escapar_md(evento['texto'])} · {ui.fecha_local(evento['fecha'])}")
+        with pestana_comentarios:
+            _comentarios(pieza, usuario, ambito, comentarios, abiertos, resueltos)
 
 
-def _hilo(pieza, usuario, ambito, a_la_vista, resueltos, abiertos, *, vacio):
-    sin_resolver = f" :orange-badge[{abiertos} sin resolver]" if abiertos else ""
-    st.markdown(f"**:material/forum: Comentarios**{sin_resolver}")
-    if vacio:
+def _comentarios(pieza, usuario, ambito, comentarios, abiertos, resueltos):
+    """Pestaña de comentarios: abiertos, resueltos plegados y caja para comentar."""
+    if abiertos:
+        st.markdown(f":orange-badge[{len(abiertos)} sin resolver]")
+    if not comentarios:
         st.caption("Nadie ha comentado todavía.")
-    for comentario in a_la_vista:
+    for comentario in abiertos:
         _un_comentario(comentario, pieza, usuario, ambito)
     if resueltos:
         with st.expander(f"Resueltos ({len(resueltos)})"):
