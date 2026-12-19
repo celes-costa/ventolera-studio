@@ -100,11 +100,11 @@ def guardar_manual(activo_id, base_version, clave):
 
 
 def _resumen_lista(texto):
-    """Cliente, versión, estado y comentarios sin resolver, en una línea."""
+    """Cliente en una línea; debajo, estado, versión y comentarios sin resolver."""
     nombre, color = ui.ESTADOS[texto["estado"]]
-    partes = [escapar_md(texto.get("cliente") or "Sin cliente"), f"v{texto['version_actual']}",
-              f":{color}[{nombre}]", panel_revision.contador(texto)]
-    return " · ".join(p for p in partes if p)
+    detalle = " ".join(p for p in (f":{color}-badge[{nombre}]", f"v{texto['version_actual']}",
+                                   panel_revision.contador(texto)) if p)
+    return f"{escapar_md(texto.get('cliente') or 'Sin cliente')}  \n{detalle}"
 
 
 # --- Cabecera y lista ------------------------------------------------------------
@@ -116,7 +116,7 @@ if config.SIMULAR_BEDROCK:
              color="violet")
 
 lista = datos.listar_textos()
-col_lista, col_texto = st.columns([0.9, 3.3], gap="medium")
+col_lista, col_texto = st.columns([1.2, 3.3], gap="medium")
 
 with col_lista, st.container(key="tarjeta_lista"):
     if editor and st.button("Nuevo texto", icon=":material/add:", type="primary",
@@ -180,7 +180,7 @@ with col_texto:
         f"{escapar_md(activo['autor_nombre'])} · v{v_actual} del "
         f"{ui.fecha_local(activo['actualizado'])}")
 
-    col_pieza, col_revision = st.columns([1.75, 1], gap="medium")
+    col_pieza, col_revision = st.columns([1.55, 1], gap="medium")
 
 # --- Revisión: briefing, estado y comentarios (columna derecha) ---------------------
 with col_revision:

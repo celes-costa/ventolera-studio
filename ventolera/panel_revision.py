@@ -38,14 +38,7 @@ def nota_briefing(pieza, usuario, *, ambito="app", con_cliente=False):
     clave_edicion = f"editar_briefing_{pieza['activo_id']}"
     editando = editable and st.session_state.get(clave_edicion, False)
     with st.container(key=f"tarjeta_briefing_{pieza['activo_id'][:8]}"):
-        with st.container(horizontal=True, vertical_alignment="center"):
-            st.markdown("**:material/assignment: Nota de briefing**", width="content")
-            st.space("stretch")
-            if editable and not editando and st.button(
-                    "Editar", icon=":material/edit:", type="tertiary",
-                    key=_clave("briefing", pieza["activo_id"])):
-                st.session_state[clave_edicion] = True
-                st.rerun(scope=ambito)
+        st.markdown("**:material/assignment: Nota de briefing**")
         if editando:
             with st.form(f"briefing_{pieza['activo_id']}", border=False):
                 cliente = None
@@ -77,6 +70,12 @@ def nota_briefing(pieza, usuario, *, ambito="app", con_cliente=False):
                        "para enviar la pieza a revisión.")
         else:
             st.caption("Sin nota de briefing.")
+        # El botón va debajo de la nota: en la columna estrecha no cabe junto al título.
+        if editable and not editando and st.button(
+                "Editar" if briefing else "Escribir la nota", icon=":material/edit:",
+                type="tertiary", key=_clave("briefing", pieza["activo_id"])):
+            st.session_state[clave_edicion] = True
+            st.rerun(scope=ambito)
 
 
 # --- Estado y decisión ----------------------------------------------------------------
@@ -164,16 +163,14 @@ def barra_decision(pieza, usuario, *, avisos=()):
             clave_comentario = f"comentario_decision_{pieza['activo_id']}"
             with st.form(f"decision_{pieza['activo_id']}", border=False):
                 st.text_area(
-                    "Comentario", height=90, max_chars=revision.MAX_COMENTARIO,
+                    "Comentario", height=76, max_chars=revision.MAX_COMENTARIO,
                     key=clave_comentario,
-                    placeholder="Opcional para aprobar; obligatorio para pedir cambios")
+                    placeholder="Opcional al aprobar, obligatorio al pedir cambios")
                 with st.container(horizontal=True, gap="small"):
-                    st.form_submit_button("Aprobar", type="primary",
-                                          icon=":material/check_circle:", width="stretch",
+                    st.form_submit_button("Aprobar", type="primary", width="content",
                                           on_click=_aplicar,
                                           args=(pieza, usuario, "aprobar", clave_comentario))
-                    st.form_submit_button("Pedir cambios", icon=":material/replay:",
-                                          width="stretch", on_click=_aplicar,
+                    st.form_submit_button("Pedir cambios", width="content", on_click=_aplicar,
                                           args=(pieza, usuario, "pedir_cambios",
                                                 clave_comentario))
         elif pieza["estado"] == "en_revision" and not acciones:
@@ -216,8 +213,14 @@ def hilo_comentarios(pieza, usuario, *, ambito="app"):
     a_la_vista = [c for c in hilo if c not in resueltos]
     abiertos = sum(1 for c in a_la_vista if c["tipo"] == "comentario")
 
-    st.markdown(f"**:material/forum: Comentarios** · {abiertos} sin resolver")
-    if not hilo:
+    with st.container(key=f"tarjeta_comentarios_{pieza['activo_id'][:8]}"):
+        _hilo(pieza, usuario, ambito, a_la_vista, resueltos, abiertos, vacio=not hilo)
+
+
+def _hilo(pieza, usuario, ambito, a_la_vista, resueltos, abiertos, *, vacio):
+    sin_resolver = f" :orange-badge[{abiertos} sin resolver]" if abiertos else ""
+    st.markdown(f"**:material/forum: Comentarios**{sin_resolver}")
+    if vacio:
         st.caption("Nadie ha comentado todavía.")
     for comentario in a_la_vista:
         _un_comentario(comentario, pieza, usuario, ambito)

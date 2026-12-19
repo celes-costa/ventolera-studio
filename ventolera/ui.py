@@ -41,7 +41,7 @@ def escapar_md(texto):
 # Streamlit los cambia, la app sigue funcionando con el aspecto del tema.
 _CSS = """
 <style>
-[data-testid="stMainBlockContainer"] { padding-top: 2.25rem; max-width: 1320px; }
+[data-testid="stMainBlockContainer"] { padding: 2.25rem 2.5rem 4rem; max-width: 1320px; }
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stMainBlockContainer"] h1 { padding-top: .1rem; }
 /* Píldoras marcadas: relleno azul noche para que se vea bien la elección */
@@ -92,6 +92,21 @@ _CSS = """
 .st-key-hero button { background: #FFFFFF; border-color: #FFFFFF; }
 .st-key-hero button * { color: #0A2540; }
 .st-key-hero button:hover { background: #DCEFFF; border-color: #DCEFFF; }
+
+/* Lista de textos: título en una línea y la opción elegida resaltada */
+.st-key-tarjeta_lista [data-testid="stRadio"], .st-key-tarjeta_lista [role="radiogroup"] { width: 100%; min-width: 0; }
+.st-key-tarjeta_lista [role="radiogroup"] { gap: .15rem; }
+.st-key-tarjeta_lista [role="radiogroup"] > div {
+  padding: .45rem .5rem; border-radius: .6rem; width: 100%; min-width: 0; overflow: hidden; box-sizing: border-box; }
+.st-key-tarjeta_lista [role="radiogroup"] > div[data-selected="true"] { background: #EEF3F8; }
+.st-key-tarjeta_lista [data-testid="stRadioOption"],
+.st-key-tarjeta_lista [data-testid="stRadioOption"] > div { min-width: 0; max-width: 100%; }
+.st-key-tarjeta_lista [data-testid="stRadioOption"] [data-testid="stMarkdownContainer"] { min-width: 0; overflow: hidden; }
+.st-key-tarjeta_lista [data-testid="stRadioOption"] [data-testid="stMarkdownContainer"] p {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+
+/* Avisos breves abajo a la derecha, para que no tapen la columna de revisión */
+[data-testid="stToastContainer"] { top: auto !important; bottom: 1.25rem; }
 
 /* Etiqueta de sección pequeña en mayúsculas */
 .vs-seccion { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
