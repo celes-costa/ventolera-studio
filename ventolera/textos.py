@@ -11,6 +11,7 @@ de la llamada para probarlo con pytest sin gastar.
 
 import difflib
 import html
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -18,6 +19,8 @@ from dataclasses import dataclass, field
 from botocore.exceptions import BotoCoreError, ClientError
 
 from ventolera import aws, config, costes
+
+registro = logging.getLogger(__name__)
 
 MAX_CARACTERES = 5000   # una pieza de marketing larga cabe de sobra
 MAX_TOKENS = 4000       # salida máxima, contando el razonamiento
@@ -191,6 +194,11 @@ def editar(texto, operacion, tono="", marcas=()):
         try:
             respuesta = aws.bedrock_texto().converse(**peticion)
         except ClientError as error:
+            # El detalle de AWS va al registro de la app (Manage app en Streamlit
+            # Cloud), no a la pantalla, porque incluye el ARN del usuario IAM.
+            registro.warning("Bedrock texto %s %s en %s: %s", model_id,
+                             error.response.get("Error", {}).get("Code"), config.REGION_TEXTO,
+                             error.response.get("Error", {}).get("Message"))
             raise ErrorEdicion(mensaje_error(error)) from error
         except BotoCoreError as error:
             raise ErrorEdicion("No se pudo conectar con Bedrock. Prueba otra vez.") from error
