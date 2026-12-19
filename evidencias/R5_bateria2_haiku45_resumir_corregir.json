@@ -1,0 +1,178 @@
+{
+  "fecha": "2026-12-19T11:49:01",
+  "region": "us-west-2",
+  "simulado": false,
+  "modelos": [
+    "us.anthropic.claude-haiku-4-5-20251001-v1:0"
+  ],
+  "operaciones": [
+    "resumir",
+    "corregir"
+  ],
+  "resultados": [
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 1,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.7,
+      "tokens_entrada": 299,
+      "tokens_salida": 63,
+      "coste_usd": 0.000675,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "Faltan datos del original: 1, 12."
+        ]
+      ],
+      "salida": "Horchata Ventolera con chufa de Valencia sin azúcares, 2,95 € el litro. Disponible del 01/07/2026 al 31/08/2026. ¡Pruébala ya!",
+      "longitud_relativa": 0.49
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 1,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.7,
+      "tokens_entrada": 313,
+      "tokens_salida": 102,
+      "coste_usd": 0.000905,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Este verano llega a nuestras tiendas la nueva horchata Ventolera, hecha con chufa de Valencia y sin azúcares añadidos. Por solo 2,95 € la botella de 1 litro, hay quien se resiste. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.",
+      "errores_corregidos": 1
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 2,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 266,
+      "tokens_salida": 50,
+      "coste_usd": 0.000568,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Apúntate a Brisa Fit en enero sin matrícula. 29,90 €/mes los 3 primeros meses. Oferta hasta 15/01/2027.",
+      "longitud_relativa": 0.55
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 2,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 280,
+      "tokens_salida": 72,
+      "coste_usd": 0.000704,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Apúntate a Brisa Fit en enero y entrena sin matrícula. La cuota es de 29,90 € al mes durante los 3 primeros meses, con acceso a todas las clases dirigidas. La oferta termina el 15/01/2027.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 3,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.7,
+      "tokens_entrada": 269,
+      "tokens_salida": 52,
+      "coste_usd": 0.000582,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "El resumen solo acorta un 35 % (el objetivo es al menos un 40 %)."
+        ]
+      ],
+      "salida": "Presentación de novela de autora valenciana el sábado a las 18:00 en Librería Alborada. Firma de ejemplares. Envío gratuito desde 20 €.",
+      "longitud_relativa": 0.65
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 3,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 283,
+      "tokens_salida": 73,
+      "coste_usd": 0.000713,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "El próximo sábado presentamos en Librería Alborada la novela de una autora valenciana. Empezamos a las 18:00 y habrá firma de ejemplares. Si compras el libro en la web, el envío es gratuito a partir de 20 €.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 4,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 277,
+      "tokens_salida": 56,
+      "coste_usd": 0.000613,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Viña Arrel 2024: tinto con 14,5% vol. y doce meses barrica. Perfecto para carnes, quesos y regalos. Precio lanzamiento: 18 €.",
+      "longitud_relativa": 0.59
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 4,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 291,
+      "tokens_salida": 80,
+      "coste_usd": 0.00076,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Descubre el tinto Viña Arrel de la cosecha 2024, con 14,5 % vol. y doce meses en barrica. Valla experiencia para acompañar carnes y quesos curados, y también para regalar. Precio de lanzamiento: 18 € la botella.",
+      "errores_corregidos": 1
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 5,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 276,
+      "tokens_salida": 52,
+      "coste_usd": 0.00059,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Primera revisión por 39 € con limpieza y radiografía en Clínica Sonrisa Mar. Válido hasta 30/06/2027. ¡Pide cita ya!",
+      "longitud_relativa": 0.53
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 5,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 290,
+      "tokens_salida": 80,
+      "coste_usd": 0.000759,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "En Clínica Sonrisa Mar tu primera revisión cuesta solo 39 € e incluye limpieza y radiografía. Pide cita en la web o llámanos; la promoción es válida hasta el 30/06/2027. Échale un vistazo a nuestros horarios de tarde.",
+      "errores_corregidos": 2
+    }
+  ]
+}

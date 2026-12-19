@@ -55,6 +55,23 @@
       }
     },
     {
+      "Sid": "PerfilUSDeClaudeSonnet46",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-sonnet-4-6"
+    },
+    {
+      "Sid": "ClaudeSonnet46SoloAtravesDelPerfilUS",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-6",
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-sonnet-4-6"
+        }
+      }
+    },
+    {
       "Sid": "GaleriaS3",
       "Effect": "Allow",
       "Action": [

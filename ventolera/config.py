@@ -42,6 +42,15 @@ SIMULAR_BEDROCK = os.getenv("SIMULAR_BEDROCK", "0") == "1"
 # y REGION_TEXTO=eu-west-2. Debe estar en costes.MODELOS_TEXTO y en la política de IAM.
 MODELO_TEXTO = os.getenv("MODELO_TEXTO", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
 REGION_TEXTO = os.getenv("REGION_TEXTO", "us-west-2")
+# Corregir va con Sonnet 4.6: en la batería de R5 arregla 10 de 10 errores
+# sembrados frente a 8 de Haiku 4.5, por unos 0,0023 USD (D22). Tiene que poder
+# llamarse desde REGION_TEXTO.
+MODELO_CORREGIR = os.getenv("MODELO_CORREGIR", "us.anthropic.claude-sonnet-4-6")
+
+
+def modelo_texto(operacion):
+    """Modelo de Claude que hace cada operación de texto."""
+    return MODELO_CORREGIR if operacion == "corregir" else MODELO_TEXTO
 
 # Las URL de descarga de S3 caducan a los 15 minutos (R3).
 CADUCIDAD_URL_SEGUNDOS = 15 * 60

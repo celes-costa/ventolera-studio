@@ -57,7 +57,8 @@ def formato_segundos(segundos):
 
 # Modelos de texto: precio por token en USD, de la Price List API (18/12/2026).
 # El razonamiento de Claude cuenta como salida. Cuál se usa lo deciden
-# MODELO_TEXTO y REGION_TEXTO (config.py), para poder cambiarlo con un secreto.
+# MODELO_TEXTO, MODELO_CORREGIR y REGION_TEXTO (config.py), para poder cambiarlo
+# con un secreto.
 # "esfuerzo" indica si el modelo acepta output_config.effort.
 MODELOS_TEXTO = {
     # Londres, sin perfil (D20). La cuenta necesita un acceso extra de AWS (I16).
@@ -74,14 +75,14 @@ MODELOS_TEXTO = {
         "salida": 0.55 / 1_000_000,
         "esfuerzo": True,
     },
-    # El que usa la app (D21): modelo anterior, 10 veces más caro, sin ajuste de esfuerzo.
+    # El que usa la app salvo para corregir (D21, D22): sin ajuste de esfuerzo.
     "us.anthropic.claude-haiku-4-5-20251001-v1:0": {
         "nombre": "Claude Haiku 4.5",
         "entrada": 1.10 / 1_000_000,
         "salida": 5.50 / 1_000_000,
         "esfuerzo": False,
     },
-    # Para comparar en la batería de pruebas (R5 y AI First): tres veces más caro.
+    # Corrige mejor (10 de 10 errores frente a 8, D22); tres veces más caro.
     "us.anthropic.claude-sonnet-4-6": {
         "nombre": "Claude Sonnet 4.6",
         "entrada": 3.30 / 1_000_000,
@@ -111,3 +112,28 @@ def coste_texto(model_id, tokens_entrada, tokens_salida):
         return 0.0
     precio = MODELOS_TEXTO[model_id]
     return round(tokens_entrada * precio["entrada"] + tokens_salida * precio["salida"], 6)
+
+
+# Tokens medios por operación en las baterías de R5 del 19/12 (sin razonamiento).
+# Sirven para el coste orientativo que ve el redactor antes de pedir una edición.
+TOKENS_MEDIDOS = {
+    "resumir": (277, 55),
+    "expandir": (267, 373),
+    "corregir": (291, 81),
+    "variaciones": (277, 283),
+}
+
+
+def rango_coste_texto(modelo_de):
+    """(mínimo, máximo) del coste de una edición según la operación.
+
+    modelo_de es una función operación -> model_id. Devuelve None si algún
+    modelo no tiene precio en MODELOS_TEXTO.
+    """
+    costes_op = []
+    for operacion, (entrada, salida) in TOKENS_MEDIDOS.items():
+        modelo = modelo_de(operacion)
+        if modelo not in MODELOS_TEXTO:
+            return None
+        costes_op.append(coste_texto(modelo, entrada, salida))
+    return min(costes_op), max(costes_op)

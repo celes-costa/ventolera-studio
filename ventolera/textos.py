@@ -127,7 +127,7 @@ def construir_peticion(texto, operacion, tono="", model_id=None):
         # "La mitad de su longitud" no bastaba: Haiku 4.5 recortaba solo un 6-28 %
         # (batería del 19/12). Un número concreto de palabras funciona mejor.
         instruccion += f" Usa como máximo {limite_palabras_resumen(texto)} palabras."
-    model_id = model_id or config.MODELO_TEXTO
+    model_id = model_id or config.modelo_texto(operacion)
     peticion = {
         "modelId": model_id,
         "system": [{"text": sistema}],

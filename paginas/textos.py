@@ -21,16 +21,20 @@ if not puede(usuario["rol"], "ver_textos"):
 editor = puede(usuario["rol"], "editar_texto")
 ESFUERZOS = {"low": "bajo", "medium": "medio"}
 
-# Coste orientativo de una edición. Con razonamiento (Haiku 5.5) se cuentan unos
-# 700 tokens de entrada y 1.000 de salida; sin él (Haiku 4.5), 400 y 300, algo por
-# encima de la primera corrección real (254 y 71, I16) porque expandir y las
-# variaciones escriben más. La app guarda los tokens reales de cada edición.
-if config.MODELO_TEXTO in costes.MODELOS_TEXTO:
-    _razona = costes.MODELOS_TEXTO[config.MODELO_TEXTO]["esfuerzo"]
-    COSTE_ORIENTATIVO = costes.formato_usd(
-        costes.coste_texto(config.MODELO_TEXTO, *((700, 1000) if _razona else (400, 300))))
+# Coste orientativo de una edición, con los tokens medios de la batería de R5
+# y el modelo de cada operación. La app guarda los tokens reales de cada edición.
+_rango = costes.rango_coste_texto(config.modelo_texto)
+if _rango:
+    COSTE_ORIENTATIVO = (f"entre {costes.formato_usd(_rango[0])} y "
+                         f"{costes.formato_usd(_rango[1])}")
 else:
     COSTE_ORIENTATIVO = "menos de 0,01 USD"
+# Qué modelo hace qué, para decirlo en la pantalla.
+if config.MODELO_CORREGIR != config.MODELO_TEXTO:
+    MODELOS_USADOS = (f"Corregir usa {costes.nombre_modelo_texto(config.MODELO_CORREGIR)}; "
+                      f"el resto, {costes.nombre_modelo_texto(config.MODELO_TEXTO)}")
+else:
+    MODELOS_USADOS = f"Usa {costes.nombre_modelo_texto(config.MODELO_TEXTO)}"
 
 
 @st.dialog("Nuevo texto")
@@ -176,8 +180,8 @@ with col_texto:
                     pedir = st.form_submit_button(
                         "Aplicar con Claude", type="primary", icon=":material/auto_awesome:",
                         disabled=cambiado)
-                st.caption(f":material/info: Unos {COSTE_ORIENTATIVO} por edición · "
-                           "es una propuesta: no se guarda hasta que la aceptes")
+                st.caption(f":material/info: {MODELOS_USADOS} · {COSTE_ORIENTATIVO} por "
+                           "edición · es una propuesta: no se guarda hasta que la aceptes")
 
             if pedir:
                 operacion = operacion or "corregir"

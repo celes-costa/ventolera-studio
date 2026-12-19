@@ -175,3 +175,10 @@ def test_resumir_pide_un_numero_de_palabras():
     peticion = textos.construir_peticion(texto, "resumir")
     assert "como máximo 30 palabras" in peticion["messages"][0]["content"][0]["text"]
     assert textos.limite_palabras_resumen("dos palabras") == 12
+
+
+def test_corregir_va_con_sonnet_y_el_resto_con_haiku():
+    assert textos.construir_peticion(ORIGINAL, "corregir")["modelId"] == config.MODELO_CORREGIR
+    assert textos.construir_peticion(ORIGINAL, "resumir")["modelId"] == config.MODELO_TEXTO
+    minimo, maximo = costes.rango_coste_texto(config.modelo_texto)
+    assert 0 < minimo < maximo < 0.01
