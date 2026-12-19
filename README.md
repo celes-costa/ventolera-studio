@@ -12,7 +12,7 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 |---|---|---|
 | 0. Preparación | Estructura, login, permisos | Hecho, a falta de probar con AWS real |
 | 1. Generación de imágenes | R1, R2, R3 | Hecho y probado desde la demo con Bedrock real |
-| 2. Edición de contenido | R4, R5, R6 | Programado y probado en modo simulado; falta la prueba con Claude real y la batería de R5 |
+| 2. Edición de contenido | R4, R5, R6 | Funciona con Claude Haiku 4.5 real en la demo; falta la batería de R5 |
 | 3. Colaboración | R7, R8, R9 | Matriz de permisos hecha; resto pendiente |
 | 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA") |
 | 5. Despliegue y medición | R13, R14, R15 | Reintentos y límite diario hechos; resto pendiente |
@@ -22,7 +22,7 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 ```
 Navegador ──HTTPS──> Streamlit (app.py)
                        ├─ Bedrock en Oregón (perfil us.): Stability Control Structure y Style Guide
-                       ├─ Bedrock en Londres: Claude Haiku 5.5 para los textos (D20)
+                       ├─ Bedrock en Oregón (perfil us.): Claude Haiku 4.5 para los textos (D21)
                        ├─ S3 privado, cifrado SSE-KMS: las imágenes
                        └─ DynamoDB cifrado: usuarios, piezas, versiones de textos y eventos (auditoría y costes)
 ```
@@ -139,7 +139,7 @@ Los controles con pocas opciones se muestran a la vista (píldoras para estilo, 
 
 En la página Textos el redactor crea un texto (queda como v1) y pide a Claude que lo resuma, lo expanda, lo corrija o proponga tres variaciones. Lo que devuelve Claude es una propuesta: se ve comparada con la versión actual, palabra a palabra, junto con avisos si se ha perdido alguna cifra, fecha o marca del original, si aparece una cifra nueva o si el resumen no acorta lo suficiente. Solo pasa al historial si el redactor la acepta. El historial permite comparar dos versiones cualesquiera y revertir, que crea una versión nueva con el texto antiguo sin borrar nada (D19).
 
-Claude Haiku 5.5 se llama en Londres sin perfil de inferencia, porque la cuenta no tiene acceso con el perfil de EE. UU. (I14, D20). El texto del usuario va entre etiquetas `<texto>` y se trata como dato, no como orden. Sin temperatura (Haiku 5.5 no la admite) y con esfuerzo de razonamiento bajo para resumir y corregir y medio para el resto. Una edición cuesta unos 0,0006 USD (estimación con 700 tokens de entrada y 1.000 de salida; la app guarda los tokens reales de cada llamada).
+Los textos los edita Claude Haiku 4.5 con el perfil `us.` desde Oregón (D21). Íbamos a usar Haiku 5.5 en Londres (D20), pero la cuenta, que es nueva, necesita un acceso adicional que solo concede AWS (I16); volver a él es cambiar `MODELO_TEXTO` y `REGION_TEXTO`, y la política ya lo permite. El texto del usuario va entre etiquetas `<texto>` y se trata como dato, no como orden. Haiku 4.5 no tiene control de esfuerzo, así que lo que cambia entre operaciones es el prompt (con Haiku 5.5 se usa esfuerzo bajo para resumir y corregir y medio para el resto). La primera corrección real costó 0,0007 USD (254 tokens de entrada y 71 de salida) y la app muestra como orientación unos 0,0021 USD, calculados con 400 y 300 tokens porque expandir y las variaciones escriben más. Cada edición guarda sus tokens y su coste reales.
 
 ## Roles y permisos (R8)
 
@@ -164,7 +164,7 @@ Las acciones de comentarios, revisión y costes llegan en los bloques 3 a 5, per
 | R1 | `paginas/generar.py`, `ventolera/imagenes.py` (Control Structure y Style Guide) | Prueba en CloudShell (I10); demo con Bedrock real: [Control Structure](evidencias/R1_control_structure_demo.png) (9,2 s) y [Style Guide](evidencias/R1_style_guide_demo.png) (43,5 s), 0,07 USD cada una | Hecho |
 | R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico: [óleo](evidencias/R2_oleo_control_structure.png) y realista hechos, anime bloqueado por el filtro (I15) | Casi hecho |
 | R3 | `paginas/galeria.py`, `datos.url_firmada` | [Galería en la demo](evidencias/R3_galeria_demo.png) (modo simulado); prueba de URL caducada pendiente | Funciona en la demo |
-| R4 | `paginas/textos.py`, `ventolera/textos.py` (resumir, expandir, corregir, variaciones) | `tests/test_textos.py`; [propuesta de corrección](evidencias/R4_propuesta_corregir_simulado.png) y [variaciones](evidencias/R4_variaciones_simulado.png) en modo simulado; captura con Claude real pendiente | Código listo |
+| R4 | `paginas/textos.py`, `ventolera/textos.py` (resumir, expandir, corregir, variaciones) | `tests/test_textos.py`; [propuesta de corrección](evidencias/R4_propuesta_corregir_simulado.png) y [variaciones](evidencias/R4_variaciones_simulado.png) en modo simulado; [corrección con Claude Haiku 4.5 real](evidencias/R4_corregir_haiku45_real.png) | Hecho; falta probar con Claude real resumir, expandir y variaciones (batería de R5) |
 | R5 | `textos.revisar` (cifras, fechas, marcas, longitud) | `tests/test_textos.py`; batería `scripts/bateria_textos.py` pendiente | Código listo |
 | R6 | `textos.nueva_version`, `textos.revertir`, `datos.guardar_version` | `test_r6_tres_ediciones_comparar_y_revertir`; [historial y reversión](evidencias/R6_historial_y_reversion_simulado.png) | Hecho en modo simulado |
 | R7 | Escritura condicional de versiones (bloqueo optimista) | Pendiente de prueba con dos sesiones | Parcial |

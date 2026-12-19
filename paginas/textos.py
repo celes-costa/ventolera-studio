@@ -6,6 +6,8 @@ de aceptarla. Cada versión aceptada queda en el historial; revertir crea una
 versión nueva y no borra ninguna. El resto de roles puede leer los textos.
 """
 
+import zlib
+
 import streamlit as st
 
 from ventolera import auth, config, costes, datos, textos, ui
@@ -19,10 +21,14 @@ if not puede(usuario["rol"], "ver_textos"):
 editor = puede(usuario["rol"], "editar_texto")
 ESFUERZOS = {"low": "bajo", "medium": "medio"}
 
-# Coste orientativo de una edición: unos 700 tokens de entrada y 1.000 de
-# salida contando el razonamiento. La app guarda los tokens reales de cada una.
+# Coste orientativo de una edición. Con razonamiento (Haiku 5.5) se cuentan unos
+# 700 tokens de entrada y 1.000 de salida; sin él (Haiku 4.5), 400 y 300, algo por
+# encima de la primera corrección real (254 y 71, I16) porque expandir y las
+# variaciones escriben más. La app guarda los tokens reales de cada edición.
 if config.MODELO_TEXTO in costes.MODELOS_TEXTO:
-    COSTE_ORIENTATIVO = costes.formato_usd(costes.coste_texto(config.MODELO_TEXTO, 700, 1000))
+    _razona = costes.MODELOS_TEXTO[config.MODELO_TEXTO]["esfuerzo"]
+    COSTE_ORIENTATIVO = costes.formato_usd(
+        costes.coste_texto(config.MODELO_TEXTO, *((700, 1000) if _razona else (400, 300))))
 else:
     COSTE_ORIENTATIVO = "menos de 0,01 USD"
 
@@ -92,8 +98,11 @@ with col_lista, st.container(key="tarjeta_lista"):
         ids = [t["activo_id"] for t in filtrados]
         por_id = {t["activo_id"]: t for t in filtrados}
         actual = st.session_state.get("texto_abierto")
+        # La clave cambia cuando cambia la lista (texto nuevo o búsqueda). Si no,
+        # Streamlit conserva la selección anterior y no abre el texto recién creado.
         elegido = st.radio(
             "Textos", ids, index=ids.index(actual) if actual in ids else 0,
+            key=f"lista_textos_{zlib.crc32('|'.join(ids).encode())}",
             format_func=lambda i: escapar_md(por_id[i]["titulo"]),
             captions=[escapar_md(f"{t.get('cliente') or 'Sin cliente'} · v{t['version_actual']}")
                       for t in filtrados],
@@ -198,9 +207,11 @@ with col_texto:
                     nombre = textos.OPERACIONES[propuesta.operacion]["nombre"]
                     st.html(f'<p class="vs-seccion" style="margin:0">Propuesta de Claude · '
                             f'{nombre}</p>')
+                    # El esfuerzo solo se muestra si el modelo lo admite (Haiku 5.5).
+                    esfuerzo = ("" if propuesta.esfuerzo == "por defecto" else
+                                f"esfuerzo {ESFUERZOS.get(propuesta.esfuerzo, propuesta.esfuerzo)} · ")
                     st.caption(
-                        f"{costes.nombre_modelo_texto(propuesta.model_id)} · esfuerzo "
-                        f"{ESFUERZOS.get(propuesta.esfuerzo, propuesta.esfuerzo)} · "
+                        f"{costes.nombre_modelo_texto(propuesta.model_id)} · {esfuerzo}"
                         f"{propuesta.tokens_entrada} tokens de entrada y "
                         f"{propuesta.tokens_salida} de salida · "
                         f"{costes.formato_usd(propuesta.coste_usd)} · "
