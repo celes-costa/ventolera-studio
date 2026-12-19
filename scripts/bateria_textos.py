@@ -21,7 +21,7 @@ de AWS Marketplace y la primera llamada a un modelo puede necesitarlos):
     python3 scripts/bateria_textos.py --operaciones resumir,corregir   # solo algunas
     python3 scripts/bateria_textos.py --solo-sonnet                     # solo Sonnet 4.6
 
-Antes de llamar a Bedrock enseña el coste estimado y pide confirmación.
+Antes de llamar a Bedrock enseña el coste estimado y pide confirmación (--si la omite).
 Con --simular no llama a nada (sirve para probar el script).
 Deja informe_textos_HHMMSS.json y un resumen en Markdown en la carpeta prueba_textos/.
 """
@@ -199,6 +199,7 @@ def main():
     argumentos.add_argument("--operaciones", default=",".join(textos.OPERACIONES),
                             help="operaciones separadas por comas (por defecto, las cuatro)")
     argumentos.add_argument("--simular", action="store_true", help="no llamar a Bedrock")
+    argumentos.add_argument("--si", action="store_true", help="no pedir confirmación del coste")
     opciones = argumentos.parse_args()
 
     operaciones = [op.strip() for op in opciones.operaciones.split(",") if op.strip()]
@@ -213,8 +214,13 @@ def main():
     print(f"Modelos: {', '.join(costes.nombre_modelo_texto(m) for m in modelos)}")
     print(f"Operaciones: {', '.join(operaciones)}")
     print(f"Llamadas: {llamadas}. Coste estimado: unos {estimar(modelos, operaciones):.2f} USD")
-    if not opciones.simular and input("¿Seguir? (s/n) ").strip().lower() != "s":
-        return
+    if not (opciones.simular or opciones.si):
+        # Solo letras: al pegar en CloudShell la respuesta puede llegar con
+        # caracteres de control alrededor y no se reconocía la "s" (19/12).
+        respuesta = re.sub(r"[^a-zñí]", "", input("¿Seguir? (s/n) ").lower())
+        if respuesta not in ("s", "si", "sí"):
+            print(f"Cancelado (respuesta leída: {respuesta!r}). Usa --si para no preguntar.")
+            return
 
     SALIDA.mkdir(exist_ok=True)
     region = os.getenv("REGION_TEXTO", config.REGION_TEXTO)
