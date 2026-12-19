@@ -23,7 +23,7 @@ de AWS Marketplace y la primera llamada a un modelo puede necesitarlos):
 
 Antes de llamar a Bedrock enseña el coste estimado y pide confirmación.
 Con --simular no llama a nada (sirve para probar el script).
-Deja informe_textos.json y un resumen en Markdown en la carpeta prueba_textos/.
+Deja informe_textos_HHMMSS.json y un resumen en Markdown en la carpeta prueba_textos/.
 """
 
 import argparse
@@ -227,12 +227,13 @@ def main():
     informe = {"fecha": datetime.now().isoformat(timespec="seconds"), "region": region,
                "simulado": opciones.simular, "modelos": modelos, "operaciones": operaciones,
                "resultados": filas}
-    (SALIDA / "informe_textos.json").write_text(
-        json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
+    # Un archivo por ejecución, para que una prueba no pise la anterior.
+    nombre = f"informe_textos_{datetime.now():%H%M%S}.json"
+    (SALIDA / nombre).write_text(json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
     texto = "\n\n".join(resumen(m, [f for f in filas if f["modelo"] == m]) for m in modelos)
     (SALIDA / "resumen.md").write_text(texto + "\n", encoding="utf-8")
     print("\n" + texto)
-    print(f"\nGuardado en {SALIDA}/. Pásame informe_textos.json (no contiene claves).")
+    print(f"\nGuardado en {SALIDA}/{nombre}. Pásame ese archivo (no contiene claves).")
 
 
 if __name__ == "__main__":
