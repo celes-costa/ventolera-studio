@@ -1,4 +1,4 @@
-"""Piezas de interfaz del bloque 3: cabecera de la pieza, briefing y comentarios.
+"""Piezas de interfaz del bloque 3: cabecera de la pieza, encargo y comentarios.
 
 Las usan Textos y la ficha de la Galería (dentro de una ventana), con la
 misma disposición en las dos: cabecera arriba con el paso y el botón que
@@ -163,7 +163,7 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
                     descarga()
             if "enviar" in acciones and revision.falta_para_enviar(pieza):
                 st.caption(f"Para enviarla falta {revision.falta_para_enviar(pieza)}: "
-                           "rellénalo en Briefing y cliente, aquí debajo.")
+                           "rellénalo en Encargo del cliente, aquí debajo.")
 
         linea = _linea_estado(pieza)
         if linea:
@@ -190,11 +190,11 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
                                           on_click=_marcar, args=(clave_pidiendo, False))
 
 
-# --- Franja de briefing -----------------------------------------------------------
+# --- Franja del encargo (briefing) -----------------------------------------------------------
 
 
 def franja_briefing(pieza, usuario, *, ambito="app"):
-    """Lo que pidió el cliente, en una franja encima de la pieza (patrón de Jasper).
+    """Lo que pidió el cliente (el briefing), en una franja encima de la pieza (Jasper).
 
     Aquí también se edita el cliente: los dos hacen falta para enviar a revisión.
     """
@@ -208,16 +208,17 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
     editando = editable and (incompleta or st.session_state.get(clave_edicion, False))
     with st.container(key=f"franja_briefing_{pieza['activo_id'][:8]}"):
         if editando:
-            st.markdown("**:material/assignment: Briefing y cliente**")
+            st.markdown("**:material/assignment: Encargo del cliente**",
+                        help=revision.AYUDA_ENCARGO)
             with st.form(f"briefing_{pieza['activo_id']}", border=False):
                 cliente = st.text_input("Cliente", value=pieza.get("cliente", ""),
                                         max_chars=60)
                 nueva = st.text_area(
-                    "Nota de briefing: qué pidió el cliente", value=briefing, height=90,
+                    "Qué pidió el cliente", value=briefing, height=90,
                     max_chars=revision.MAX_BRIEFING,
                     placeholder="Objetivo, público, tono y palabras que evitar")
                 with st.container(horizontal=True, gap="small"):
-                    guardar = st.form_submit_button("Guardar", type="primary",
+                    guardar = st.form_submit_button("Guardar encargo", type="primary",
                                                     icon=":material/save:")
                     cancelar = (not incompleta
                                 and st.form_submit_button("Cancelar", type="tertiary"))
@@ -231,19 +232,20 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
                     st.error(str(error))
                 else:
                     st.session_state[clave_edicion] = False
-                    _recargar(ambito, "Briefing guardado")
+                    _recargar(ambito, "Encargo guardado")
             return
         with st.container(horizontal=True, vertical_alignment="top", gap="small"):
-            st.markdown("**:material/assignment: Briefing**", width="content")
+            st.markdown("**:material/assignment: Encargo del cliente**", width="content",
+                        help=revision.AYUDA_ENCARGO)
             if briefing:
                 st.markdown(escapar_md(briefing), width="stretch")
             elif editable:
                 st.caption("Escribe qué pidió el cliente: hace falta para enviar la pieza a "
                            "revisión.", width="stretch")
             else:
-                st.caption("Sin nota de briefing.", width="stretch")
+                st.caption("El autor aún no ha escrito qué pidió el cliente.", width="stretch")
             if editable and st.button("Editar", icon=":material/edit:", width="content",
-                                      help="Editar el briefing y el cliente",
+                                      help="Editar el encargo y el cliente",
                                       key=_clave("briefing", pieza["activo_id"])):
                 st.session_state[clave_edicion] = True
                 st.rerun(scope=ambito)

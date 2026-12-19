@@ -187,7 +187,8 @@ with col_formulario, st.container(key="tarjeta_formulario"):
                     "luego)</span>", unsafe_allow_html=True)
         cliente = st.text_input("Cliente", max_chars=60, key="cliente_imagen",
                                 placeholder="Nombre del cliente")
-        briefing = st.text_area("Nota de briefing", max_chars=revision.MAX_BRIEFING,
+        briefing = st.text_area("Qué pidió el cliente", max_chars=revision.MAX_BRIEFING,
+                                help=revision.AYUDA_ENCARGO,
                                 key="briefing_imagen", height=68,
                                 placeholder="Qué pidió el cliente: objetivo, público y tono")
         with st.expander("Copiar el estilo de una imagen (opcional)",
@@ -319,7 +320,7 @@ with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"
                 "2. **Elige** un estilo y el formato de la pieza.\n"
                 "3. **Genera**. En menos de un minuto tendrás la imagen y quedará "
                 "guardada en la galería.\n"
-                "4. **Envíala a revisión**. Con el cliente y la nota de briefing puedes "
+                "4. **Envíala a revisión**. Si indicas el cliente y lo que pidió, puedes "
                 "hacerlo desde aquí mismo."
             )
             st.caption("Si quieres que se parezca a una campaña, sube una imagen en "

@@ -7,7 +7,7 @@ versión nueva y no borra ninguna. El resto de roles puede leer los textos.
 
 La revisión (bloque 3) sigue la misma disposición que la ficha de la Galería:
 una cabecera con el cliente, el paso en que está el texto y el botón que toca
-a quien lo mira; el briefing en una franja encima del texto, y los
+a quien lo mira; el encargo del cliente en una franja encima del texto, y los
 comentarios al lado, con la actividad automática en otra pestaña (I23).
 """
 
@@ -54,10 +54,10 @@ def nuevo_texto():
             help="La app avisa si una propuesta de Claude los pierde. El cliente ya cuenta.")
         texto = st.text_area("Texto de partida", height=200, max_chars=textos.MAX_CARACTERES)
         briefing = st.text_area(
-            "Nota de briefing", height=90, max_chars=revision.MAX_BRIEFING,
+            "Qué pidió el cliente", height=90, max_chars=revision.MAX_BRIEFING,
             placeholder="Objetivo, público, tono y palabras que evitar",
-            help="Lo que pidió el cliente. Se ve siempre junto al texto y hace falta para "
-                 "enviarlo a revisión.")
+            help=revision.AYUDA_ENCARGO + " Se ve junto al texto y hace falta para enviarlo "
+                 "a revisión.")
         if st.form_submit_button("Crear texto", type="primary", width="stretch",
                                  icon=":material/add:"):
             if not titulo.strip() or not cliente.strip() or not texto.strip():
@@ -95,7 +95,7 @@ def guardar(activo_id, version, aviso):
 
 
 def guardar_manual(activo_id, base_version, clave, texto_actual):
-    """Callback de "Guardar como vN": lee lo escrito en el editor al pulsar.
+    """Callback de "Guardar texto como vN": lee lo escrito en el editor al pulsar.
 
     El botón está siempre a la vista (I25): si no hay cambios, solo avisa.
     """
@@ -255,7 +255,7 @@ with col_pieza:
             cambiado = editado.strip() != texto_actual.strip()
             # El botón de guardar está siempre a la vista, no solo tras editar (I25).
             with st.container(horizontal=True, vertical_alignment="center"):
-                st.button(f"Guardar como v{v_actual + 1}", icon=":material/save:",
+                st.button(f"Guardar texto como v{v_actual + 1}", icon=":material/save:",
                           on_click=guardar_manual,
                           args=(elegido, v_actual, clave_edicion, texto_actual))
                 st.caption("Tienes cambios sin guardar. Guárdalos antes de pedir una "

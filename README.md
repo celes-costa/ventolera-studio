@@ -13,7 +13,7 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 | 0. Preparación | Estructura, login, permisos | Hecho, a falta de probar con AWS real |
 | 1. Generación de imágenes | R1, R2, R3 | Hecho y probado desde la demo con Bedrock real |
 | 2. Edición de contenido | R4, R5, R6 | Funciona con Claude real en la demo; batería de R5 hecha (Sonnet 4.6 para corregir, Haiku 4.5 para el resto) |
-| 3. Colaboración | R7, R8, R9 | Hecho y probado en modo simulado (estados, comentarios, nota de briefing, conflictos con dos sesiones); falta repetirlo en la demo |
+| 3. Colaboración | R7, R8, R9 | Hecho y probado en modo simulado (estados, comentarios, encargo del cliente, conflictos con dos sesiones); falta repetirlo en la demo |
 | 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA", descarga para publicar solo con aprobación) |
 | 5. Despliegue y medición | R13, R14, R15 | Reintentos y límite diario hechos; resto pendiente |
 
@@ -52,7 +52,7 @@ ventolera/
   datos.py              DynamoDB y S3
   textos.py             Edición de textos con Claude y avisos de R5
   revision.py           Reglas del flujo de revisión (R9, R11), sin AWS ni Streamlit
-  panel_revision.py     Nota de briefing, botones de decisión y comentarios
+  panel_revision.py     Encargo del cliente, botones de decisión y comentarios
   costes.py             Precios de la lista oficial de AWS (18/12/2026)
   aws.py                Clientes de boto3
 scripts/
@@ -173,12 +173,12 @@ borrador ──enviar (autor)──> en revisión ──aprobar (aprobador)─�
    └──────────── editar un texto aprobado o con cambios pedidos crea una versión nueva ┘
 ```
 
-- **Quién hace qué.** Envía o retira el autor de la pieza (o el administrador) y decide solo el aprobador. Para enviar hacen falta el cliente y la nota de briefing; para pedir cambios, un comentario. Mientras una pieza está en revisión nadie la edita (D23).
+- **Quién hace qué.** Envía o retira el autor de la pieza (o el administrador) y decide solo el aprobador. Para enviar hacen falta el cliente y el encargo (lo que pidió el cliente, el briefing de las agencias); para pedir cambios, un comentario. Mientras una pieza está en revisión nadie la edita (D23).
 - **Aprobación ligada a una versión.** Se guarda qué versión se aprobó. Si se edita después, el texto vuelve a borrador y el historial marca la versión aprobada; la comparación empieza por ella. Solo las piezas aprobadas tienen "Descargar para publicar" (D24, R11). Las imágenes no tienen versiones: si se piden cambios, se genera otra.
 - **Comentarios y actividad.** Cualquier rol comenta. Cada comentario guarda autor, rol, fecha y versión, y se marca como resuelto en vez de borrarse. Los cambios de estado (por ejemplo, "aprobó la v2") van en una pestaña Actividad aparte, para que no tapen los comentarios, y en el registro de eventos del día, que el administrador y el aprobador ven y descargan en CSV desde Inicio (D25).
-- **Dónde se ve.** Inicio tiene las listas "Pendientes de revisión" (aprobador) y "Te han pedido cambios" (autores). Textos y la ficha de la Galería tienen la misma disposición: arriba, una cabecera con el cliente, los tres pasos (borrador, en revisión, aprobado), a quién le toca y solo sus botones; debajo, el briefing en una franja junto a la pieza y los comentarios al lado. Textos empieza en una lista con dos grupos, "Esperan algo de ti" y "Otros textos", con el estado y a quién le toca cada uno; el texto se abre a todo el ancho con "Volver a la lista". En Generar imagen se pueden poner el cliente y el briefing antes de generar y enviar la imagen a revisión desde el resultado; el botón de descarga solo aparece cuando está aprobada (D27, D28, I23, I26).
+- **Dónde se ve.** Inicio tiene las listas "Pendientes de revisión" (aprobador) y "Te han pedido cambios" (autores). Textos y la ficha de la Galería tienen la misma disposición: arriba, una cabecera con el cliente, los tres pasos (borrador, en revisión, aprobado), a quién le toca y solo sus botones; debajo, el encargo del cliente en una franja junto a la pieza y los comentarios al lado. Textos empieza en una lista con dos grupos, "Esperan algo de ti" y "Otros textos", con el estado y a quién le toca cada uno; el texto se abre a todo el ancho con "Volver a la lista". En Generar imagen se pueden poner el cliente y su encargo antes de generar y enviar la imagen a revisión desde el resultado; el botón de descarga solo aparece cuando está aprobada (D27, D28, I23, I26).
 - **Dos personas a la vez (R7).** No se bloquea nada al abrir una pieza. Cada escritura lleva la condición de que la pieza siga como estaba en pantalla; si otra persona la cambió, se avisa y no se pisa nada. La versión de un texto y su ficha se escriben en una transacción de DynamoDB, que usa los permisos de PutItem y UpdateItem que ya tenía la app (D26, I19).
-- **Simplificaciones.** Sin avisos por correo ni menciones, sin fechas límite, una sola etapa de revisión, comentarios sobre la pieza entera y sin kit de marca por cliente. La nota de briefing se muestra pero no se añade al prompt de Claude, para no cambiar los resultados medidos en R5.
+- **Simplificaciones.** Sin avisos por correo ni menciones, sin fechas límite, una sola etapa de revisión, comentarios sobre la pieza entera y sin kit de marca por cliente. El encargo del cliente se muestra pero no se añade al prompt de Claude, para no cambiar los resultados medidos en R5.
 
 ## Roles y permisos (R8)
 

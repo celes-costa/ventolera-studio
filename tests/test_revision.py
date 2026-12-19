@@ -25,7 +25,7 @@ def test_el_autor_envia_a_revision():
 
 
 def test_sin_briefing_no_se_envia():
-    with pytest.raises(revision.ErrorRevision, match="briefing"):
+    with pytest.raises(revision.ErrorRevision, match="pidió el cliente"):
         revision.comprobar(pieza(briefing="  "), USUARIOS["redactor"], "enviar")
 
 
@@ -33,7 +33,7 @@ def test_sin_cliente_no_se_envia():
     with pytest.raises(revision.ErrorRevision, match="cliente"):
         revision.comprobar(pieza(cliente=""), USUARIOS["redactor"], "enviar")
     assert revision.falta_para_enviar(pieza(cliente="", briefing="")) == (
-        "el cliente y la nota de briefing")
+        "el cliente y el encargo")
     assert revision.falta_para_enviar(pieza()) == ""
 
 

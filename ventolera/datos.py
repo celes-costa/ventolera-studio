@@ -332,7 +332,7 @@ def _escribir_version(activo_id, version, fecha):
         raise Conflicto(f"Ya existe la versión {version['version']}.") from error
 
 
-# --- Revisión, comentarios y nota de briefing (bloque 3) -----------------------
+# --- Revisión, comentarios y encargo del cliente (bloque 3) -----------------------
 
 
 def listar_piezas():
@@ -448,12 +448,12 @@ def resolver_comentario(usuario, pieza, comentario, resuelto=True):
 
 
 def guardar_briefing(usuario, pieza, briefing, cliente=None):
-    """Nota de briefing fija de la pieza: la edita su autor o el administrador."""
+    """Encargo del cliente (briefing) de la pieza: la edita su autor o el administrador."""
     if not revision.es_autor_o_admin(pieza, usuario):
-        raise PermisoDenegado("Solo el autor de la pieza o el administrador editan la nota.")
+        raise PermisoDenegado("Solo el autor de la pieza o el administrador editan el encargo.")
     if len(briefing.strip()) > revision.MAX_BRIEFING:
         raise revision.ErrorRevision(
-            f"La nota no puede pasar de {revision.MAX_BRIEFING} caracteres.")
+            f"El encargo no puede pasar de {revision.MAX_BRIEFING} caracteres.")
     valores = {":b": briefing.strip()}
     cambios = ["briefing = :b"]
     if cliente is not None:

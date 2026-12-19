@@ -19,6 +19,12 @@ from ventolera.permisos import PermisoDenegado, puede
 MAX_COMENTARIO = 1000
 MAX_BRIEFING = 600
 
+# En pantalla se habla de "encargo del cliente" y no de "briefing" (I27): es la
+# palabra de agencia, pero se entiende mejor en castellano. En el código y en la
+# base de datos el campo sigue llamándose briefing.
+AYUDA_ENCARGO = ("Lo que pide el cliente: objetivo, público, tono y lo que hay que evitar. "
+                 "En las agencias se llama briefing.")
+
 ACCIONES = {
     "enviar": {
         "nombre": "Enviar a revisión",
@@ -81,8 +87,8 @@ def comprobar(pieza, usuario, accion, comentario=""):
         raise ErrorRevision(f"No se puede {regla['nombre'].lower()} una pieza en estado "
                             f"{pieza['estado']}.")
     if accion == "enviar" and not (pieza.get("briefing") or "").strip():
-        raise ErrorRevision("Añade la nota de briefing antes de enviar la pieza a revisión: "
-                            "el aprobador la usa para juzgarla.")
+        raise ErrorRevision("Escribe qué pidió el cliente antes de enviar la pieza a "
+                            "revisión: el aprobador lo usa para juzgarla.")
     if accion == "enviar" and not (pieza.get("cliente") or "").strip():
         raise ErrorRevision("Indica el cliente antes de enviar la pieza a revisión.")
     if accion == "pedir_cambios" and not comentario.strip():
@@ -94,7 +100,7 @@ def comprobar(pieza, usuario, accion, comentario=""):
 def acciones_posibles(pieza, usuario):
     """Acciones que este usuario puede hacer ahora mismo sobre la pieza.
 
-    No exige comentario ni briefing: esas condiciones se explican en pantalla
+    No exige comentario ni encargo: esas condiciones se explican en pantalla
     en vez de esconder el botón.
     """
     posibles = []
@@ -110,7 +116,7 @@ def acciones_posibles(pieza, usuario):
 def falta_para_enviar(pieza):
     """Lo que falta para poder enviar la pieza, en palabras, o cadena vacía."""
     faltan = [nombre for campo, nombre in (("cliente", "el cliente"),
-                                           ("briefing", "la nota de briefing"))
+                                           ("briefing", "el encargo"))
               if not (pieza.get(campo) or "").strip()]
     return " y ".join(faltan)
 

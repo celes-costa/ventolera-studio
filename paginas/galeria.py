@@ -5,7 +5,7 @@ bucket privado: el navegador las carga con URL prefirmadas que caducan a los
 15 minutos, así que el enlace no sirve si se comparte fuera.
 
 La ficha de cada imagen tiene la misma disposición que Textos: cabecera con
-el cliente, el paso y el botón que toca; briefing en franja y comentarios al
+el cliente, el paso y el botón que toca; encargo del cliente en franja y comentarios al
 lado de la imagen. Solo se descarga para publicar una imagen aprobada (R11).
 """
 
