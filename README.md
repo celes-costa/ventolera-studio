@@ -136,6 +136,8 @@ streamlit run app.py
 
 "Ventolera UI", un sistema de diseño pequeño. La base está en el tema de `.streamlit/config.toml`: barra lateral azul noche (`#0A2540`) con acento azul cielo (`#8FD3FF`), fondo gris muy claro (`#F6F7F9`) con tarjetas blancas, títulos en Hanken Grotesk y texto en Inter, las dos servidas desde `static/` (licencia OFL, sin pedir nada a Google Fonts). Lo que el tema no cubre (sombras de las tarjetas, panel de marca del acceso, bloque de bienvenida del inicio, píldoras marcadas) está en unas 40 líneas de CSS en `ventolera/ui.py`, que solo tocan contenedores con clave propia (ver D17).
 
+Hay degradados suaves con los azules de la marca solo en tres sitios: la barra lateral, el bloque de bienvenida del inicio y el botón principal de Generar. Tarjetas, textos y etiquetas de estado siguen con colores planos para que se lean bien (I22).
+
 Los controles con pocas opciones se muestran a la vista (píldoras para estilo, formato y estado) y los opcionales van plegados. En Generar imagen el usuario no elige modelo: si sube una imagen de referencia se usa Style Guide y si no, Control Structure. Hay tres descripciones de ejemplo para empezar, la espera se ve paso a paso, y tras cada imagen se puede pedir otra variación con un clic; las de la sesión quedan en una tira debajo. La galería muestra miniaturas del mismo tamaño y la ficha completa se abre en una ventana. El inicio cambia según el rol y lleva su acción principal en el bloque de bienvenida. Los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo cambios pedidos) y al guardar una imagen aparece un aviso breve (I12).
 
 ## Edición de textos (bloque 2)

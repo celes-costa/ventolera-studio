@@ -84,7 +84,9 @@ _CSS = """
 
 /* Bloque principal del inicio */
 .st-key-hero {
-  background: radial-gradient(120% 140% at 0% 0%, #133A5E 0%, #0A2540 60%, #071A2E 100%);
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgba(143, 211, 255, .20) 0%, rgba(143, 211, 255, 0) 60%),
+    linear-gradient(135deg, #0A2540 0%, #0F3256 55%, #154873 100%);
   border-radius: 1.25rem; padding: 2rem 2.25rem;
 }
 .st-key-hero h1 { color: #FFFFFF; }
@@ -107,6 +109,17 @@ _CSS = """
 
 /* Avisos breves abajo a la derecha, para que no tapen la columna de revisión */
 [data-testid="stToastContainer"] { top: auto !important; bottom: 1.25rem; }
+
+/* Degradados sutiles con los azules de la marca, solo en tres sitios: barra
+   lateral, bloque de bienvenida del inicio y botón principal de Generar. */
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #0D2C4C 0%, #0A2540 45%, #071A2E 100%); }
+[data-testid="stSidebarContent"] { background: transparent; }
+.st-key-tarjeta_formulario [data-testid="stBaseButton-primaryFormSubmit"]:not(:disabled) {
+  background: linear-gradient(135deg, #0A2540 0%, #174B7A 100%); border-color: transparent;
+}
+.st-key-tarjeta_formulario [data-testid="stBaseButton-primaryFormSubmit"]:not(:disabled):hover {
+  background: linear-gradient(135deg, #0F3256 0%, #1F5E96 100%);
+}
 
 /* Etiqueta de sección pequeña en mayúsculas */
 .vs-seccion { font-size: .75rem; letter-spacing: .08em; text-transform: uppercase;
