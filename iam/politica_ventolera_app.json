@@ -38,6 +38,23 @@
       "Resource": "arn:aws:bedrock:eu-west-2::foundation-model/anthropic.claude-haiku-5-5"
     },
     {
+      "Sid": "PerfilUSDeClaudeHaiku45",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+    },
+    {
+      "Sid": "ClaudeHaiku45SoloAtravesDelPerfilUS",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+        }
+      }
+    },
+    {
       "Sid": "GaleriaS3",
       "Effect": "Allow",
       "Action": [

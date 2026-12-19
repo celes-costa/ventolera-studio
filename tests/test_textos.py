@@ -161,3 +161,10 @@ def test_simulado_conserva_los_datos(operacion, monkeypatch):
     assert len(propuesta.textos) == esperadas
     if operacion == "resumir":
         assert len(propuesta.textos[0]) < len(ORIGINAL)
+
+
+def test_nova_sin_esfuerzo_y_con_precio():
+    peticion = textos.construir_peticion(
+        ORIGINAL, "corregir", model_id="us.amazon.nova-2-lite-v1:0")
+    assert "additionalModelRequestFields" not in peticion
+    assert costes.coste_texto("us.amazon.nova-2-lite-v1:0", 1000, 1000) == 0.00308

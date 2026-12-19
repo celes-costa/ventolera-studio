@@ -60,7 +60,7 @@ def formato_segundos(segundos):
 # MODELO_TEXTO y REGION_TEXTO (config.py), para poder cambiarlo con un secreto.
 # "esfuerzo" indica si el modelo acepta output_config.effort.
 MODELOS_TEXTO = {
-    # Londres, sin perfil (el que usa la app, ver I14 y D20).
+    # Londres, sin perfil (D20). La cuenta necesita un acceso extra de AWS (I16).
     "anthropic.claude-haiku-5-5": {
         "nombre": "Claude Haiku 5.5",
         "entrada": 0.11 / 1_000_000,
@@ -74,11 +74,26 @@ MODELOS_TEXTO = {
         "salida": 0.55 / 1_000_000,
         "esfuerzo": True,
     },
-    # Alternativa que sí funciona desde Oregón: modelo anterior, 10 veces más caro.
+    # El que usa la app (D21): modelo anterior, 10 veces más caro, sin ajuste de esfuerzo.
     "us.anthropic.claude-haiku-4-5-20251001-v1:0": {
         "nombre": "Claude Haiku 4.5",
         "entrada": 1.10 / 1_000_000,
         "salida": 5.50 / 1_000_000,
+        "esfuerzo": False,
+    },
+    # Para comparar en la batería de pruebas (R5 y AI First): tres veces más caro.
+    "us.anthropic.claude-sonnet-4-6": {
+        "nombre": "Claude Sonnet 4.6",
+        "entrada": 3.30 / 1_000_000,
+        "salida": 16.50 / 1_000_000,
+        "esfuerzo": False,
+    },
+    # Modelo de Amazon: no pasa por AWS Marketplace. Perfil de EE. UU. desde Oregón.
+    # El razonamiento viene apagado por defecto y la app no lo enciende.
+    "us.amazon.nova-2-lite-v1:0": {
+        "nombre": "Amazon Nova 2 Lite",
+        "entrada": 0.33 / 1_000_000,
+        "salida": 2.75 / 1_000_000,
         "esfuerzo": False,
     },
 }

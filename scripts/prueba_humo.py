@@ -6,8 +6,8 @@ modelos responden desde us-west-2 y apunta lo que cuesta cada llamada:
   1. Una imagen solo con texto (Stability Control Structure sobre un lienzo
      neutro, ver D18).
   2. Otra con Stability Style Guide, usando la imagen 1 como referencia.
-  3. Una correccion de texto con Claude Haiku 5.5 (esfuerzo por defecto).
-  4. La misma correccion pidiendo esfuerzo bajo, para ver si Bedrock lo acepta.
+  3. Una correccion de texto con Claude Haiku 4.5 (D21).
+  4. Solo con Haiku 5.5: la misma correccion pidiendo esfuerzo bajo.
 
 Uso (en la carpeta del proyecto, con el entorno virtual activado):
     python scripts/prueba_humo.py
@@ -35,17 +35,19 @@ else:
     load_dotenv()
 
 REGION = os.getenv("AWS_DEFAULT_REGION", "us-west-2")
-# Claude Haiku 5.5 se llama en Londres sin perfil: esta cuenta no tiene acceso
-# con el perfil de EE. UU. (ITERACIONES.md, I14).
-PERFIL_HAIKU = os.getenv("MODELO_TEXTO", "anthropic.claude-haiku-5-5")
-REGION_TEXTO = os.getenv("REGION_TEXTO", "eu-west-2")
+# Esta cuenta no tiene acceso a Haiku 5.5 (I14, I16): se usa Haiku 4.5 con el
+# perfil de EE. UU. desde Oregon (D21).
+PERFIL_HAIKU = os.getenv("MODELO_TEXTO", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
+REGION_TEXTO = os.getenv("REGION_TEXTO", "us-west-2")
+ES_HAIKU_55 = "haiku-5-5" in PERFIL_HAIKU
 
 # Precios de la lista oficial de AWS (us-west-2, consultada el 18/12/2026).
 ESTRUCTURA = "us.stability.stable-image-control-structure-v1:0"
 GUIA = "us.stability.stable-image-style-guide-v1:0"
 PRECIO_IMAGEN = {ESTRUCTURA: 0.07, GUIA: 0.07}
-PRECIO_HAIKU_ENTRADA = 0.11 / 1_000_000  # USD por token, Londres (igual que el perfil US)
-PRECIO_HAIKU_SALIDA = 0.55 / 1_000_000   # el razonamiento cuenta como salida
+# USD por token. Haiku 5.5: 0,11/0,55 por millon; Haiku 4.5 (perfil US): 1,10/5,50.
+PRECIO_HAIKU_ENTRADA = (0.11 if ES_HAIKU_55 else 1.10) / 1_000_000
+PRECIO_HAIKU_SALIDA = (0.55 if ES_HAIKU_55 else 5.50) / 1_000_000
 
 PROMPT_IMAGEN = (
     "Fotografia de producto de una lata de horchata artesanal sobre una mesa "
@@ -128,7 +130,7 @@ def corregir_texto(cliente, etiqueta, campos_extra=None):
             "content": [{"text": f"<texto>\n{TEXTO_CON_ERRORES}\n</texto>"}],
         }],
         # Sin temperature ni top_p: Haiku 5.5 no acepta valores distintos de los
-        # predeterminados.
+        # predeterminados (y con Haiku 4.5 no hacen falta).
         "inferenceConfig": {"maxTokens": 2000},
     }
     if campos_extra:
@@ -178,12 +180,13 @@ def main():
         generar_imagen(bedrock, GUIA, primera, aspect_ratio="1:1", fidelity=0.5)
     else:
         print("  No se prueba: la imagen 1 fallo.")
-    print("3. Claude Haiku 5.5, esfuerzo por defecto")
+    print(f"3. Claude ({PERFIL_HAIKU})")
     bedrock_texto = boto3.client("bedrock-runtime", region_name=REGION_TEXTO)
     corregir_texto(bedrock_texto, "haiku_esfuerzo_defecto")
-    print("4. Claude Haiku 5.5, esfuerzo bajo")
-    corregir_texto(bedrock_texto, "haiku_esfuerzo_bajo",
-                   {"output_config": {"effort": "low"}})
+    if ES_HAIKU_55:
+        print("4. Claude Haiku 5.5, esfuerzo bajo")
+        corregir_texto(bedrock_texto, "haiku_esfuerzo_bajo",
+                       {"output_config": {"effort": "low"}})
 
     informe = {
         "fecha": datetime.now().isoformat(timespec="seconds"),

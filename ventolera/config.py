@@ -36,11 +36,12 @@ LIMITE_IMAGENES_DIA = _entero("LIMITE_IMAGENES_DIA", 10)
 SIMULAR_BEDROCK = os.getenv("SIMULAR_BEDROCK", "0") == "1"
 
 # Modelo de Claude para editar textos (bloque 2) y región donde se llama.
-# Esta cuenta no puede usar Haiku 5.5 con el perfil de EE. UU., pero sí
-# directamente en Londres, la única región donde se ofrece sin perfil (I14).
-# Debe estar en costes.MODELOS_TEXTO y permitido en la política de IAM.
-MODELO_TEXTO = os.getenv("MODELO_TEXTO", "anthropic.claude-haiku-5-5")
-REGION_TEXTO = os.getenv("REGION_TEXTO", "eu-west-2")
+# Esta cuenta no tiene acceso a Haiku 5.5 (ni en EE. UU. ni en Londres, I14 e
+# I16), así que se usa Haiku 4.5 con el perfil de EE. UU. desde Oregón (D21).
+# Para volver a Haiku 5.5 en Londres basta con MODELO_TEXTO=anthropic.claude-haiku-5-5
+# y REGION_TEXTO=eu-west-2. Debe estar en costes.MODELOS_TEXTO y en la política de IAM.
+MODELO_TEXTO = os.getenv("MODELO_TEXTO", "us.anthropic.claude-haiku-4-5-20251001-v1:0")
+REGION_TEXTO = os.getenv("REGION_TEXTO", "us-west-2")
 
 # Las URL de descarga de S3 caducan a los 15 minutos (R3).
 CADUCIDAD_URL_SEGUNDOS = 15 * 60
