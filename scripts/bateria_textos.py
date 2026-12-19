@@ -18,6 +18,8 @@ de AWS Marketplace y la primera llamada a un modelo puede necesitarlos):
     cd ventolera-studio && git checkout claude/project-thread-3pxz53
     python3 scripts/bateria_textos.py              # solo el modelo de la app
     python3 scripts/bateria_textos.py --comparar   # y además Claude Sonnet 4.6
+    python3 scripts/bateria_textos.py --operaciones resumir,corregir   # solo algunas
+    python3 scripts/bateria_textos.py --solo-sonnet                     # solo Sonnet 4.6
 
 Antes de llamar a Bedrock enseña el coste estimado y pide confirmación.
 Con --simular no llama a nada (sirve para probar el script).
@@ -84,6 +86,10 @@ TEXTOS = [
     },
 ]
 
+# Pausa entre llamadas: una cuenta nueva tiene cuotas bajas y la primera
+# batería recibió un ThrottlingException (19/12).
+PAUSA_SEGUNDOS = 2
+
 # Tokens orientativos por llamada para la estimación previa (sin razonamiento).
 TOKENS_ESTIMADOS = {"resumir": (450, 120), "expandir": (450, 350),
                     "corregir": (450, 120), "variaciones": (450, 450)}
@@ -99,10 +105,10 @@ def errores_corregidos(errores, salida):
     return [not aparece(mal, salida) and aparece(bien, salida) for mal, bien in errores]
 
 
-def estimar(modelos):
+def estimar(modelos, operaciones):
     total = 0.0
     for modelo in modelos:
-        for entrada, salida in TOKENS_ESTIMADOS.values():
+        for entrada, salida in (TOKENS_ESTIMADOS[op] for op in operaciones):
             total += costes.coste_texto(modelo, entrada, salida) * len(TEXTOS)
     return total
 
@@ -111,16 +117,17 @@ def llamar(cliente, peticion, simular, texto, operacion):
     if simular:
         salida, entrada_tokens, salida_tokens = textos._simular(texto, operacion)
         return salida, entrada_tokens, salida_tokens, 0.0
+    time.sleep(PAUSA_SEGUNDOS)
     inicio = time.time()
     respuesta = cliente.converse(**peticion)
     salida, entrada_tokens, salida_tokens = textos.leer_respuesta(respuesta)
     return salida, entrada_tokens, salida_tokens, round(time.time() - inicio, 1)
 
 
-def probar(modelo, cliente, simular):
+def probar(modelo, cliente, simular, operaciones):
     filas = []
     for n, caso in enumerate(TEXTOS, start=1):
-        for operacion in textos.OPERACIONES:
+        for operacion in operaciones:
             peticion = textos.construir_peticion(caso["texto"], operacion, model_id=modelo)
             fila = {"modelo": modelo, "texto": n, "operacion": operacion}
             try:
@@ -159,7 +166,8 @@ def resumen(modelo, filas):
     coste = sum(f["coste_usd"] for f in buenas)
     lineas = [f"### {costes.nombre_modelo_texto(modelo)}", "",
               f"- Llamadas correctas: {len(buenas)} de {len(filas)}",
-              f"- Errores sembrados corregidos: {corregidos} de {sembrados}",
+              *([f"- Errores sembrados corregidos: {corregidos} de {sembrados}"]
+                if por_op["corregir"] else []),
               f"- Propuestas sin ningún aviso: {sum(1 for f in buenas if f['avisos'] == 0)} de {len(buenas)}",
               f"- Coste total: {coste:.4f} USD; por edición: {coste / max(len(buenas), 1):.5f} USD", "",
               "| Operación | Tokens entrada (media) | Tokens salida (media) | Coste medio (USD) | Segundos (media) | Avisos |",
@@ -187,13 +195,24 @@ def resumen(modelo, filas):
 def main():
     argumentos = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     argumentos.add_argument("--comparar", action="store_true", help="probar también Claude Sonnet 4.6")
+    argumentos.add_argument("--solo-sonnet", action="store_true", help="probar solo Claude Sonnet 4.6")
+    argumentos.add_argument("--operaciones", default=",".join(textos.OPERACIONES),
+                            help="operaciones separadas por comas (por defecto, las cuatro)")
     argumentos.add_argument("--simular", action="store_true", help="no llamar a Bedrock")
     opciones = argumentos.parse_args()
 
-    modelos = [config.MODELO_TEXTO] + ([SONNET] if opciones.comparar else [])
-    llamadas = len(TEXTOS) * len(textos.OPERACIONES) * len(modelos)
+    operaciones = [op.strip() for op in opciones.operaciones.split(",") if op.strip()]
+    desconocidas = [op for op in operaciones if op not in textos.OPERACIONES]
+    if desconocidas:
+        sys.exit(f"Operaciones desconocidas: {', '.join(desconocidas)}")
+    if opciones.solo_sonnet:
+        modelos = [SONNET]
+    else:
+        modelos = [config.MODELO_TEXTO] + ([SONNET] if opciones.comparar else [])
+    llamadas = len(TEXTOS) * len(operaciones) * len(modelos)
     print(f"Modelos: {', '.join(costes.nombre_modelo_texto(m) for m in modelos)}")
-    print(f"Llamadas: {llamadas}. Coste estimado: unos {estimar(modelos):.2f} USD")
+    print(f"Operaciones: {', '.join(operaciones)}")
+    print(f"Llamadas: {llamadas}. Coste estimado: unos {estimar(modelos, operaciones):.2f} USD")
     if not opciones.simular and input("¿Seguir? (s/n) ").strip().lower() != "s":
         return
 
@@ -203,10 +222,11 @@ def main():
     filas = []
     for modelo in modelos:
         print(f"\n{costes.nombre_modelo_texto(modelo)} ({modelo})")
-        filas += probar(modelo, cliente, opciones.simular)
+        filas += probar(modelo, cliente, opciones.simular, operaciones)
 
     informe = {"fecha": datetime.now().isoformat(timespec="seconds"), "region": region,
-               "simulado": opciones.simular, "modelos": modelos, "resultados": filas}
+               "simulado": opciones.simular, "modelos": modelos, "operaciones": operaciones,
+               "resultados": filas}
     (SALIDA / "informe_textos.json").write_text(
         json.dumps(informe, ensure_ascii=False, indent=2), encoding="utf-8")
     texto = "\n\n".join(resumen(m, [f for f in filas if f["modelo"] == m]) for m in modelos)

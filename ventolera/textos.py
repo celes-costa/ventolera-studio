@@ -59,7 +59,8 @@ OPERACIONES = {
         "icono": ":material/spellcheck:",
         "ayuda": "Ortografía, gramática y estilo con los cambios mínimos.",
         "instruccion": "Corrige la ortografía, la gramática y el estilo con los cambios "
-                       "mínimos. Mantén la voz y la estructura del original.",
+                       "mínimos. Mantén la voz y la estructura del original. Si una "
+                       "expresión está mal escrita, corrígela sin cambiar lo que quería decir.",
         "esfuerzo": "low",
     },
     "variaciones": {
@@ -103,6 +104,11 @@ def _como_dato(texto):
     return re.sub(r"</?\s*texto\s*>", "", texto, flags=re.IGNORECASE)
 
 
+def limite_palabras_resumen(texto):
+    """La mitad de las palabras del original, con un mínimo de 12."""
+    return max(12, round(len(texto.split()) / 2))
+
+
 def construir_peticion(texto, operacion, tono="", model_id=None):
     """Argumentos de bedrock-runtime converse() para una operación."""
     if operacion not in OPERACIONES:
@@ -116,13 +122,18 @@ def construir_peticion(texto, operacion, tono="", model_id=None):
     if tono.strip():
         sistema += f"\nTono de marca: {_como_dato(tono.strip())[:200]}."
     datos = OPERACIONES[operacion]
+    instruccion = datos["instruccion"]
+    if operacion == "resumir":
+        # "La mitad de su longitud" no bastaba: Haiku 4.5 recortaba solo un 6-28 %
+        # (batería del 19/12). Un número concreto de palabras funciona mejor.
+        instruccion += f" Usa como máximo {limite_palabras_resumen(texto)} palabras."
     model_id = model_id or config.MODELO_TEXTO
     peticion = {
         "modelId": model_id,
         "system": [{"text": sistema}],
         "messages": [{
             "role": "user",
-            "content": [{"text": f"{datos['instruccion']}\n\n<texto>\n{_como_dato(texto)}\n</texto>"}],
+            "content": [{"text": f"{instruccion}\n\n<texto>\n{_como_dato(texto)}\n</texto>"}],
         }],
         # Sin temperature ni top_p: Haiku 5.5 no acepta valores distintos de
         # los predeterminados. Las variaciones se piden en el prompt (I2).

@@ -168,3 +168,10 @@ def test_nova_sin_esfuerzo_y_con_precio():
         ORIGINAL, "corregir", model_id="us.amazon.nova-2-lite-v1:0")
     assert "additionalModelRequestFields" not in peticion
     assert costes.coste_texto("us.amazon.nova-2-lite-v1:0", 1000, 1000) == 0.00308
+
+
+def test_resumir_pide_un_numero_de_palabras():
+    texto = " ".join(["palabra"] * 60)
+    peticion = textos.construir_peticion(texto, "resumir")
+    assert "como máximo 30 palabras" in peticion["messages"][0]["content"][0]["text"]
+    assert textos.limite_palabras_resumen("dos palabras") == 12
