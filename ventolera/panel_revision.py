@@ -2,7 +2,7 @@
 
 Las usan Textos y la ficha de la Galería (dentro de una ventana), con la
 misma disposición en las dos: cabecera arriba con el paso y el botón que
-toca, briefing en una franja y comentarios al lado. No abren ventanas
+toca, encargo del cliente en una franja y comentarios al lado. No abren ventanas
 propias: Streamlit no permite una ventana dentro de otra. `ambito` dice qué recargar después de un cambio: la
 página entera ("app") o solo la ventana ("fragment").
 """
@@ -163,7 +163,7 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
                     descarga()
             if "enviar" in acciones and revision.falta_para_enviar(pieza):
                 st.caption(f"Para enviarla falta {revision.falta_para_enviar(pieza)}: "
-                           "rellénalo en Encargo del cliente, aquí debajo.")
+                           "añádelo en Encargo del cliente.")
 
         linea = _linea_estado(pieza)
         if linea:
@@ -194,34 +194,35 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
 
 
 def franja_briefing(pieza, usuario, *, ambito="app"):
-    """Lo que pidió el cliente (el briefing), en una franja encima de la pieza (Jasper).
+    """Lo que pidió el cliente (el briefing), en la columna de la revisión.
 
     Aquí también se edita el cliente: los dos hacen falta para enviar a revisión.
+    Está siempre plegado y el formulario solo se abre con "Añadir encargo" o
+    "Editar", para que al escribir la pieza no haya dos botones de guardar a la
+    vista (I29). Si falta algo, el botón destaca y lo dice.
     """
     briefing = (pieza.get("briefing") or "").strip()
+    cliente_actual = (pieza.get("cliente") or "").strip()
     editable = revision.es_autor_o_admin(pieza, usuario)
     clave_edicion = f"editar_briefing_{pieza['activo_id']}"
-    # Si falta algo para enviarla, el formulario sale ya abierto: así se ve qué hay
-    # que rellenar sin buscar un enlace (I25).
     incompleta = (bool(revision.falta_para_enviar(pieza))
                   and pieza["estado"] in ("borrador", "rechazado"))
-    editando = editable and (incompleta or st.session_state.get(clave_edicion, False))
+    editando = editable and st.session_state.get(clave_edicion, False)
     with st.container(key=f"franja_briefing_{pieza['activo_id'][:8]}"):
         if editando:
             st.markdown("**:material/assignment: Encargo del cliente**",
                         help=revision.AYUDA_ENCARGO)
             with st.form(f"briefing_{pieza['activo_id']}", border=False):
-                cliente = st.text_input("Cliente", value=pieza.get("cliente", ""),
-                                        max_chars=60)
+                cliente = st.text_input("Cliente", value=cliente_actual, max_chars=60,
+                                        placeholder="Nombre del cliente")
                 nueva = st.text_area(
-                    "Qué pidió el cliente", value=briefing, height=90,
+                    "Qué pidió el cliente", value=briefing, height=110,
                     max_chars=revision.MAX_BRIEFING,
                     placeholder="Objetivo, público, tono y palabras que evitar")
                 with st.container(horizontal=True, gap="small"):
                     guardar = st.form_submit_button("Guardar encargo", type="primary",
                                                     icon=":material/save:")
-                    cancelar = (not incompleta
-                                and st.form_submit_button("Cancelar", type="tertiary"))
+                    cancelar = st.form_submit_button("Cancelar", type="tertiary")
             if cancelar:
                 st.session_state[clave_edicion] = False
                 st.rerun(scope=ambito)
@@ -234,21 +235,25 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
                     st.session_state[clave_edicion] = False
                     _recargar(ambito, "Encargo guardado")
             return
-        with st.container(horizontal=True, vertical_alignment="top", gap="small"):
-            st.markdown("**:material/assignment: Encargo del cliente**", width="content",
+        with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+            st.markdown("**:material/assignment: Encargo del cliente**", width="stretch",
                         help=revision.AYUDA_ENCARGO)
-            if briefing:
-                st.markdown(escapar_md(briefing), width="stretch")
-            elif editable:
-                st.caption("Escribe qué pidió el cliente: hace falta para enviar la pieza a "
-                           "revisión.", width="stretch")
-            else:
-                st.caption("El autor aún no ha escrito qué pidió el cliente.", width="stretch")
-            if editable and st.button("Editar", icon=":material/edit:", width="content",
-                                      help="Editar el encargo y el cliente",
-                                      key=_clave("briefing", pieza["activo_id"])):
-                st.session_state[clave_edicion] = True
-                st.rerun(scope=ambito)
+            if editable:
+                vacio = not briefing and not cliente_actual
+                if st.button("Añadir encargo" if vacio else "Editar",
+                             icon=":material/add:" if vacio else ":material/edit:",
+                             type="primary" if incompleta else "secondary", width="content",
+                             help="Editar el encargo y el cliente",
+                             key=_clave("briefing", pieza["activo_id"])):
+                    st.session_state[clave_edicion] = True
+                    st.rerun(scope=ambito)
+        if briefing:
+            st.markdown(escapar_md(briefing))
+        elif not editable:
+            st.caption("El autor aún no ha escrito qué pidió el cliente.")
+        falta = revision.falta_para_enviar(pieza)
+        if editable and falta:
+            st.caption(f":orange[Falta {falta}: hace falta para enviar la pieza a revisión.]")
 
 
 # --- Comentarios y actividad ---------------------------------------------------------
@@ -333,3 +338,47 @@ def contador(pieza):
     """Texto corto para listas: ':material/chat_bubble: 2' o vacío."""
     abiertos = int(pieza.get("comentarios_abiertos") or 0)
     return f":material/chat_bubble: {abiertos}" if abiertos > 0 else ""
+
+
+# --- Fila de una pieza en las listas (Inicio y Textos) ------------------------------
+
+def titulo_pieza(pieza, maximo=70):
+    """Título para listas: el de un texto, o el principio de la descripción de una imagen."""
+    return datos.titulo_corto(pieza.get("titulo") or "Sin título", maximo)
+
+
+def fila_pieza(pieza, usuario, *, on_click, clave, mostrar_tipo=False):
+    """Una fila: qué pieza es, para qué cliente, su estado, a quién le toca y Abrir.
+
+    La comparten Inicio (textos e imágenes juntos) y la lista de Textos, para que
+    una pieza se vea igual en los dos sitios (I29).
+    """
+    nombre, color = ui.ESTADOS[pieza["estado"]]
+    le_toca = revision.me_toca(pieza, usuario)
+    with st.container(key=f"fila_{clave}_{pieza['activo_id'][:8]}", horizontal=True,
+                      vertical_alignment="center", gap="medium"):
+        with st.container(width="stretch", gap=None):
+            icono = ""
+            if mostrar_tipo:
+                icono = (":material/edit_note: " if pieza["tipo"] == "texto"
+                         else ":material/image: ")
+            st.markdown(f"{icono}**{escapar_md(titulo_pieza(pieza))}**")
+            cliente = pieza.get("cliente")
+            st.caption(escapar_md(cliente) if cliente else ":orange[Sin cliente]")
+        with st.container(width=210, gap=None):
+            version = f"v{pieza['version_actual']}" if pieza.get("version_actual") else ""
+            st.markdown(" ".join(p for p in (
+                f":{color}-badge[{nombre}]", version, contador(pieza)) if p))
+            st.caption("Te toca a ti" if le_toca else revision.a_quien_le_toca(pieza))
+        st.caption(ui.fecha_local(pieza.get("actualizado") or pieza["fecha"]), width=130)
+        st.button("Abrir", icon=":material/arrow_forward:",
+                  key=f"abrir_{clave}_{pieza['activo_id']}", on_click=on_click,
+                  args=(pieza,), width=110, type="primary" if le_toca else "secondary")
+
+
+def orden_pendientes(piezas):
+    """Primero lo devuelto con cambios, luego lo que espera decisión (lo más antiguo
+    antes) y al final los borradores."""
+    prioridad = {"rechazado": 0, "en_revision": 1, "borrador": 2}
+    return sorted(piezas, key=lambda p: (prioridad.get(p["estado"], 3),
+                                         p.get("enviado") or p.get("actualizado") or p["fecha"]))

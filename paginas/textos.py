@@ -7,8 +7,8 @@ versión nueva y no borra ninguna. El resto de roles puede leer los textos.
 
 La revisión (bloque 3) sigue la misma disposición que la ficha de la Galería:
 una cabecera con el cliente, el paso en que está el texto y el botón que toca
-a quien lo mira; el encargo del cliente en una franja encima del texto, y los
-comentarios al lado, con la actividad automática en otra pestaña (I23).
+a quien lo mira; el texto a la izquierda y, al lado, el encargo del cliente y
+los comentarios, con la actividad automática en otra pestaña (I23, I29).
 """
 
 
@@ -130,24 +130,8 @@ def _volver():
     st.session_state.pop("propuesta", None)
 
 
-def _fila(texto):
-    """Una fila de la lista: qué texto es, en qué estado está, a quién le toca y Abrir."""
-    nombre, color = ui.ESTADOS[texto["estado"]]
-    with st.container(key=f"fila_{texto['activo_id'][:8]}", horizontal=True,
-                      vertical_alignment="center", gap="medium"):
-        with st.container(width="stretch", gap=None):
-            st.markdown(f"**{escapar_md(texto['titulo'])}**")
-            st.caption(escapar_md(texto.get("cliente") or "Sin cliente"))
-        with st.container(width=210, gap=None):
-            st.markdown(" ".join(p for p in (
-                f":{color}-badge[{nombre}]", f"v{texto['version_actual']}",
-                panel_revision.contador(texto)) if p))
-            st.caption("Te toca a ti" if revision.me_toca(texto, usuario)
-                       else revision.a_quien_le_toca(texto))
-        st.caption(ui.fecha_local(texto["actualizado"]), width=130)
-        st.button("Abrir", icon=":material/arrow_forward:", key=f"abrir_{texto['activo_id']}",
-                  on_click=_abrir, args=(texto["activo_id"],), width=110,
-                  type="primary" if revision.me_toca(texto, usuario) else "secondary")
+def _abrir_pieza(pieza):
+    _abrir(pieza["activo_id"])
 
 
 # --- Lista de textos (pantalla de entrada) ---------------------------------------
@@ -163,7 +147,8 @@ if elegido is None:
             nuevo_texto()
     filtrados = [t for t in lista if buscar.lower() in
                  f"{t['titulo']} {t.get('cliente', '')}".lower()]
-    tuyos = [t for t in filtrados if revision.me_toca(t, usuario)]
+    tuyos = panel_revision.orden_pendientes(
+        [t for t in filtrados if revision.me_toca(t, usuario)])
     resto = [t for t in filtrados if t not in tuyos]
     if not lista:
         with st.container(key="lienzo"):
@@ -193,7 +178,7 @@ if elegido is None:
             for n, texto in enumerate(grupo):
                 if n:
                     st.divider()
-                _fila(texto)
+                panel_revision.fila_pieza(texto, usuario, on_click=_abrir_pieza, clave="t")
     st.stop()
 
 # --- Texto abierto -------------------------------------------------------------
@@ -228,11 +213,13 @@ with st.container():
         else None)
     col_pieza, col_revision = st.columns([1.55, 1], gap="medium")
 
+# El texto y Claude a la izquierda; encargo y comentarios a la derecha, como en la
+# ficha de imagen de la Galería (I29).
 with col_revision:
+    panel_revision.franja_briefing(activo, usuario)
     panel_revision.panel_comentarios(activo, usuario)
 
 with col_pieza:
-    panel_revision.franja_briefing(activo, usuario)
     error_texto = st.session_state.pop("error_texto", None)
     if error_texto:
         st.error(error_texto[0], icon=":material/sync_problem:")

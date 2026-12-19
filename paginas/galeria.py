@@ -82,7 +82,7 @@ if not imagenes:
 
 # Barra de filtros compacta: búsqueda, estado a la vista y el resto en un desplegable.
 busqueda, estado, mas = st.columns([2.2, 2.6, 1], vertical_alignment="bottom")
-texto = busqueda.text_input("Buscar", placeholder="Buscar en las descripciones",
+texto = busqueda.text_input("Buscar", placeholder="Buscar por cliente o descripción",
                             label_visibility="collapsed", icon=":material/search:")
 filtro_estado = estado.pills("Estado", list(ui.ESTADOS), selection_mode="multi",
                              format_func=lambda e: ui.ESTADOS[e][0],
@@ -97,7 +97,7 @@ with mas.popover("Filtros", icon=":material/filter_list:", width="stretch"):
 texto = texto.strip().lower()
 filtradas = [
     i for i in imagenes
-    if (not texto or texto in i["descripcion"].lower())
+    if (not texto or texto in f"{i.get('cliente', '')} {i['descripcion']}".lower())
     and (not filtro_autor or i["autor_nombre"] in filtro_autor)
     and (not filtro_estilo or i["estilo"] in filtro_estilo)
     and (not filtro_estado or i["estado"] in filtro_estado)
@@ -117,8 +117,12 @@ columnas = st.columns(COLUMNAS)
 for n, imagen in enumerate(visibles):
     with columnas[n % COLUMNAS], st.container(key=f"tarjeta_img_{imagen['activo_id']}"):
         st.image(ui.url_imagen(imagen["s3_key"]))
-        # Título en una línea con puntos suspensivos; el texto completo, al pasar el ratón.
-        st.html(f'<p class="vs-titulo" title="{html.escape(imagen["descripcion"])}">'
+        # El cliente hace de título, como en la lista de Textos (I29); debajo, la
+        # descripción en una línea (completa al pasar el ratón), autor y fecha.
+        cliente = imagen.get("cliente")
+        st.html(f'<p class="vs-titulo">{html.escape(cliente)}</p>' if cliente else
+                '<p class="vs-titulo vs-sin-cliente">Sin cliente</p>')
+        st.html(f'<p class="vs-desc" title="{html.escape(imagen["descripcion"])}">'
                 f'{html.escape(imagen["titulo"])}</p>')
         st.caption(f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):

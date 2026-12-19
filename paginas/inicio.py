@@ -1,4 +1,4 @@
-"""Página de inicio: saludo, piezas pendientes de revisión, cifras del día y últimas piezas."""
+"""Página de inicio: saludo, lo que espera algo de ti, cifras del día y registro."""
 
 import csv
 import io
@@ -6,11 +6,14 @@ from datetime import datetime
 
 import streamlit as st
 
-from ventolera import auth, config, costes, datos, panel_revision, ui
+from ventolera import auth, config, costes, datos, panel_revision, revision, ui
 from ventolera.permisos import MATRIZ, ROLES, puede
 
 usuario = auth.usuario_actual()
 rol = usuario["rol"]
+
+if destino := st.session_state.pop("ir_a", None):
+    st.switch_page(destino)
 
 nombre_pila = usuario["nombre"].split(" (")[0]
 fecha = datetime.now(config.ZONA_HORARIA).strftime("%d/%m/%Y")
@@ -18,11 +21,12 @@ fecha = datetime.now(config.ZONA_HORARIA).strftime("%d/%m/%Y")
 # Piezas de todo el equipo (imágenes y textos): salen de DynamoDB, sin Bedrock.
 piezas = datos.listar_piezas()
 imagenes = [p for p in piezas if p["tipo"] == "imagen"] if puede(rol, "ver_galeria") else []
-# El aprobador ve lo que espera su decisión, la más antigua primero.
-pendientes = sorted((p for p in piezas if p["estado"] == "en_revision"),
-                    key=lambda p: p.get("enviado", p["fecha"]))
-# Los autores ven sus piezas devueltas con cambios pedidos.
-devueltas = [p for p in piezas if p["estado"] == "rechazado" and p["autor"] == usuario["usuario"]]
+# Lo que espera algo de este usuario, textos e imágenes juntos (I29): al
+# aprobador, lo que está en revisión; a los autores, sus borradores y lo devuelto.
+mias_pendientes = panel_revision.orden_pendientes(
+    [p for p in piezas if (p["tipo"] == "texto" or puede(rol, "ver_galeria"))
+     and revision.me_toca(p, usuario)])
+pendientes = [p for p in piezas if p["estado"] == "en_revision"]
 
 # --- Bloque principal: qué puede hacer hoy este rol ---------------------------------
 with st.container(key="hero"):
@@ -33,9 +37,9 @@ with st.container(key="hero"):
                     "lista para revisar.")
     elif puede(rol, "aprobar"):
         st.markdown(f"# Hola, {ui.escapar_md(nombre_pila)}")
-        if pendientes:
-            st.markdown(f"Tienes {len(pendientes)} "
-                        f"{'pieza pendiente' if len(pendientes) == 1 else 'piezas pendientes'} "
+        if mias_pendientes:
+            st.markdown(f"Tienes {len(mias_pendientes)} "
+                        f"{'pieza pendiente' if len(mias_pendientes) == 1 else 'piezas pendientes'} "
                         "de revisión. Las tienes en la lista de abajo.")
         else:
             st.markdown("No hay piezas pendientes de revisión. Cuando el equipo envíe una, "
@@ -57,49 +61,31 @@ with st.container(key="hero"):
 st.space("small")
 
 
-# --- Pendientes de revisión y cambios pedidos (bloque 3) ---------------------------
+# --- Esperan algo de ti (bloque 3) ---------------------------------------------------
 
 
 def abrir(pieza):
-    """Abre la pieza en su página: el texto en Textos, la imagen en su ficha."""
+    """Callback de Abrir: deja dicho qué pieza abrir; el cambio de página se hace
+    al empezar la siguiente ejecución (Streamlit no cambia de página en un callback)."""
     if pieza["tipo"] == "texto":
         st.session_state["texto_abierto"] = pieza["activo_id"]
-        st.switch_page("paginas/textos.py")
-    st.session_state["abrir_imagen"] = pieza["activo_id"]
-    st.switch_page("paginas/galeria.py")
+        st.session_state["ir_a"] = "paginas/textos.py"
+    else:
+        st.session_state["abrir_imagen"] = pieza["activo_id"]
+        st.session_state["ir_a"] = "paginas/galeria.py"
 
 
-def lista_piezas(titulo, lista, explicacion, clave):
-    with st.container(key=f"tarjeta_{clave}"):
-        st.markdown(f"**{titulo}** · {len(lista)}")
-        st.caption(explicacion)
-        for pieza in lista:
-            icono = ":material/edit_note:" if pieza["tipo"] == "texto" else ":material/image:"
-            with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-                detalle = [ui.escapar_md(pieza["autor_nombre"]),
-                           ui.fecha_local(pieza.get("estado_fecha") or pieza["fecha"]),
-                           panel_revision.contador(pieza)]
-                st.markdown(f"{icono} **{ui.escapar_md(datos.titulo_corto(pieza['titulo'], 48))}**"
-                            f"  \n:gray[{' · '.join(d for d in detalle if d)}]")
-                st.space("stretch")
-                if st.button("Abrir", icon=":material/arrow_forward:", type="tertiary",
-                             key=f"{clave}_{pieza['activo_id']}"):
-                    abrir(pieza)
-
-
-columnas_listas = []
-if puede(rol, "aprobar"):
-    columnas_listas.append(("Pendientes de revisión", pendientes,
-                            "Primero la que más tiempo lleva esperando.", "pendientes"))
-if devueltas:
-    columnas_listas.append(("Te han pedido cambios", devueltas,
-                            "Lee los comentarios, haz los cambios y vuelve a enviarla.",
-                            "devueltas"))
-if columnas_listas:
-    for columna, argumentos in zip(st.columns(len(columnas_listas)), columnas_listas):
-        with columna:
-            lista_piezas(*argumentos)
-    st.space("small")
+with st.container(key="tarjeta_bandeja_inicio"):
+    st.markdown(f"**Esperan algo de ti** · {len(mias_pendientes)}")
+    if not mias_pendientes:
+        st.caption("Ahora mismo no tienes nada pendiente. Cuando una pieza te necesite, "
+                   "aparecerá aquí.")
+    for n, pieza in enumerate(mias_pendientes):
+        if n:
+            st.divider()
+        panel_revision.fila_pieza(pieza, usuario, on_click=abrir, clave="i",
+                                  mostrar_tipo=True)
+st.space("small")
 
 # --- Cifras del día ------------------------------------------------------------
 # Salen de las tablas de activos y eventos; no llaman a Bedrock.

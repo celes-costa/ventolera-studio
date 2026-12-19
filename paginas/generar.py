@@ -73,6 +73,32 @@ def enviar_a_revision(activo):
         st.session_state["aviso"] = "Imagen enviada a revisión"
 
 
+@st.dialog("Completar y enviar a revisión")
+def completar_y_enviar(activo_id):
+    """Pide lo que falta (cliente y encargo) y envía la imagen sin salir de Generar (I29)."""
+    pieza = datos.obtener_activo(activo_id)
+    with st.form("completar_y_enviar", border=False):
+        cliente = st.text_input("Cliente", value=pieza.get("cliente", ""), max_chars=60,
+                                placeholder="Nombre del cliente")
+        encargo = st.text_area("Qué pidió el cliente", value=pieza.get("briefing", ""),
+                               max_chars=revision.MAX_BRIEFING, height=110,
+                               placeholder="Objetivo, público, tono y palabras que evitar",
+                               help=revision.AYUDA_ENCARGO)
+        if st.form_submit_button("Guardar y enviar a revisión", type="primary",
+                                 icon=":material/send:", width="stretch"):
+            if not cliente.strip() or not encargo.strip():
+                st.error("Pon el cliente y lo que pidió: el aprobador lo usa para juzgar la imagen.")
+                return
+            try:
+                datos.guardar_briefing(usuario, pieza, encargo, cliente)
+                datos.cambiar_estado(usuario, datos.obtener_activo(activo_id), "enviar")
+            except (datos.Conflicto, revision.ErrorRevision, PermisoDenegado) as error:
+                st.error(f"No se ha podido enviar: {error}")
+                return
+            st.session_state["aviso"] = "Imagen enviada a revisión"
+            st.rerun()
+
+
 def generar_y_guardar(peticion, zona):
     """Llama al modelo, guarda la imagen y la deja en la sesión.
 
@@ -292,10 +318,9 @@ with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"
                     file_name=f"ventolera_{activo['activo_id'][:8]}.png", mime="image/png",
                     icon=":material/download:", type="primary", on_click="ignore")
             elif activo["estado"] == "borrador" and st.button(
-                    "Completar y enviar", icon=":material/edit:", type="primary",
-                    help=f"Falta {falta}. Se abre la ficha de la imagen en la galería."):
-                st.session_state["abrir_imagen"] = activo["activo_id"]
-                st.switch_page("paginas/galeria.py")
+                    "Completar y enviar", icon=":material/send:", type="primary",
+                    help=f"Falta {falta}. Lo pones aquí mismo y se envía."):
+                completar_y_enviar(activo["activo_id"])
             st.button("Otra variación", icon=":material/refresh:",
                       help="La misma descripción, estilo y formato con otra semilla.",
                       on_click=lambda: st.session_state.update(pedir_variacion=True),

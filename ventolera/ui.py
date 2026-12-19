@@ -64,6 +64,8 @@ _CSS = """
 [class*="st-key-tarjeta_img"] { padding: .6rem .6rem .8rem; }
 [class*="st-key-tarjeta_img"] [data-testid="stImage"] img { aspect-ratio: 1 / 1; object-fit: cover; background: #EEF1F5; }
 .vs-titulo { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
+.vs-sin-cliente { color: #B45309; }
+.vs-desc { color: #475569; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 
 /* Lienzo de la página Generar */
 [class*="st-key-lienzo"] {
