@@ -13,8 +13,8 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 | 0. Preparación | Estructura, login, permisos | Hecho, a falta de probar con AWS real |
 | 1. Generación de imágenes | R1, R2, R3 | Hecho y probado desde la demo con Bedrock real |
 | 2. Edición de contenido | R4, R5, R6 | Funciona con Claude real en la demo; batería de R5 hecha (Sonnet 4.6 para corregir, Haiku 4.5 para el resto) |
-| 3. Colaboración | R7, R8, R9 | Matriz de permisos hecha; resto pendiente |
-| 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA") |
+| 3. Colaboración | R7, R8, R9 | Hecho y probado en modo simulado (estados, comentarios, nota de briefing, conflictos con dos sesiones); falta repetirlo en la demo |
+| 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA", descarga para publicar solo con aprobación) |
 | 5. Despliegue y medición | R13, R14, R15 | Reintentos y límite diario hechos; resto pendiente |
 
 ## Cómo funciona
@@ -24,7 +24,7 @@ Navegador ──HTTPS──> Streamlit (app.py)
                        ├─ Bedrock en Oregón (perfil us.): Stability Control Structure y Style Guide
                        ├─ Bedrock en Oregón (perfil us.): Claude Sonnet 4.6 para corregir y Haiku 4.5 para el resto (D21, D22)
                        ├─ S3 privado, cifrado SSE-KMS: las imágenes
-                       └─ DynamoDB cifrado: usuarios, piezas, versiones de textos y eventos (auditoría y costes)
+                       └─ DynamoDB cifrado: usuarios, piezas, versiones de textos, comentarios y eventos (auditoría y costes)
 ```
 
 El navegador solo habla con Streamlit. Las credenciales de AWS están en variables de entorno (archivo `.env` en local, secretos de Streamlit en la nube) y nunca llegan al navegador ni al repositorio.
@@ -39,7 +39,7 @@ Dos detalles que conviene saber:
 
 ```
 app.py                  Entrada: login y menú según el rol
-paginas/                Inicio, Generar imagen, Galería
+paginas/                Inicio, Generar imagen, Textos, Galería
 static/                 Logo, icono y fuente Inter
 ventolera/
   config.py             Configuración desde variables de entorno
@@ -50,6 +50,9 @@ ventolera/
   imagenes.py           Petición a Stability, lectura de la respuesta, modo simulado
   estilos.py            Los 6 estilos como plantillas de prompt (R2)
   datos.py              DynamoDB y S3
+  textos.py             Edición de textos con Claude y avisos de R5
+  revision.py           Reglas del flujo de revisión (R9, R11), sin AWS ni Streamlit
+  panel_revision.py     Nota de briefing, botones de decisión y comentarios
   costes.py             Precios de la lista oficial de AWS (18/12/2026)
   aws.py                Clientes de boto3
 scripts/
@@ -133,7 +136,7 @@ streamlit run app.py
 
 "Ventolera UI", un sistema de diseño pequeño. La base está en el tema de `.streamlit/config.toml`: barra lateral azul noche (`#0A2540`) con acento azul cielo (`#8FD3FF`), fondo gris muy claro (`#F6F7F9`) con tarjetas blancas, títulos en Hanken Grotesk y texto en Inter, las dos servidas desde `static/` (licencia OFL, sin pedir nada a Google Fonts). Lo que el tema no cubre (sombras de las tarjetas, panel de marca del acceso, bloque de bienvenida del inicio, píldoras marcadas) está en unas 40 líneas de CSS en `ventolera/ui.py`, que solo tocan contenedores con clave propia (ver D17).
 
-Los controles con pocas opciones se muestran a la vista (píldoras para estilo, formato y estado) y los opcionales van plegados. En Generar imagen el usuario no elige modelo: si sube una imagen de referencia se usa Style Guide y si no, Control Structure. Hay tres descripciones de ejemplo para empezar, la espera se ve paso a paso, y tras cada imagen se puede pedir otra variación con un clic; las de la sesión quedan en una tira debajo. La galería muestra miniaturas del mismo tamaño y la ficha completa se abre en una ventana. El inicio cambia según el rol y lleva su acción principal en el bloque de bienvenida. Los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo rechazado) y al guardar una imagen aparece un aviso breve (I12).
+Los controles con pocas opciones se muestran a la vista (píldoras para estilo, formato y estado) y los opcionales van plegados. En Generar imagen el usuario no elige modelo: si sube una imagen de referencia se usa Style Guide y si no, Control Structure. Hay tres descripciones de ejemplo para empezar, la espera se ve paso a paso, y tras cada imagen se puede pedir otra variación con un clic; las de la sesión quedan en una tira debajo. La galería muestra miniaturas del mismo tamaño y la ficha completa se abre en una ventana. El inicio cambia según el rol y lleva su acción principal en el bloque de bienvenida. Los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo cambios pedidos) y al guardar una imagen aparece un aviso breve (I12).
 
 ## Edición de textos (bloque 2)
 
@@ -156,21 +159,40 @@ Los textos los edita Claude con el perfil `us.` desde Oregón: Sonnet 4.6 para c
 
 Con la combinación elegida (Sonnet solo para corregir) una edición cuesta de media unos 0,0018 USD si las cuatro operaciones se usan por igual. Es una estimación a partir de los costes medidos.
 
+## Revisión y aprobación (bloque 3)
+
+Antes de diseñarlo revisamos cómo lo resuelven cinco herramientas del sector en sus páginas oficiales (Adobe GenStudio for Performance Marketing, Canva, Jasper, Frame.io y Filestage) para copiar patrones de uso, no su aspecto. La comparativa y la propuesta, validadas por Crash el 19/12, están en [este documento](https://claude.ai/artifact/3oCwcFXrvYdzkZEiFJT1eK).
+
+```
+borrador ──enviar (autor)──> en revisión ──aprobar (aprobador)──> aprobado ──> Descargar para publicar
+   ^  ^                        │      │
+   │  └──retirar (autor)───────┘      └──pedir cambios con comentario (aprobador)──> cambios pedidos
+   │                                                                                   │
+   └──────────── editar un texto aprobado o con cambios pedidos crea una versión nueva ┘
+```
+
+- **Quién hace qué.** Envía o retira el autor de la pieza (o el administrador) y decide solo el aprobador. Para enviar hace falta la nota de briefing; para pedir cambios, un comentario. Mientras una pieza está en revisión nadie la edita (D23).
+- **Aprobación ligada a una versión.** Se guarda qué versión se aprobó. Si se edita después, el texto vuelve a borrador y el historial marca la versión aprobada; la comparación empieza por ella. Solo las piezas aprobadas tienen "Descargar para publicar" (D24, R11). Las imágenes no tienen versiones: si se piden cambios, se genera otra.
+- **Comentarios y actividad.** Cualquier rol comenta. Cada comentario guarda autor, rol, fecha y versión, y se marca como resuelto en vez de borrarse. Los cambios de estado aparecen en el mismo hilo (por ejemplo, "aprobó la v2") y en el registro de eventos del día, que el administrador y el aprobador ven y descargan en CSV desde Inicio (D25).
+- **Dónde se ve.** Inicio tiene las listas "Pendientes de revisión" (aprobador) y "Te han pedido cambios" (autores). En Textos y en la ficha de la Galería, la revisión va en una columna al lado de la pieza: nota de briefing, estado con sus botones y comentarios. Las listas muestran el estado y los comentarios sin resolver (D27).
+- **Dos personas a la vez (R7).** No se bloquea nada al abrir una pieza. Cada escritura lleva la condición de que la pieza siga como estaba en pantalla; si otra persona la cambió, se avisa y no se pisa nada. La versión de un texto y su ficha se escriben en una transacción de DynamoDB, que usa los permisos de PutItem y UpdateItem que ya tenía la app (D26, I19).
+- **Simplificaciones.** Sin avisos por correo ni menciones, sin fechas límite, una sola etapa de revisión, comentarios sobre la pieza entera y sin kit de marca por cliente. La nota de briefing se muestra pero no se añade al prompt de Claude, para no cambiar los resultados medidos en R5.
+
 ## Roles y permisos (R8)
 
 | Acción | Administrador | Diseñador | Redactor | Aprobador |
 |---|:-:|:-:|:-:|:-:|
 | Generar imágenes | Sí | Sí | No | No |
-| Ver la galería y descargar | Sí | Sí | Sí | Sí |
+| Ver la galería y descargar piezas aprobadas | Sí | Sí | Sí | Sí |
 | Leer los textos y su historial | Sí | Sí | Sí | Sí |
 | Editar textos con Claude y revertir | Sí | No | Sí | No |
 | Comentar | Sí | Sí | Sí | Sí |
 | Enviar a revisión | Sí | Sí | Sí | No |
-| Aprobar o rechazar | No | No | No | Sí |
+| Aprobar o pedir cambios | No | No | No | Sí |
 | Ver costes | Sí | No | No | Sí |
 | Gestionar usuarios | Sí | No | No | No |
 
-Las acciones de comentarios, revisión y costes llegan en los bloques 3 a 5, pero la matriz está completa desde el principio y `tests/test_permisos.py` prueba cada celda.
+El panel de costes llega en el bloque 5, pero la matriz está completa desde el principio y `tests/test_permisos.py` prueba cada celda. Además del rol, enviar y retirar una pieza solo lo puede hacer su autor (o el administrador), y descargar para publicar solo se puede con piezas aprobadas.
 
 ## Matriz de trazabilidad
 
@@ -182,11 +204,11 @@ Las acciones de comentarios, revisión y costes llegan en los bloques 3 a 5, per
 | R4 | `paginas/textos.py`, `ventolera/textos.py` (resumir, expandir, corregir, variaciones) | `tests/test_textos.py`; [propuesta de corrección](evidencias/R4_propuesta_corregir_simulado.png) y [variaciones](evidencias/R4_variaciones_simulado.png) en modo simulado; [corrección con Claude Haiku 4.5 real](evidencias/R4_corregir_haiku45_real.png) y [con Claude Sonnet 4.6](evidencias/R4_corregir_sonnet46_real.png) | Hecho: las cuatro operaciones probadas con Claude real en la batería de R5 |
 | R5 | `textos.revisar` (cifras, fechas, marcas, longitud) y prompts por operación | `tests/test_textos.py`; batería `scripts/bateria_textos.py` con informes en `evidencias/R5_bateria*.json`: 10 de 10 errores corregidos con Sonnet 4.6, sin cifras perdidas al corregir (I17, I18) | Hecho |
 | R6 | `textos.nueva_version`, `textos.revertir`, `datos.guardar_version` | `test_r6_tres_ediciones_comparar_y_revertir`; [historial y reversión](evidencias/R6_historial_y_reversion_simulado.png) | Hecho en modo simulado |
-| R7 | Escritura condicional de versiones (bloqueo optimista) | Pendiente de prueba con dos sesiones | Parcial |
-| R9 | Bloque 3 | | Pendiente |
+| R7 | Transacción condicional al guardar versiones y condición de estado y versión al cambiar el estado (`datos.guardar_version`, `datos.cambiar_estado`) | Dos sesiones en modo simulado: [conflicto al guardar](evidencias/R7_conflicto_al_guardar_simulado.png) y [al aprobar una pieza retirada](evidencias/R7_conflicto_al_aprobar_simulado.png) (I19); falta repetirlo en la demo | Hecho en modo simulado |
+| R9 | `ventolera/revision.py`, `ventolera/panel_revision.py`, `datos.cambiar_estado`, `datos.comentar` | `tests/test_revision.py` (18 pruebas); [pendientes en Inicio](evidencias/R9_pendientes_inicio_simulado.png), [pedir cambios sin comentario](evidencias/R9_pedir_cambios_exige_comentario_simulado.png), [texto aprobado con su hilo e historial](evidencias/R9_texto_aprobado_hilo_simulado.png); registro de eventos en Inicio | Hecho en modo simulado |
 | R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (40 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png); [el aprobador solo lee los textos](evidencias/R8_aprobador_solo_lee_textos.png) | Hecho para imágenes y textos |
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); resto de capturas de AWS pendientes | Parcial |
-| R11 | Metadatos "Generado con IA" en cada PNG | `tests/test_imagenes.py` | Parcial |
+| R11 | Metadatos "Generado con IA" en cada PNG; "Descargar para publicar" solo en piezas aprobadas (`revision.puede_descargar_para_publicar`) | `tests/test_imagenes.py`, `tests/test_revision.py`; [imagen sin aprobar](evidencias/R11_imagen_sin_aprobar_simulado.png) y [aprobada con descarga](evidencias/R11_imagen_aprobada_descarga_simulado.png) | Parcial (falta la etiqueta visible del bloque 4) |
 | R12, R13, R14 | Bloques 4 y 5 | | Pendiente |
 | R15 | Reintentos de botocore, mensajes de error, límite diario | Pendiente de error provocado | Parcial |
 

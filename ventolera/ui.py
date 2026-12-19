@@ -20,7 +20,7 @@ ESTADOS = {
     "borrador": ("Borrador", "gray"),
     "en_revision": ("En revisión", "orange"),
     "aprobado": ("Aprobado", "green"),
-    "rechazado": ("Rechazado", "red"),
+    "rechazado": ("Cambios pedidos", "red"),   # el estado "rechazado" del plan
 }
 
 _ESPECIALES = re.compile(r"([\\`*_{}\[\]()#+\-.!<>|~$:])")

@@ -1,16 +1,19 @@
-"""Página Textos (R4, R5, R6).
+"""Página Textos (R4, R5, R6, R9).
 
 El redactor escribe o pega un texto, pide a Claude que lo resuma, lo expanda,
 lo corrija o proponga variaciones, y compara la propuesta con su versión antes
 de aceptarla. Cada versión aceptada queda en el historial; revertir crea una
 versión nueva y no borra ninguna. El resto de roles puede leer los textos.
+
+En la columna derecha está la revisión (bloque 3): la nota de briefing, el
+estado con sus botones y los comentarios, al lado del texto y no debajo.
 """
 
 import zlib
 
 import streamlit as st
 
-from ventolera import auth, config, costes, datos, textos, ui
+from ventolera import auth, config, costes, datos, panel_revision, revision, textos, ui
 from ventolera.permisos import puede
 from ventolera.ui import escapar_md
 
@@ -48,30 +51,60 @@ def nuevo_texto():
             placeholder="Separados por comas",
             help="La app avisa si una propuesta de Claude los pierde. El cliente ya cuenta.")
         texto = st.text_area("Texto de partida", height=200, max_chars=textos.MAX_CARACTERES)
+        briefing = st.text_area(
+            "Nota de briefing", height=90, max_chars=revision.MAX_BRIEFING,
+            placeholder="Objetivo, público, tono y palabras que evitar",
+            help="Lo que pidió el cliente. Se ve siempre junto al texto y hace falta para "
+                 "enviarlo a revisión.")
         if st.form_submit_button("Crear texto", type="primary", width="stretch",
                                  icon=":material/add:"):
             if not titulo.strip() or not texto.strip():
                 st.error("Pon al menos el título y el texto.")
                 return
-            activo = datos.crear_texto(usuario, titulo, cliente, texto, marcas.split(","))
+            activo = datos.crear_texto(usuario, titulo, cliente, texto, marcas.split(","),
+                                       briefing)
             st.session_state["texto_abierto"] = activo["activo_id"]
             st.session_state["aviso"] = "Texto creado como v1"
             st.rerun()
 
 
 def guardar(activo_id, version, aviso):
-    """Guarda una versión y recarga; si hay conflicto, lo explica."""
+    """Callback de los botones que guardan una versión.
+
+    Streamlit ejecuta el callback antes de volver a leer el texto, así que
+    `version` se prepara con la versión que el usuario tenía delante al pulsar.
+    Si otra persona ha guardado mientras tanto, la escritura condicional lo
+    detecta (R7): no se pisa su cambio y el texto del usuario no se pierde.
+    """
+    st.session_state.pop("propuesta", None)
     try:
         datos.guardar_version(usuario, activo_id, version)
+    except revision.ErrorRevision as error:
+        st.session_state["error_texto"] = (str(error), version["texto"])
     except datos.Conflicto:
-        st.session_state.pop("propuesta", None)
-        st.error("Alguien ha guardado otra versión de este texto mientras tanto, así que "
-                 "no he pisado su cambio. Revisa la versión nueva y repite tu edición.",
-                 icon=":material/sync_problem:")
-        return
-    st.session_state.pop("propuesta", None)
-    st.session_state["aviso"] = aviso
-    st.rerun()
+        st.session_state["error_texto"] = (
+            "Alguien ha guardado otra versión de este texto mientras tanto, así que no he "
+            "pisado su cambio. Revisa la versión nueva y, si hace falta, repite tu edición.",
+            version["texto"])
+        datos.registrar_evento(usuario["usuario"], "conflicto", activo_id=activo_id,
+                               version=version["version"])
+    else:
+        st.session_state["aviso"] = aviso
+
+
+def guardar_manual(activo_id, base_version, clave):
+    """Callback de "Guardar como vN": lee lo escrito en el editor al pulsar."""
+    guardar(activo_id, textos.nueva_version(base_version, st.session_state.get(clave, ""),
+                                            "manual", usuario),
+            f"Guardada la v{base_version + 1}")
+
+
+def _resumen_lista(texto):
+    """Cliente, versión, estado y comentarios sin resolver, en una línea."""
+    nombre, color = ui.ESTADOS[texto["estado"]]
+    partes = [escapar_md(texto.get("cliente") or "Sin cliente"), f"v{texto['version_actual']}",
+              f":{color}[{nombre}]", panel_revision.contador(texto)]
+    return " · ".join(p for p in partes if p)
 
 
 # --- Cabecera y lista ------------------------------------------------------------
@@ -83,7 +116,7 @@ if config.SIMULAR_BEDROCK:
              color="violet")
 
 lista = datos.listar_textos()
-col_lista, col_texto = st.columns([1, 2.4], gap="large")
+col_lista, col_texto = st.columns([0.9, 3.3], gap="medium")
 
 with col_lista, st.container(key="tarjeta_lista"):
     if editor and st.button("Nuevo texto", icon=":material/add:", type="primary",
@@ -108,8 +141,7 @@ with col_lista, st.container(key="tarjeta_lista"):
             "Textos", ids, index=ids.index(actual) if actual in ids else 0,
             key=f"lista_textos_{zlib.crc32('|'.join(ids).encode())}",
             format_func=lambda i: escapar_md(por_id[i]["titulo"]),
-            captions=[escapar_md(f"{t.get('cliente') or 'Sin cliente'} · v{t['version_actual']}")
-                      for t in filtrados],
+            captions=[_resumen_lista(t) for t in filtrados],
             label_visibility="collapsed",
         )
         st.session_state["texto_abierto"] = elegido
@@ -138,6 +170,9 @@ with col_texto:
     v_actual = activo["version_actual"]
     texto_actual = activo["texto_actual"]
     marcas = activo.get("marcas", []) + ([activo["cliente"]] if activo.get("cliente") else [])
+    en_revision = activo["estado"] == "en_revision"
+    # Mientras el aprobador lo revisa, nadie lo edita (ni siquiera redacción).
+    editable = editor and not en_revision
 
     st.subheader(escapar_md(activo["titulo"]), anchor=False)
     st.caption(
@@ -145,25 +180,54 @@ with col_texto:
         f"{escapar_md(activo['autor_nombre'])} · v{v_actual} del "
         f"{ui.fecha_local(activo['actualizado'])}")
 
-    pestana_texto, pestana_historial, pestana_comentarios = st.tabs(
-        ["Editar" if editor else "Texto", f"Historial ({len(versiones)})", "Comentarios"])
+    col_pieza, col_revision = st.columns([1.75, 1], gap="medium")
+
+# --- Revisión: briefing, estado y comentarios (columna derecha) ---------------------
+with col_revision:
+    panel_revision.nota_briefing(activo, usuario)
+    # Antes de enviar, los mismos controles de R5: datos del texto inicial que faltan.
+    inicial = versiones[-1]["texto"] if versiones else texto_actual
+    avisos = [a.replace("del original", "del texto inicial")
+              for a in textos.revisar(inicial, texto_actual, "manual", marcas)]
+    panel_revision.barra_decision(activo, usuario, avisos=avisos)
+    if revision.puede_descargar_para_publicar(activo, usuario):
+        st.download_button(
+            "Descargar para publicar", texto_actual,
+            file_name=f"ventolera_{elegido[:8]}_v{v_actual}.txt", mime="text/plain",
+            icon=":material/download:", width="stretch", type="primary",
+            on_click="ignore")
+    panel_revision.hilo_comentarios(activo, usuario)
+
+with col_pieza:
+    error_texto = st.session_state.pop("error_texto", None)
+    if error_texto:
+        st.error(error_texto[0], icon=":material/sync_problem:")
+        with st.expander("Tu texto, que no se ha guardado"):
+            st.code(error_texto[1], language=None, wrap_lines=True)
+    pestana_texto, pestana_historial = st.tabs(
+        ["Editar" if editable else "Texto", f"Historial ({len(versiones)})"])
 
     # --- Editar ----------------------------------------------------------------
     with pestana_texto:
-        if not editor:
+        if not editable:
             with st.container(key="tarjeta_lectura"):
                 st.text(texto_actual)
-            st.caption("Puedes leer el texto y su historial. Solo redacción lo edita.")
+            if en_revision and editor:
+                st.caption(":material/lock: Está en revisión: no se puede editar hasta que el "
+                           "aprobador decida o lo retires de revisión.")
+            else:
+                st.caption("Puedes leer el texto, su historial y comentarlo. "
+                           "Solo redacción lo edita.")
         else:
+            clave_edicion = f"edicion_{elegido}_{v_actual}"
             editado = st.text_area(
                 f"Versión actual (v{v_actual})", value=texto_actual, height=200,
-                max_chars=textos.MAX_CARACTERES, key=f"edicion_{elegido}_{v_actual}")
+                max_chars=textos.MAX_CARACTERES, key=clave_edicion)
             cambiado = editado.strip() != texto_actual.strip()
             if cambiado:
                 with st.container(horizontal=True, vertical_alignment="center"):
-                    if st.button(f"Guardar como v{v_actual + 1}", icon=":material/save:"):
-                        guardar(elegido, textos.nueva_version(v_actual, editado, "manual", usuario),
-                                f"Guardada la v{v_actual + 1}")
+                    st.button(f"Guardar como v{v_actual + 1}", icon=":material/save:",
+                              on_click=guardar_manual, args=(elegido, v_actual, clave_edicion))
                     st.caption("Tienes cambios sin guardar. Guárdalos antes de pedir una "
                                "propuesta a Claude.")
 
@@ -242,17 +306,20 @@ with col_texto:
                                 st.caption(":material/check_circle: Cifras, fechas y marcas "
                                            "del original conservadas.")
                             enfoque = textos.ENFOQUES[i] if variaciones and i < 3 else None
-                            if st.button(f"Aceptar como v{v_actual + 1}", type="primary",
-                                         icon=":material/check:", key=f"aceptar_{i}",
-                                         disabled=pendiente["base_version"] != v_actual):
-                                guardar(elegido, textos.nueva_version(
-                                    v_actual, texto_nuevo, propuesta.operacion, usuario,
-                                    enfoque=enfoque, tono=pendiente["tono"],
-                                    modelo=propuesta.model_id, esfuerzo=propuesta.esfuerzo,
-                                    tokens_entrada=propuesta.tokens_entrada,
-                                    tokens_salida=propuesta.tokens_salida,
-                                    coste_usd=propuesta.coste_usd),
-                                    f"Propuesta aceptada como v{v_actual + 1}")
+                            # La versión nueva parte de la que había al pedir la propuesta.
+                            base = pendiente["base_version"]
+                            st.button(f"Aceptar como v{base + 1}", type="primary",
+                                      icon=":material/check:", key=f"aceptar_{i}",
+                                      disabled=base != v_actual, on_click=guardar, args=(
+                                          elegido, textos.nueva_version(
+                                              base, texto_nuevo, propuesta.operacion, usuario,
+                                              enfoque=enfoque, tono=pendiente["tono"],
+                                              modelo=propuesta.model_id,
+                                              esfuerzo=propuesta.esfuerzo,
+                                              tokens_entrada=propuesta.tokens_entrada,
+                                              tokens_salida=propuesta.tokens_salida,
+                                              coste_usd=propuesta.coste_usd),
+                                          f"Propuesta aceptada como v{base + 1}"))
                     if st.button("Descartar la propuesta", icon=":material/close:",
                                  type="tertiary"):
                         datos.registrar_evento(usuario["usuario"], "edicion_descartada",
@@ -262,8 +329,10 @@ with col_texto:
 
     # --- Historial ---------------------------------------------------------------
     with pestana_historial:
+        aprobada = activo.get("version_aprobada")
         st.dataframe(
-            [{"Versión": f"v{v['version']}", "Fecha": ui.fecha_local(v["fecha"]),
+            [{"Versión": f"v{v['version']}" + (" · aprobada" if v["version"] == aprobada else ""),
+              "Fecha": ui.fecha_local(v["fecha"]),
               "Autor": v["autor_nombre"], "Cambio": textos.etiqueta_origen(v),
               "Coste": costes.formato_usd(v.get("coste_usd", 0))} for v in versiones],
             hide_index=True, width="stretch")
@@ -271,9 +340,16 @@ with col_texto:
         numeros = [v["version"] for v in versiones]
         if len(numeros) > 1:
             st.markdown("**Comparar dos versiones**")
+            # Si hubo una versión aprobada, la comparación empieza por ella: así se ve
+            # qué ha cambiado desde que el aprobador la dio por buena.
+            base = (numeros.index(aprobada) if aprobada in numeros and aprobada != v_actual
+                    else 1)
+            if base != 1:
+                st.caption(f"Empieza comparando con la v{aprobada}, la última aprobada.")
             izquierda, derecha = st.columns(2)
-            antes = izquierda.selectbox("Antes", numeros, index=1, format_func=lambda n: f"v{n}",
-                                        key=f"antes_{elegido}")
+            antes = izquierda.selectbox("Antes", numeros, index=base,
+                                        format_func=lambda n: f"v{n}",
+                                        key=f"antes_{elegido}_{aprobada}")
             despues = derecha.selectbox("Después", numeros, index=0,
                                         format_func=lambda n: f"v{n}", key=f"despues_{elegido}")
             texto_de = {v["version"]: v["texto"] for v in versiones}
@@ -283,19 +359,16 @@ with col_texto:
                            f"{anadidas} añadidas")
                 st.html(textos.comparar_html(texto_de[antes], texto_de[despues]))
 
-            if editor:
+            if editable:
                 st.markdown("**Volver a una versión anterior**")
                 anteriores = [n for n in numeros if n != v_actual]
                 with st.container(horizontal=True, vertical_alignment="bottom"):
                     destino = st.selectbox("Versión", anteriores, format_func=lambda n: f"v{n}",
                                            key=f"revertir_{elegido}")
-                    if st.button(f"Revertir a v{destino}", icon=":material/history:"):
-                        guardar(elegido, textos.revertir(versiones, destino, v_actual, usuario),
-                                f"Creada la v{v_actual + 1} con el texto de la v{destino}")
+                    st.button(f"Revertir a v{destino}", icon=":material/history:",
+                              on_click=guardar, args=(
+                                  elegido, textos.revertir(versiones, destino, v_actual, usuario),
+                                  f"Creada la v{v_actual + 1} con el texto de la v{destino}"))
                 st.caption("Revertir no borra nada: crea una versión nueva con el texto antiguo.")
         else:
             st.caption("Cuando haya más de una versión podrás compararlas y revertir.")
-
-    with pestana_comentarios:
-        st.info("Los comentarios y la aprobación de piezas llegan en el bloque 3.",
-                icon=":material/forum:")

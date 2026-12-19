@@ -1,15 +1,19 @@
-"""Página Galería (R3).
+"""Página Galería (R3, R9, R11).
 
-Muestra las imágenes de todo el equipo, con filtros y descarga. Las imágenes
-están en un bucket privado: el navegador las carga con URL prefirmadas que
-caducan a los 15 minutos, así que el enlace no sirve si se comparte fuera.
+Muestra las imágenes de todo el equipo, con filtros. Las imágenes están en un
+bucket privado: el navegador las carga con URL prefirmadas que caducan a los
+15 minutos, así que el enlace no sirve si se comparte fuera.
+
+La ficha de cada imagen tiene la revisión al lado de la imagen: nota de
+briefing, estado con sus botones y comentarios. Solo se descarga para
+publicar una imagen aprobada (R11).
 """
 
 import html
 
 import streamlit as st
 
-from ventolera import auth, costes, datos, estilos, ui
+from ventolera import auth, costes, datos, estilos, panel_revision, revision, ui
 from ventolera.ui import escapar_md
 from ventolera.permisos import puede
 
@@ -22,31 +26,49 @@ if not puede(usuario["rol"], "ver_galeria"):
     st.stop()
 
 
-@st.dialog("Detalle de la pieza", width="large")
-def ver_detalle(imagen):
-    """Ventana con la imagen en grande, sus datos y la descarga."""
-    grande, datos_pieza = st.columns([1.5, 1], gap="medium")
-    grande.image(ui.url_imagen(imagen["s3_key"]))
-    with datos_pieza:
-        ui.etiqueta_estado(imagen["estado"])
+# Al cerrarla se recarga la galería para que las tarjetas muestren el estado nuevo.
+@st.dialog("Detalle de la pieza", width="large", on_dismiss="rerun")
+def ver_detalle(activo_id):
+    """Ventana con la imagen en grande y, al lado, su revisión.
+
+    Lee la pieza en cada recarga de la ventana para enseñar siempre su estado
+    actual. Las acciones recargan solo la ventana (ambito "fragment").
+    """
+    ui.aviso_pendiente()
+    imagen = datos.obtener_activo(activo_id)
+    grande, lado = st.columns([1.3, 1], gap="medium")
+    with grande:
+        st.image(ui.url_imagen(imagen["s3_key"]))
         st.markdown(f"**{escapar_md(imagen['descripcion'])}**")
-        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
-        st.markdown(
-            f"**Modelo:** {escapar_md(imagen['modelo_nombre'])}  \n"
-            f"**Estilo:** {estilos.ESTILOS[imagen['estilo']]['nombre']}  \n"
-            f"**Formato:** {imagen['aspecto']} · **Semilla:** {imagen['semilla']}  \n"
-            f"**Coste:** {costes.formato_usd(imagen['coste_usd'])}"
-        )
-        if puede(usuario["rol"], "descargar"):
+        st.caption(f"{escapar_md(imagen.get('cliente') or 'Sin cliente')} · "
+                   f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
+        if revision.puede_descargar_para_publicar(imagen, usuario):
             # La URL de descarga se firma en el momento y caduca a los 15 minutos.
             nombre = f"ventolera_{imagen['activo_id'][:8]}.png"
-            st.link_button("Descargar PNG", datos.url_firmada(imagen["s3_key"], nombre),
+            st.link_button("Descargar para publicar", datos.url_firmada(imagen["s3_key"], nombre),
                            icon=":material/download:", type="primary", width="stretch")
-    with st.expander("Prompt enviado al modelo"):
-        st.code(imagen["prompt_modelo"], language=None, wrap_lines=True)
-        if imagen["negative_prompt"]:
-            st.write("**Prompt negativo:**")
-            st.code(imagen["negative_prompt"], language=None, wrap_lines=True)
+        else:
+            st.caption(":material/lock: Se podrá descargar para publicar cuando el aprobador "
+                       "la apruebe.")
+        with st.expander("Datos de generación"):
+            st.markdown(
+                f"**Modelo:** {escapar_md(imagen['modelo_nombre'])}  \n"
+                f"**Estilo:** {estilos.ESTILOS[imagen['estilo']]['nombre']}  \n"
+                f"**Formato:** {imagen['aspecto']} · **Semilla:** {imagen['semilla']}  \n"
+                f"**Coste:** {costes.formato_usd(imagen['coste_usd'])}"
+            )
+            st.markdown("**Prompt enviado al modelo**")
+            st.code(imagen["prompt_modelo"], language=None, wrap_lines=True)
+            if imagen["negative_prompt"]:
+                st.markdown("**Prompt negativo**")
+                st.code(imagen["negative_prompt"], language=None, wrap_lines=True)
+    with lado:
+        panel_revision.nota_briefing(imagen, usuario, ambito="fragment", con_cliente=True)
+        panel_revision.barra_decision(imagen, usuario)
+        if imagen["estado"] == "rechazado" and revision.es_autor_o_admin(imagen, usuario):
+            st.caption("Las imágenes no tienen versiones: genera otra con los cambios "
+                       "pedidos y envíala como pieza nueva.")
+        panel_revision.hilo_comentarios(imagen, usuario, ambito="fragment")
 
 
 imagenes = datos.listar_imagenes()
@@ -101,7 +123,15 @@ for n, imagen in enumerate(visibles):
         st.caption(f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
             ui.etiqueta_estado(imagen["estado"])
+            if panel_revision.contador(imagen):
+                st.caption(panel_revision.contador(imagen),
+                           help="Comentarios sin resolver")
             st.space("stretch")
             if st.button("Ver", icon=":material/open_in_full:", key=f"ver_{imagen['activo_id']}",
-                         type="tertiary", help="Ver en grande, con sus datos y la descarga"):
-                ver_detalle(imagen)
+                         type="tertiary", help="Ver en grande, con su revisión y comentarios"):
+                ver_detalle(imagen["activo_id"])
+
+# Inicio puede pedir que se abra una imagen concreta (lista de pendientes).
+abrir = st.session_state.pop("abrir_imagen", None)
+if abrir:
+    ver_detalle(abrir)

@@ -4,6 +4,7 @@ Tablas (las crea scripts/crear_tablas.py):
 - usuarios: una fila por usuario, con el hash bcrypt de la contraseña y el rol.
 - activos: una fila por pieza (imagen o texto) con sus metadatos.
 - versiones: una fila por versión de cada texto (clave: activo_id + version).
+- comentarios: comentarios y actividad de cada pieza (clave: activo_id + fecha_id).
 - eventos: registro de auditoría y de costes, agrupado por día.
 
 Las imágenes van al bucket privado de S3, que cifra cada objeto con SSE-KMS
@@ -14,8 +15,8 @@ URL prefirmadas que caducan a los 15 minutos.
 import uuid
 from datetime import datetime, timezone
 
-from ventolera import aws, config
-from ventolera.permisos import exigir
+from ventolera import aws, config, revision
+from ventolera.permisos import PermisoDenegado, exigir
 
 # --- Utilidades --------------------------------------------------------------
 
@@ -30,9 +31,11 @@ def hoy():
 
 
 def _id_ordenable():
-    # Fecha + trozo aleatorio: ordena por tiempo y no choca si dos usuarios
-    # escriben en el mismo segundo.
-    return f"{ahora_utc()}#{uuid.uuid4().hex[:8]}"
+    # Fecha con microsegundos + trozo aleatorio: ordena por tiempo (también dos
+    # escrituras seguidas del mismo usuario) y no choca si dos usuarios escriben
+    # a la vez.
+    fecha = datetime.now(timezone.utc).isoformat(timespec="microseconds")
+    return f"{fecha}#{uuid.uuid4().hex[:8]}"
 
 
 def titulo_corto(texto, maximo=70):
@@ -147,6 +150,7 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         "coste_usd": resultado.coste_usd,
         "s3_key": s3_key,
         "estado": "borrador",
+        "comentarios_abiertos": 0,
     }
     aws.dynamodb().put_item(TableName=config.tabla("activos"), Item=aws.a_dynamo(activo))
     registrar_evento(
@@ -157,20 +161,21 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
     return activo
 
 
-def _listar_activos(tipo, orden="fecha"):
-    """Todos los activos de un tipo, del más reciente al más antiguo.
+def _listar_activos(tipo=None, orden="fecha"):
+    """Todos los activos de un tipo (o todos), del más reciente al más antiguo.
 
     Uso Scan porque en el prototipo hay pocos cientos de piezas. Con miles,
     haría falta un índice secundario por tipo y fecha (ver DECISIONES.md).
     """
     activos, inicio = [], None
     while True:
-        parametros = {
-            "TableName": config.tabla("activos"),
-            "FilterExpression": "#tipo = :t",
-            "ExpressionAttributeNames": {"#tipo": "tipo"},
-            "ExpressionAttributeValues": {":t": {"S": tipo}},
-        }
+        parametros = {"TableName": config.tabla("activos")}
+        if tipo:
+            parametros.update({
+                "FilterExpression": "#tipo = :t",
+                "ExpressionAttributeNames": {"#tipo": "tipo"},
+                "ExpressionAttributeValues": {":t": {"S": tipo}},
+            })
         if inicio:
             parametros["ExclusiveStartKey"] = inicio
         respuesta = aws.dynamodb().scan(**parametros)
@@ -234,7 +239,7 @@ def listar_versiones(activo_id):
             return versiones
 
 
-def crear_texto(usuario, titulo, cliente, texto, marcas=()):
+def crear_texto(usuario, titulo, cliente, texto, marcas=(), briefing=""):
     """Crea el texto con su v1. Devuelve el activo."""
     exigir(usuario, "editar_texto")
     from ventolera import textos   # import local: textos no depende de datos
@@ -253,6 +258,8 @@ def crear_texto(usuario, titulo, cliente, texto, marcas=()):
         "estado": "borrador",
         "version_actual": 1,
         "texto_actual": texto.strip(),
+        "briefing": briefing.strip()[:revision.MAX_BRIEFING],
+        "comentarios_abiertos": 0,
     }
     aws.dynamodb().put_item(TableName=config.tabla("activos"), Item=aws.a_dynamo(activo))
     version = textos.nueva_version(0, texto, "inicial", usuario)
@@ -262,26 +269,52 @@ def crear_texto(usuario, titulo, cliente, texto, marcas=()):
 
 
 def guardar_version(usuario, activo_id, version):
-    """Guarda una versión preparada con textos.nueva_version (R6, R7).
+    """Guarda una versión preparada con textos.nueva_version (R6, R7, R9).
 
     Bloqueo optimista: la versión N+1 solo se escribe si no existe todavía. Si
     dos personas aceptan cambios a la vez sobre la misma versión, la segunda
-    recibe Conflicto y no pisa a la primera.
+    recibe Conflicto y no pisa a la primera. La versión y la ficha del texto se
+    escriben en una transacción: o se guardan las dos o ninguna.
+
+    Un texto en revisión no se edita. Si estaba aprobado o con cambios
+    pedidos, la versión nueva lo devuelve a borrador (la aprobación anterior
+    queda en version_aprobada y en el registro).
     """
     exigir(usuario, "editar_texto")
+    activo = obtener_activo(activo_id)
+    estado_previo = activo.get("estado", "borrador")
+    revision.estado_tras_editar(estado_previo)
     fecha = ahora_utc()
-    _escribir_version(activo_id, version, fecha)
-    aws.dynamodb().update_item(
-        TableName=config.tabla("activos"),
-        Key={"activo_id": {"S": activo_id}},
-        UpdateExpression="SET version_actual = :v, texto_actual = :t, actualizado = :f",
-        # Por si una escritura más antigua llegara tarde: nunca hacia atrás.
-        ConditionExpression="version_actual < :v",
-        ExpressionAttributeValues=aws.a_dynamo(
-            {":v": version["version"], ":t": version["texto"], ":f": fecha}),
-    )
+    dynamodb = aws.dynamodb()
+    try:
+        dynamodb.transact_write_items(TransactItems=[
+            {"Put": {
+                "TableName": config.tabla("versiones"),
+                "Item": aws.a_dynamo({"activo_id": activo_id, "fecha": fecha, **version}),
+                "ConditionExpression": "attribute_not_exists(version)",
+            }},
+            {"Update": {
+                "TableName": config.tabla("activos"),
+                "Key": {"activo_id": {"S": activo_id}},
+                "UpdateExpression": ("SET version_actual = :v, texto_actual = :t, "
+                                     "actualizado = :f, estado = :borrador"),
+                # Nunca hacia atrás, y nunca mientras alguien lo está revisando.
+                "ConditionExpression": "version_actual < :v AND estado <> :revision",
+                "ExpressionAttributeValues": aws.a_dynamo({
+                    ":v": version["version"], ":t": version["texto"], ":f": fecha,
+                    ":borrador": "borrador", ":revision": "en_revision"}),
+            }},
+        ])
+    except dynamodb.exceptions.TransactionCanceledException as error:
+        if obtener_activo(activo_id).get("estado") == "en_revision":
+            raise revision.ErrorRevision(
+                "Alguien ha enviado este texto a revisión mientras tanto. "
+                "Retíralo de revisión si necesitas editarlo.") from error
+        raise Conflicto(f"Ya existe la versión {version['version']}.") from error
     registrar_evento(usuario["usuario"], "version_guardada", activo_id=activo_id,
                      version=version["version"], origen=version["origen"])
+    if estado_previo in ("aprobado", "rechazado"):
+        _anotar(activo, usuario, "vuelve_a_borrador", version["version"])
     return version
 
 
@@ -295,3 +328,166 @@ def _escribir_version(activo_id, version, fecha):
         )
     except aws.dynamodb().exceptions.ConditionalCheckFailedException as error:
         raise Conflicto(f"Ya existe la versión {version['version']}.") from error
+
+
+# --- Revisión, comentarios y nota de briefing (bloque 3) -----------------------
+
+
+def listar_piezas():
+    """Imágenes y textos juntos, para las listas de pendientes de Inicio."""
+    return _listar_activos()
+
+
+def cambiar_estado(usuario, pieza, accion, comentario=""):
+    """Aplica una acción del flujo de revisión (R9) y la deja registrada.
+
+    `pieza` es la ficha tal como la vio el usuario. La escritura solo se acepta
+    si la pieza sigue en ese estado (y, en los textos, en esa versión): si otra
+    persona la ha movido mientras tanto, lanza Conflicto y no cambia nada (R7).
+    """
+    revision.comprobar(pieza, usuario, accion, comentario)
+    regla = revision.ACCIONES[accion]
+    fecha = ahora_utc()
+    version = pieza.get("version_actual")
+    valores = {":desde": regla["desde"], ":hacia": regla["hacia"], ":f": fecha,
+               ":u": usuario["usuario"], ":n": usuario["nombre"]}
+    cambios = ["estado = :hacia", "estado_fecha = :f", "estado_por = :u",
+               "estado_por_nombre = :n", "actualizado = :f"]
+    condicion = "estado = :desde"
+    if version is not None:
+        condicion += " AND version_actual = :v"
+        valores[":v"] = version
+    if accion == "enviar":
+        cambios.append("enviado = :f")
+    if accion == "aprobar":
+        cambios += ["aprobado_fecha = :f", "aprobado_por_nombre = :n"]
+        if version is not None:
+            cambios.append("version_aprobada = :v")
+    try:
+        aws.dynamodb().update_item(
+            TableName=config.tabla("activos"),
+            Key={"activo_id": {"S": pieza["activo_id"]}},
+            UpdateExpression="SET " + ", ".join(cambios),
+            ConditionExpression=condicion,
+            ExpressionAttributeValues=aws.a_dynamo(valores),
+        )
+    except aws.dynamodb().exceptions.ConditionalCheckFailedException as error:
+        raise Conflicto("La pieza ha cambiado mientras la revisabas.") from error
+
+    # Primero la actividad ("aprobó la v3") y después el comentario que la acompaña.
+    _anotar(pieza, usuario, accion, version)
+    if comentario.strip():
+        comentar(usuario, pieza, comentario, version)
+    registrar_evento(usuario["usuario"], "estado_cambiado", activo_id=pieza["activo_id"],
+                     accion=accion, desde=regla["desde"], hacia=regla["hacia"],
+                     version=version)
+    return {**pieza, "estado": regla["hacia"]}
+
+
+def comentar(usuario, pieza, texto, version=None):
+    """Añade un comentario a la pieza. Nunca se sobrescribe ninguno."""
+    exigir(usuario, "comentar")
+    texto = texto.strip()
+    if not texto:
+        raise revision.ErrorRevision("El comentario está vacío.")
+    if len(texto) > revision.MAX_COMENTARIO:
+        raise revision.ErrorRevision(
+            f"El comentario no puede pasar de {revision.MAX_COMENTARIO} caracteres.")
+    comentario = {
+        "activo_id": pieza["activo_id"], "fecha_id": _id_ordenable(), "fecha": ahora_utc(),
+        "tipo": "comentario", "autor": usuario["usuario"], "autor_nombre": usuario["nombre"],
+        "rol": usuario["rol"], "texto": texto, "version": version, "resuelto": False,
+    }
+    _poner_comentario(comentario)
+    _sumar_abiertos(pieza["activo_id"], 1)
+    registrar_evento(usuario["usuario"], "comentario", activo_id=pieza["activo_id"],
+                     version=version)
+    return comentario
+
+
+def listar_comentarios(activo_id):
+    """Comentarios y actividad de una pieza, del más antiguo al más nuevo."""
+    comentarios, inicio = [], None
+    while True:
+        parametros = {
+            "TableName": config.tabla("comentarios"),
+            "KeyConditionExpression": "activo_id = :a",
+            "ExpressionAttributeValues": {":a": {"S": activo_id}},
+        }
+        if inicio:
+            parametros["ExclusiveStartKey"] = inicio
+        respuesta = aws.dynamodb().query(**parametros)
+        comentarios += [aws.de_dynamo(i) for i in respuesta["Items"]]
+        inicio = respuesta.get("LastEvaluatedKey")
+        if not inicio:
+            return comentarios
+
+
+def resolver_comentario(usuario, pieza, comentario, resuelto=True):
+    """Marca un comentario como resuelto (o lo reabre)."""
+    if not revision.puede_resolver(comentario, pieza, usuario):
+        raise PermisoDenegado("Solo quien escribió el comentario, el autor de la pieza o el "
+                              "administrador pueden resolverlo.")
+    try:
+        aws.dynamodb().update_item(
+            TableName=config.tabla("comentarios"),
+            Key={"activo_id": {"S": pieza["activo_id"]},
+                 "fecha_id": {"S": comentario["fecha_id"]}},
+            UpdateExpression="SET resuelto = :r, resuelto_por_nombre = :n",
+            # Si otra persona ya lo marcó igual, no cuento dos veces.
+            ConditionExpression="resuelto <> :r",
+            ExpressionAttributeValues=aws.a_dynamo({":r": resuelto, ":n": usuario["nombre"]}),
+        )
+    except aws.dynamodb().exceptions.ConditionalCheckFailedException:
+        return
+    _sumar_abiertos(pieza["activo_id"], -1 if resuelto else 1)
+    registrar_evento(usuario["usuario"], "comentario_resuelto" if resuelto else
+                     "comentario_reabierto", activo_id=pieza["activo_id"])
+
+
+def guardar_briefing(usuario, pieza, briefing, cliente=None):
+    """Nota de briefing fija de la pieza: la edita su autor o el administrador."""
+    if not revision.es_autor_o_admin(pieza, usuario):
+        raise PermisoDenegado("Solo el autor de la pieza o el administrador editan la nota.")
+    if len(briefing.strip()) > revision.MAX_BRIEFING:
+        raise revision.ErrorRevision(
+            f"La nota no puede pasar de {revision.MAX_BRIEFING} caracteres.")
+    valores = {":b": briefing.strip()}
+    cambios = ["briefing = :b"]
+    if cliente is not None:
+        valores[":c"] = cliente.strip()
+        cambios.append("cliente = :c")
+    aws.dynamodb().update_item(
+        TableName=config.tabla("activos"),
+        Key={"activo_id": {"S": pieza["activo_id"]}},
+        UpdateExpression="SET " + ", ".join(cambios),
+        ExpressionAttributeValues=aws.a_dynamo(valores),
+    )
+    registrar_evento(usuario["usuario"], "briefing_editado", activo_id=pieza["activo_id"])
+
+
+def _anotar(pieza, usuario, accion, version):
+    """Entrada de actividad en el hilo de la pieza (no cuenta como comentario)."""
+    _poner_comentario({
+        "activo_id": pieza["activo_id"], "fecha_id": _id_ordenable(), "fecha": ahora_utc(),
+        "tipo": "evento", "accion": accion, "autor": usuario["usuario"],
+        "autor_nombre": usuario["nombre"], "rol": usuario["rol"],
+        "texto": revision.frase(accion, version), "version": version,
+    })
+
+
+def _poner_comentario(item):
+    aws.dynamodb().put_item(
+        TableName=config.tabla("comentarios"),
+        Item=aws.a_dynamo({k: v for k, v in item.items() if v is not None}))
+
+
+def _sumar_abiertos(activo_id, cantidad):
+    # Contador en la ficha de la pieza para enseñar "2 sin resolver" en las
+    # listas sin consultar los comentarios de cada pieza.
+    aws.dynamodb().update_item(
+        TableName=config.tabla("activos"),
+        Key={"activo_id": {"S": activo_id}},
+        UpdateExpression="ADD comentarios_abiertos :n",
+        ExpressionAttributeValues={":n": {"N": str(cantidad)}},
+    )
