@@ -181,16 +181,14 @@ with col_formulario, st.container(key="tarjeta_formulario"):
             "3. Formato", list(FORMATOS), default="1:1",
             format_func=lambda a: FORMATOS[a],
         )
-        # Paso 4 (I26): con cliente y briefing la imagen se puede enviar a revisión
+        # Paso 4 (I26): con cliente y encargo la imagen se puede enviar a revisión
         # nada más generarla, sin ir a la galería.
-        st.markdown("4\\. Para quién es <span style='color:#64748B'>(puedes dejarlo para "
-                    "luego)</span>", unsafe_allow_html=True)
-        cliente = st.text_input("Cliente", max_chars=60, key="cliente_imagen",
-                                placeholder="Nombre del cliente")
+        cliente = st.text_input("4. Cliente (opcional)", max_chars=60, key="cliente_imagen",
+                                placeholder="Nombre del cliente; también puedes ponerlo luego")
         briefing = st.text_area("Qué pidió el cliente", max_chars=revision.MAX_BRIEFING,
                                 help=revision.AYUDA_ENCARGO,
                                 key="briefing_imagen", height=68,
-                                placeholder="Qué pidió el cliente: objetivo, público y tono")
+                                placeholder="Objetivo, público, tono y palabras que evitar")
         with st.expander("Copiar el estilo de una imagen (opcional)",
                          icon=":material/palette:"):
             archivo_referencia = st.file_uploader(

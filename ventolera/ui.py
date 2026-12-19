@@ -42,6 +42,7 @@ def escapar_md(texto):
 _CSS = """
 <style>
 [data-testid="stMainBlockContainer"] { padding: 2.25rem 2.5rem 4rem; max-width: 1320px; }
+@media (max-width: 640px) { [data-testid="stMainBlockContainer"] { padding: 4rem 1rem 3rem; } .st-key-hero { padding: 1.5rem 1.25rem !important; } }
 [data-testid="stHeader"] { background: transparent; }
 [data-testid="stMainBlockContainer"] h1 { padding-top: .1rem; }
 /* Píldoras marcadas: relleno azul noche para que se vea bien la elección */

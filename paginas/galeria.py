@@ -70,7 +70,9 @@ def ver_detalle(activo_id):
 
 
 imagenes = datos.listar_imagenes()
-ui.cabecera("Galería", f"{len(imagenes)} piezas del equipo, de la más reciente a la más antigua.",
+n = len(imagenes)
+ui.cabecera("Galería", f"{n} {'imagen' if n == 1 else 'imágenes'} del equipo, de la más reciente "
+            "a la más antigua.",
             seccion="Biblioteca")
 
 if not imagenes:

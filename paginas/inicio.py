@@ -114,7 +114,7 @@ if puede(rol, "generar_imagen"):
                    "Las imágenes simuladas no cuentan."))
 else:
     cifras.append(("Imágenes del equipo hoy", len(generadas_hoy), None))
-cifras.append(("Piezas en la galería", len(imagenes), None))
+cifras.append(("Imágenes en la galería", len(imagenes), None))
 cifras.append(("En revisión", len(pendientes), "Imágenes y textos esperando al aprobador."))
 if puede(rol, "ver_costes"):
     gasto = datos.gasto_del_dia(eventos_hoy)
