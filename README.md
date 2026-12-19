@@ -11,8 +11,8 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 | Bloque | Requisitos | Estado |
 |---|---|---|
 | 0. Preparación | Estructura, login, permisos | Hecho, a falta de probar con AWS real |
-| 1. Generación de imágenes | R1, R2, R3 | Hecho; servicios de Stability probados en CloudShell, falta la prueba desde la demo |
-| 2. Edición de contenido | R4, R5, R6 | Pendiente |
+| 1. Generación de imágenes | R1, R2, R3 | Hecho y probado desde la demo con Bedrock real |
+| 2. Edición de contenido | R4, R5, R6 | Programado y probado en modo simulado; falta la prueba con Claude real y la batería de R5 |
 | 3. Colaboración | R7, R8, R9 | Matriz de permisos hecha; resto pendiente |
 | 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA") |
 | 5. Despliegue y medición | R13, R14, R15 | Reintentos y límite diario hechos; resto pendiente |
@@ -21,9 +21,10 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 
 ```
 Navegador ──HTTPS──> Streamlit (app.py)
-                       ├─ Bedrock (perfil us.): Stability Control Structure y Style Guide  [y Claude Haiku 5.5 en el bloque 2]
+                       ├─ Bedrock en Oregón (perfil us.): Stability Control Structure y Style Guide
+                       ├─ Bedrock en Londres: Claude Haiku 5.5 para los textos (D20)
                        ├─ S3 privado, cifrado SSE-KMS: las imágenes
-                       └─ DynamoDB cifrado: usuarios, activos y eventos (auditoría y costes)
+                       └─ DynamoDB cifrado: usuarios, piezas, versiones de textos y eventos (auditoría y costes)
 ```
 
 El navegador solo habla con Streamlit. Las credenciales de AWS están en variables de entorno (archivo `.env` en local, secretos de Streamlit en la nube) y nunca llegan al navegador ni al repositorio.
@@ -134,30 +135,41 @@ streamlit run app.py
 
 Los controles con pocas opciones se muestran a la vista (píldoras para estilo, formato y estado) y los opcionales van plegados. En Generar imagen el usuario no elige modelo: si sube una imagen de referencia se usa Style Guide y si no, Control Structure. Hay tres descripciones de ejemplo para empezar, la espera se ve paso a paso, y tras cada imagen se puede pedir otra variación con un clic; las de la sesión quedan en una tira debajo. La galería muestra miniaturas del mismo tamaño y la ficha completa se abre en una ventana. El inicio cambia según el rol y lleva su acción principal en el bloque de bienvenida. Los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo rechazado) y al guardar una imagen aparece un aviso breve (I12).
 
+## Edición de textos (bloque 2)
+
+En la página Textos el redactor crea un texto (queda como v1) y pide a Claude que lo resuma, lo expanda, lo corrija o proponga tres variaciones. Lo que devuelve Claude es una propuesta: se ve comparada con la versión actual, palabra a palabra, junto con avisos si se ha perdido alguna cifra, fecha o marca del original, si aparece una cifra nueva o si el resumen no acorta lo suficiente. Solo pasa al historial si el redactor la acepta. El historial permite comparar dos versiones cualesquiera y revertir, que crea una versión nueva con el texto antiguo sin borrar nada (D19).
+
+Claude Haiku 5.5 se llama en Londres sin perfil de inferencia, porque la cuenta no tiene acceso con el perfil de EE. UU. (I14, D20). El texto del usuario va entre etiquetas `<texto>` y se trata como dato, no como orden. Sin temperatura (Haiku 5.5 no la admite) y con esfuerzo de razonamiento bajo para resumir y corregir y medio para el resto. Una edición cuesta unos 0,0006 USD (estimación con 700 tokens de entrada y 1.000 de salida; la app guarda los tokens reales de cada llamada).
+
 ## Roles y permisos (R8)
 
 | Acción | Administrador | Diseñador | Redactor | Aprobador |
 |---|:-:|:-:|:-:|:-:|
 | Generar imágenes | Sí | Sí | No | No |
 | Ver la galería y descargar | Sí | Sí | Sí | Sí |
-| Editar textos con Claude | Sí | No | Sí | No |
+| Leer los textos y su historial | Sí | Sí | Sí | Sí |
+| Editar textos con Claude y revertir | Sí | No | Sí | No |
 | Comentar | Sí | Sí | Sí | Sí |
 | Enviar a revisión | Sí | Sí | Sí | No |
 | Aprobar o rechazar | No | No | No | Sí |
 | Ver costes | Sí | No | No | Sí |
 | Gestionar usuarios | Sí | No | No | No |
 
-Las acciones de textos, comentarios, revisión y costes llegan en los bloques 2 a 5, pero la matriz está completa desde el principio y `tests/test_permisos.py` prueba cada celda.
+Las acciones de comentarios, revisión y costes llegan en los bloques 3 a 5, pero la matriz está completa desde el principio y `tests/test_permisos.py` prueba cada celda.
 
 ## Matriz de trazabilidad
 
 | Req. | Dónde se cumple | Evidencia | Estado |
 |---|---|---|---|
 | R1 | `paginas/generar.py`, `ventolera/imagenes.py` (Control Structure y Style Guide) | Prueba en CloudShell (I10); demo con Bedrock real: [Control Structure](evidencias/R1_control_structure_demo.png) (9,2 s) y [Style Guide](evidencias/R1_style_guide_demo.png) (43,5 s), 0,07 USD cada una | Hecho |
-| R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico pendiente | Código listo |
+| R2 | `ventolera/estilos.py`, formulario de Generar | `tests/test_imagenes.py`; tríptico: [óleo](evidencias/R2_oleo_control_structure.png) y realista hechos, anime bloqueado por el filtro (I15) | Casi hecho |
 | R3 | `paginas/galeria.py`, `datos.url_firmada` | [Galería en la demo](evidencias/R3_galeria_demo.png) (modo simulado); prueba de URL caducada pendiente | Funciona en la demo |
-| R4-R7, R9 | Bloques 2 y 3 | | Pendiente |
-| R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (36 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png) | Hecho para imágenes |
+| R4 | `paginas/textos.py`, `ventolera/textos.py` (resumir, expandir, corregir, variaciones) | `tests/test_textos.py`; [propuesta de corrección](evidencias/R4_propuesta_corregir_simulado.png) y [variaciones](evidencias/R4_variaciones_simulado.png) en modo simulado; captura con Claude real pendiente | Código listo |
+| R5 | `textos.revisar` (cifras, fechas, marcas, longitud) | `tests/test_textos.py`; batería `scripts/bateria_textos.py` pendiente | Código listo |
+| R6 | `textos.nueva_version`, `textos.revertir`, `datos.guardar_version` | `test_r6_tres_ediciones_comparar_y_revertir`; [historial y reversión](evidencias/R6_historial_y_reversion_simulado.png) | Hecho en modo simulado |
+| R7 | Escritura condicional de versiones (bloqueo optimista) | Pendiente de prueba con dos sesiones | Parcial |
+| R9 | Bloque 3 | | Pendiente |
+| R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (40 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png); [el aprobador solo lee los textos](evidencias/R8_aprobador_solo_lee_textos.png) | Hecho para imágenes y textos |
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); resto de capturas de AWS pendientes | Parcial |
 | R11 | Metadatos "Generado con IA" en cada PNG | `tests/test_imagenes.py` | Parcial |
 | R12, R13, R14 | Bloques 4 y 5 | | Pendiente |

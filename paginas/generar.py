@@ -67,6 +67,7 @@ def generar_y_guardar(peticion, zona):
     Devuelve un mensaje de error para el usuario, o None si todo fue bien.
     """
     modelo = GUIA if peticion["referencia"] else ESTRUCTURA
+    estado = None
     try:
         if quedan == 0 and not config.SIMULAR_BEDROCK:
             # Se vuelve a comprobar aquí: el botón desactivado no basta.
@@ -79,7 +80,7 @@ def generar_y_guardar(peticion, zona):
         nombre_modelo = costes.MODELOS_IMAGEN[modelo]["nombre"]
         with zona, st.status("Generando la imagen...", expanded=True) as estado:
             st.write(f":material/send: Enviada a Amazon Bedrock ({nombre_modelo}).")
-            st.write(":material/hourglass_top: Suele tardar entre 20 y 35 segundos.")
+            st.write(":material/hourglass_top: Suele tardar entre 10 y 45 segundos.")
             # Entre la llamada y el guardado no hay ningún elemento de Streamlit,
             # para que un clic a medias no deje una imagen pagada sin guardar.
             resultado = imagenes.generar(cuerpo, modelo)
@@ -92,17 +93,12 @@ def generar_y_guardar(peticion, zona):
                 modelo_nombre=nombre_modelo, semilla_aleatoria=int(peticion["semilla"]) == 0,
             )
             estado.update(label="Imagen lista", state="complete")
-    except ValueError as e:
-        return str(e)
-    except imagenes.ImagenFiltrada as e:
-        datos.registrar_evento(usuario["usuario"], "imagen_filtrada", modelo=modelo,
-                               motivo=str(e), descripcion=peticion["descripcion"][:300])
-        return ("El filtro de seguridad del modelo ha bloqueado esta imagen. "
-                "Revisa la descripción y prueba otra vez. Queda registrado.")
-    except imagenes.ErrorGeneracion as e:
-        datos.registrar_evento(usuario["usuario"], "error_bedrock", modelo=modelo,
-                               motivo=str(e))
-        return str(e)
+    except (ValueError, imagenes.ImagenFiltrada, imagenes.ErrorGeneracion) as e:
+        # Que el cuadro de progreso no se quede en "Generando..." (I15).
+        if estado is not None:
+            estado.update(label="No se ha podido generar la imagen", state="error",
+                          expanded=False)
+        return _mensaje_fallo(e, modelo, peticion)
 
     st.session_state["ultima_imagen"] = {"png": resultado.png, "activo": activo}
     st.session_state["ultima_peticion"] = peticion
@@ -110,6 +106,22 @@ def generar_y_guardar(peticion, zona):
     historial.insert(0, {"miniatura": miniatura(resultado.png), "activo": activo})
     del historial[HISTORIAL_MAX:]
     return None
+
+
+def _mensaje_fallo(e, modelo, peticion):
+    """Registra el fallo y devuelve el mensaje para el usuario."""
+    if isinstance(e, ValueError):
+        return str(e)
+    if isinstance(e, imagenes.ImagenFiltrada):
+        datos.registrar_evento(usuario["usuario"], "imagen_filtrada", modelo=modelo,
+                               motivo=str(e), descripcion=peticion["descripcion"][:300])
+        # El filtro de Stability a veces bloquea descripciones inofensivas
+        # (le pasó a un vaso de horchata en estilo anime, I15).
+        return ("El filtro de seguridad del modelo ha bloqueado esta imagen y no cuenta "
+                "para tu límite diario. A veces bloquea descripciones inofensivas: prueba "
+                "con otra semilla o cambiando alguna palabra. Queda registrado.")
+    datos.registrar_evento(usuario["usuario"], "error_bedrock", modelo=modelo, motivo=str(e))
+    return str(e)
 
 
 # --- Cabecera ---------------------------------------------------------------
@@ -216,10 +228,14 @@ elif generada:
 
 # --- Resultado ------------------------------------------------------------------
 
-ultima = st.session_state.get("ultima_imagen")
+# Si acaba de fallar, no enseño la imagen anterior junto al error: confundía (I15).
+ultima = None if error else st.session_state.get("ultima_imagen")
 # Borde discontinuo mientras está vacío; tarjeta normal cuando ya hay imagen.
 with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"):
-    if ultima:
+    if error:
+        st.caption("Corrige lo que dice el aviso y vuelve a pulsar Generar imagen. "
+                   "Tus imágenes anteriores siguen en la galería.")
+    elif ultima:
         activo = ultima["activo"]
         st.image(ultima["png"])
         al_azar = " (al azar)" if activo.get("semilla_aleatoria") else ""

@@ -34,6 +34,12 @@ if puede(rol, "ver_galeria"):
                            icon=":material/photo_library:", url_path="galeria"))
 
 navegacion = st.navigation(paginas)
+# Al volver a una página desde otra, empieza limpia: el resultado de la visita
+# anterior ya está en la galería y verlo otra vez parecía un fallo (I15).
+if st.session_state.get("pagina_activa") != navegacion.url_path:
+    for clave in ("ultima_imagen", "propuesta"):
+        st.session_state.pop(clave, None)
+st.session_state["pagina_activa"] = navegacion.url_path
 auth.barra_lateral()
 if config.SIMULAR_BEDROCK:
     st.sidebar.caption(":material/science: Modo simulado: sin llamadas a Bedrock")
