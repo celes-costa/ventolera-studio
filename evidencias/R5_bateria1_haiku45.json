@@ -1,0 +1,480 @@
+{
+  "fecha": "2026-12-19T11:37:17",
+  "region": "us-west-2",
+  "simulado": false,
+  "modelos": [
+    "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+    "us.anthropic.claude-sonnet-4-6"
+  ],
+  "resultados": [
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 1,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.7,
+      "tokens_entrada": 288,
+      "tokens_salida": 96,
+      "coste_usd": 0.000845,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "El resumen solo acorta un 9 % (el objetivo es al menos un 40 %)."
+        ]
+      ],
+      "salida": "Este verano llega a nuestras tiendas la nueva horchata Ventolera, hecha con chufa de Valencia y sin azúcares añadidos. Por solo 2,95 € la botella de 1 litro. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.",
+      "longitud_relativa": 0.91
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 1,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 2.6,
+      "tokens_entrada": 289,
+      "tokens_salida": 407,
+      "coste_usd": 0.002556,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Este verano llega a nuestras tiendas la nueva horchata Ventolera, una bebida elaborada con chufa de Valencia y sin azúcares añadidos. Se trata de una propuesta refrescante y saludable, perfecta para las épocas más calurosas del año, que respeta tanto tu bienestar como el sabor tradicional de esta bebida valenciana de toda la vida.\n\nLa horchata Ventolera se presenta en prácticas botellas de 1 litro, ideales para compartir en familia o disfrutar durante toda la semana. Con un precio de tan solo 2,95 € por botella, ofrece una excelente relación calidad-precio que hace accesible esta delicia a todos los públicos, sin importar tu presupuesto.\n\nLo más destacable de esta nueva horchata es su composición cuidada. Al estar elaborada con chufa de Valencia, garantiza la autenticidad y la calidad de la materia prima, honrando la tradición horchateril de nuestra región. Además, al no contener azúcares añadidos, es una alternativa consciente para quienes desean disfrutar de bebidas más saludables sin renunciar al sabor.\n\nEsta bebida estará disponible en nuestras 12 tiendas de la Comunitat durante todo el período estival, del 01/07/2026 al 31/08/2026. Es la oportunidad perfecta para descubrir o redescubrir esta bebida refrescante en su mejor versión, así que no dudes en acercarte a tu tienda más cercana para probar la nueva horchata Ventolera."
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 1,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 291,
+      "tokens_salida": 102,
+      "coste_usd": 0.000881,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Este verano llega a nuestras tiendas la nueva horchata Ventolera, hecha con chufa de Valencia y sin azúcares añadidos. Por solo 2,95 € la botella de 1 litro, hay quien se resiste. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.",
+      "errores_corregidos": 1
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 1,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 1.7,
+      "tokens_entrada": 299,
+      "tokens_salida": 324,
+      "coste_usd": 0.002111,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1\nEste verano, Ventolera Creativa te presenta su nueva horchata elaborada con chufa de Valencia y sin azúcares añadidos. A solo 2,95 € la botella de 1 litro, es una oferta que no puedes dejar pasar. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.\n\n### Variación 2\n¿Que llega el calor? Nosotros traemos la solución: nuestra horchata Ventolera, hecha con la mejor chufa de Valencia y sin azúcares añadidos. Por solo 2,95 € tienes una botella de 1 litro de puro deleite. Del 01/07/2026 al 31/08/2026 la encontrarás en las 12 tiendas de la Comunitat. ¡Que no se te escape!\n\n### Variación 3\nEste verano, horchata Ventolera con chufa de Valencia sin azúcares añadidos. 2,95 € la botella de 1 litro. Del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.",
+      "variaciones": 3,
+      "parecido_medio": 0.59
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 2,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.7,
+      "tokens_entrada": 255,
+      "tokens_salida": 57,
+      "coste_usd": 0.000594,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "El resumen solo acorta un 28 % (el objetivo es al menos un 40 %)."
+        ]
+      ],
+      "salida": "Únete a Brisa Fit en enero sin matrícula. 29,90 € al mes los 3 primeros meses con acceso a todas las clases. Oferta hasta el 15/01/2027.",
+      "longitud_relativa": 0.72
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 2,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 2.3,
+      "tokens_entrada": 256,
+      "tokens_salida": 323,
+      "coste_usd": 0.002058,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Apúntate a Brisa Fit en enero y entrena sin matrícula. Durante este período promocional, podrás acceder a todas las instalaciones y servicios sin necesidad de pagar la cuota inicial de inscripción, lo que supone un ahorro considerable para quienes desean comenzar su rutina de ejercicio.\n\nLa cuota mensual es de 29,90 € durante los 3 primeros meses, una tarifa especial pensada para que te inicies en tu actividad física sin grandes inversiones iniciales. Este precio reducido te permitirá probar las instalaciones y conocer el ambiente del centro de forma económica.\n\nCon tu suscripción a Brisa Fit, tendrás acceso completo a todas las clases dirigidas disponibles. Esto significa que podrás disfrutar de una amplia variedad de disciplinas y entrenamientos dirigidos por profesionales, adaptándote a tus necesidades y preferencias sin limitaciones.\n\nLa oferta termina el 15/01/2027, por lo que es importante que aproveches este período promocional si estás pensando en comenzar con tu entrenamiento. Una vez finalice la promoción, las condiciones comerciales volverán a ser las estándar del centro, así que no esperes demasiado si deseas beneficiarte de estas condiciones especiales de inicio de año."
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 2,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 258,
+      "tokens_salida": 72,
+      "coste_usd": 0.00068,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Apúntate a Brisa Fit en enero y entrena sin matrícula. La cuota es de 29,90 € al mes durante los 3 primeros meses, con acceso a todas las clases dirigidas. La oferta termina el 15/01/2027.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 2,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 1.6,
+      "tokens_entrada": 266,
+      "tokens_salida": 255,
+      "coste_usd": 0.001695,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1 (Más directa)\nÚnete a Brisa Fit en enero sin pagar matrícula. Disfruta de acceso completo a todas las clases dirigidas por solo 29,90 € mensuales durante los 3 primeros meses. Oferta válida hasta el 15/01/2027.\n\n### Variación 2 (Más cercana)\n¿Quieres empezar el año en forma? En Brisa Fit te dejamos entrenar sin pagar matrícula. Paga solo 29,90 € al mes los primeros 3 meses y accede a todas nuestras clases dirigidas. ¡Date prisa, la oferta acaba el 15/01/2027!\n\n### Variación 3 (Más breve)\nBrisa Fit: entrena sin matrícula en enero. 29,90 €/mes los 3 primeros meses con acceso a todas las clases. Válido hasta 15/01/2027.",
+      "variaciones": 3,
+      "parecido_medio": 0.28
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 3,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 258,
+      "tokens_salida": 67,
+      "coste_usd": 0.000652,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "El resumen solo acorta un 6 % (el objetivo es al menos un 40 %)."
+        ]
+      ],
+      "salida": "El próximo sábado presentamos en Librería Alborada la novela de una autora valenciana a las 18:00 con firma de ejemplares. Compra el libro en la web y disfruta de envío gratuito a partir de 20 €.",
+      "longitud_relativa": 0.94
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 3,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 2.7,
+      "tokens_entrada": 259,
+      "tokens_salida": 369,
+      "coste_usd": 0.002314,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "El próximo sábado presentamos en Librería Alborada la novela de una autora valenciana. Se trata de un evento literario en el que podremos conocer de primera mano a la escritora y descubrir su obra. La presentación comenzará a las 18:00, una hora que permite a los lectores y lectoras asistir con comodidad tras las actividades del fin de semana.\n\nDurante la presentación, la autora compartirá detalles sobre su proceso creativo, la inspiración detrás de la novela y los temas que aborda en sus páginas. Será una oportunidad excepcional para interactuar directamente con ella, formular preguntas y conocer más sobre su trayectoria como escritora.\n\nTras la presentación, habrá una sesión de firma de ejemplares. Este es el momento perfecto para adquirir un ejemplar personalizado de la novela, con una dedicatoria de la propia autora que sin duda enriquecerá la experiencia de lectura.\n\nPara quienes prefieran adquirir el libro sin asistir presencialmente al evento, existe la opción de comprar la novela en la web. Esta alternativa es especialmente práctica porque el envío es completamente gratuito a partir de 20 € de compra, lo que hace muy accesible conseguir el libro sin desplazarse hasta la librería. Esta facilidad en la distribución garantiza que cualquier lector interesado pueda disfrutar de la obra sin importar su ubicación."
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 3,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 261,
+      "tokens_salida": 73,
+      "coste_usd": 0.000689,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "El próximo sábado presentamos en Librería Alborada la novela de una autora valenciana. Empezamos a las 18:00 y habrá firma de ejemplares. Si compras el libro en la web, el envío es gratuito a partir de 20 €.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 3,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 1.8,
+      "tokens_entrada": 269,
+      "tokens_salida": 255,
+      "coste_usd": 0.001698,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1\nTe invitamos a la presentación de la novela de una autora valenciana este próximo sábado en Librería Alborada. El acto comienza a las 18:00 y contaremos con la firma de ejemplares. Recuerda que si adquieres el libro en nuestra web, disfrutarás de envío gratuito a partir de 20 €.\n\n### Variación 2\n¡Ven con nosotros el próximo sábado a Librería Alborada! Presentamos la novela de una autora valenciana a las 18:00 y la propia autora estará allí firmando ejemplares. Y si te animas a comprar el libro en la web, ¡te lo mandamos gratis si gastas 20 € o más!\n\n### Variación 3\nPresentación de novela: próximo sábado, 18:00, Librería Alborada. Firma de ejemplares. Envío gratuito desde 20 € en web.",
+      "variaciones": 3,
+      "parecido_medio": 0.26
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 4,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 3.4,
+      "tokens_entrada": 266,
+      "tokens_salida": 72,
+      "coste_usd": 0.000689,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "El resumen solo acorta un 14 % (el objetivo es al menos un 40 %)."
+        ]
+      ],
+      "salida": "Descubre el tinto Viña Arrel cosecha 2024, con 14,5 % vol. y doce meses en barrica. Ideal para acompañar carnes, quesos curados y como regalo. Precio de lanzamiento: 18 € la botella.",
+      "longitud_relativa": 0.86
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 4,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 13.8,
+      "tokens_entrada": 267,
+      "tokens_salida": 399,
+      "coste_usd": 0.002488,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Descubre el tinto Viña Arrel de la cosecha 2024, una propuesta de vino tinto que se distingue por su cuidada elaboración y su carácter expresivo. Con un contenido alcohólico de 14,5 % vol., se trata de un vino estructurado y con cuerpo, resultado de doce meses en barrica, período durante el cual ha adquirido complejidad y madurez.\n\nEste tiempo prolongado en barrica permite que el vino desarrolle capas aromáticas profundas y una textura sedosa en boca, características que lo convierten en una auténtica experiencia sensorial. Los doce meses de crianza garantizan que cada sorbo revele la dedicación artesanal de su producción.\n\nViña Arrel se presenta como una opción versátil para acompañar carnes y quesos curados, demostrando su capacidad para realzar el sabor de estas elaboraciones gastronómicas. Ya sea una carne a la brasa, un carne estofada o una tabla variada de quesos curados, este tinto ofrece los taninos y la acidez necesarios para crear una armonía completa en la mesa.\n\nMás allá de su versatilidad culinaria, este vino constituye también una excelente opción para regalar. Su presentación cuidada, su proceso de elaboración riguroso y su precio accesible lo hacen ideal para compartir con amigos y familia en momentos especiales.\n\nEl precio de lanzamiento es de 18 € la botella, una cifra que refleja la calidad y el trabajo invertido en su elaboración."
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 4,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.6,
+      "tokens_entrada": 269,
+      "tokens_salida": 78,
+      "coste_usd": 0.000725,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Descubre el tinto Viña Arrel de la cosecha 2024, con 14,5 % vol. y doce meses en barrica. Una experiencia para acompañar carnes y quesos curados, y también para regalar. Precio de lanzamiento: 18 € la botella.",
+      "errores_corregidos": 1
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 4,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 3.7,
+      "tokens_entrada": 277,
+      "tokens_salida": 293,
+      "coste_usd": 0.001916,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1 (Directa)\n\nEl tinto Viña Arrel cosecha 2024 es un vino con 14,5 % vol. que ha reposado doce meses en barrica. Está indicado para acompañar carnes y quesos curados. También es una opción válida para regalar. Precio de lanzamiento: 18 € la botella.\n\n### Variación 2 (Cercana)\n\nTe presentamos el tinto Viña Arrel de la cosecha 2024: un vino con 14,5 % vol. y doce meses en barrica que te va a enamorar. Perfecto para disfrutar con carnes y quesos curados, y también para sorprender a alguien especial con un regalo de calidad. Lo tienes al precio de lanzamiento: 18 € la botella.\n\n### Variación 3 (Breve)\n\nViña Arrel cosecha 2024: tinto con 14,5 % vol. y doce meses en barrica. Ideal para carnes, quesos curados y regalos. Precio de lanzamiento: 18 € la botella.",
+      "variaciones": 3,
+      "parecido_medio": 0.51
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 5,
+      "operacion": "resumir",
+      "ok": false,
+      "error": "An error occurred (ThrottlingException) when calling the Converse operation (reached max retries: 4): Too many requests, please wait before trying again."
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 5,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 3.0,
+      "tokens_entrada": 266,
+      "tokens_salida": 369,
+      "coste_usd": 0.002322,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "En Clínica Sonrisa Mar te ofrecemos una primera revisión especial por solo 39 €. Este precio tan competitivo incluye varios servicios esenciales para conocer el estado de tu salud bucodental.\n\nLa revisión comprende una limpieza profesional, que elimina el sarro y las manchas acumuladas en tus dientes, dejándolos más limpios y brillantes. Además, realizamos una radiografía completa, una herramienta fundamental para detectar posibles problemas en las raíces dentales, caries entre los dientes o cualquier otra anomalía que no sea visible a simple vista.\n\nAcceder a esta promoción es muy sencillo. Puedes pedir cita directamente a través de nuestra web, donde encontrarás un formulario fácil de completar, o bien puedes llamarnos por teléfono y nuestro equipo te atenderá con gusto para reservar tu hueco.\n\nRecuerda que esta promoción especial es válida hasta el 30/06/2027, así que tienes tiempo suficiente para aprovecharla. Queremos que conozcas nuestras instalaciones y que experimentes la calidad de nuestros servicios.\n\nTambién te recomendamos que eches un vistazo a nuestros horarios de tarde, disponibles para adaptarnos mejor a tus necesidades. Sabemos que muchos pacientes prefieren venir después del trabajo, y por eso contamos con franjas horarias pensadas específicamente para facilitarte la vida."
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 5,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 4.6,
+      "tokens_entrada": 268,
+      "tokens_salida": 80,
+      "coste_usd": 0.000735,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "En Clínica Sonrisa Mar tu primera revisión cuesta solo 39 € e incluye limpieza y radiografía. Pide cita en la web o llámanos; la promoción es válida hasta el 30/06/2027. Échale un vistazo a nuestros horarios de tarde.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+      "texto": 5,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 8.4,
+      "tokens_entrada": 276,
+      "tokens_salida": 289,
+      "coste_usd": 0.001893,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1 (Más directa)\nEn Clínica Sonrisa Mar tu primera revisión cuesta 39 € e incluye limpieza y radiografía. Pide cita en la web o llámanos. La promoción es válida hasta el 30/06/2027. Consulta nuestros horarios de tarde.\n\n### Variación 2 (Más cercana)\n¿Te apetece venir a Clínica Sonrisa Mar? Tu primera revisión te sale por solo 39 €, y va acompañada de limpieza y radiografía. Reserva tu cita en la web o ponte en contacto con nosotros; la oferta está vigente hasta el 30/06/2027. Echa un vistazo a nuestros horarios de tarde, que seguro que se adaptan a ti.\n\n### Variación 3 (Más breve)\nPrimera revisión en Clínica Sonrisa Mar: 39 € con limpieza y radiografía incluidas. Pide cita en la web o llámanos. Válido hasta el 30/06/2027. Horarios de tarde disponibles.",
+      "variaciones": 3,
+      "parecido_medio": 0.43
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "resumir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "expandir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "corregir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "variaciones",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "resumir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "expandir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "corregir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "variaciones",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "resumir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "expandir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "corregir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "variaciones",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "resumir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "expandir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "corregir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "variaciones",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "resumir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "expandir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "corregir",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "variaciones",
+      "ok": false,
+      "error": "An error occurred (ResourceNotFoundException) when calling the Converse operation: Model use case details have not been submitted for this account. Fill out the Anthropic use case details form before using the model. If you have already filled out the form, try again in 15 minutes."
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "PerfilesUSDeStability",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-style-guide-v1:0"
+      ]
+    },
+    {
+      "Sid": "StabilityEnLasRegionesDelPerfilUS",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": [
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-control-structure-v1:0",
+        "arn:aws:bedrock:us-east-1::foundation-model/stability.stable-image-style-guide-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/stability.stable-image-style-guide-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/stability.stable-image-style-guide-v1:0"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": [
+            "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-control-structure-v1:0",
+            "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.stability.stable-image-style-guide-v1:0"
+          ]
+        }
+      }
+    },
+    {
+      "Sid": "ClaudeHaikuEnLondres",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:eu-west-2::foundation-model/anthropic.claude-haiku-5-5"
+    },
+    {
+      "Sid": "PerfilUSDeClaudeHaiku45",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+    },
+    {
+      "Sid": "ClaudeHaiku45SoloAtravesDelPerfilUS",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+        }
+      }
+    },
+    {
+      "Sid": "PerfilUSDeClaudeSonnet46",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-sonnet-4-6"
+    },
+    {
+      "Sid": "ClaudeSonnet46SoloAtravesDelPerfilUS",
+      "Effect": "Allow",
+      "Action": "bedrock:InvokeModel",
+      "Resource": "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-6",
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-west-2:<ID_CUENTA>:inference-profile/us.anthropic.claude-sonnet-4-6"
+        }
+      }
+    },
+    {
+      "Sid": "GaleriaS3",
+      "Effect": "Allow",
+      "Action": [
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": "arn:aws:s3:::<BUCKET>/*"
+    },
+    {
+      "Sid": "ListarGaleria",
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::<BUCKET>"
+    },
+    {
+      "Sid": "TablasDynamoDB",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:BatchGetItem",
+        "dynamodb:ConditionCheckItem",
+        "dynamodb:DescribeTable"
+      ],
+      "Resource": "arn:aws:dynamodb:us-west-2:<ID_CUENTA>:table/ventolera_*"
+    }
+  ]
+}

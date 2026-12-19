@@ -1,0 +1,62 @@
+[client]
+# En el navegador solo se ve un mensaje genérico; el detalle del error queda
+# en el registro del servidor. Así no se filtran rutas ni datos internos.
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[browser]
+# No enviar estadísticas de uso a Streamlit.
+gatherUsageStats = false
+
+[server]
+# Sirve la carpeta static/ (la fuente Inter va dentro del repositorio, así el
+# navegador no pide nada a Google Fonts).
+enableStaticServing = true
+maxUploadSize = 5
+
+# --- Sistema de diseño "Ventolera UI" ---------------------------------------
+# Barra lateral azul noche con la marca, contenido sobre un gris muy claro y
+# tarjetas blancas. Un azul noche (#0A2540) para acciones principales y un
+# azul cielo (#8FD3FF) solo como acento sobre fondo oscuro. Títulos en Hanken
+# Grotesk y texto en Inter, las dos servidas desde static/.
+# Lo que el tema no cubre (sombras, panel del login) está en ventolera/ui.py.
+
+[[theme.fontFaces]]
+family = "Inter"
+url = "app/static/inter-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[[theme.fontFaces]]
+family = "Hanken Grotesk"
+url = "app/static/hanken-grotesk-latin-wght-normal.woff2"
+weight = "100 900"
+style = "normal"
+
+[theme]
+base = "light"
+font = "Inter, system-ui, sans-serif"
+headingFont = "Hanken Grotesk, Inter, system-ui, sans-serif"
+headingFontWeights = [650, 650, 600, 600, 600, 600]
+headingFontSizes = ["2rem", "1.375rem", "1.125rem", "1rem", "0.95rem", "0.9rem"]
+baseFontSize = 15
+primaryColor = "#0A2540"
+backgroundColor = "#F6F7F9"
+secondaryBackgroundColor = "#EEF1F5"
+textColor = "#0F172A"
+linkColor = "#0B6BCB"
+borderColor = "#E2E6EC"
+showWidgetBorder = true
+baseRadius = "0.625rem"
+buttonRadius = "0.5rem"
+codeBackgroundColor = "#EEF1F5"
+codeFontSize = "0.8rem"
+showSidebarBorder = false
+
+[theme.sidebar]
+backgroundColor = "#0A2540"
+secondaryBackgroundColor = "#133A5E"
+textColor = "#DCE6F0"
+primaryColor = "#8FD3FF"
+borderColor = "#1D4673"
+linkColor = "#8FD3FF"

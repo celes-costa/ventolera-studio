@@ -1,0 +1,7 @@
+# Versiones comprobadas en PyPI el 18/12/2026
+streamlit==1.68.0
+boto3==1.45.4
+bcrypt==5.1.0
+python-dotenv==1.2.4
+pillow>=11,<14
+tzdata  # zonas horarias en Windows (Europe/Madrid)

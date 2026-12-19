@@ -223,3 +223,7 @@ __marimo__/
 .streamlit/secrets.toml
 
 .env
+
+# Resultados locales de la prueba de humo (imágenes de prueba)
+salida_prueba_humo/
+prueba_textos/
