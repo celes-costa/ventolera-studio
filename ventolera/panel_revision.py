@@ -125,6 +125,9 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
     clave_pidiendo = f"pidiendo_cambios_{activo_id}"
     pidiendo = "pedir_cambios" in acciones and st.session_state.get(clave_pidiendo, False)
     le_toca, frase = revision.turno(pieza, usuario)
+    if acciones and not le_toca:
+        # El administrador puede mover piezas ajenas: que no parezca que solo espera.
+        frase += " · puedes actuar como administrador"
     nombre_version = (f"la v{pieza['version_actual']}" if pieza.get("version_actual")
                       else "la imagen")
 
@@ -159,8 +162,8 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
                 if descarga:
                     descarga()
             if "enviar" in acciones and revision.falta_para_enviar(pieza):
-                st.caption(f"Para enviarla falta {revision.falta_para_enviar(pieza)}. "
-                           "Añádelo en Editar, junto al briefing.")
+                st.caption(f"Para enviarla falta {revision.falta_para_enviar(pieza)}: "
+                           "rellénalo en Briefing y cliente, aquí debajo.")
 
         linea = _linea_estado(pieza)
         if linea:
@@ -198,19 +201,26 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
     briefing = (pieza.get("briefing") or "").strip()
     editable = revision.es_autor_o_admin(pieza, usuario)
     clave_edicion = f"editar_briefing_{pieza['activo_id']}"
-    editando = editable and st.session_state.get(clave_edicion, False)
+    # Si falta algo para enviarla, el formulario sale ya abierto: así se ve qué hay
+    # que rellenar sin buscar un enlace (I25).
+    incompleta = (bool(revision.falta_para_enviar(pieza))
+                  and pieza["estado"] in ("borrador", "rechazado"))
+    editando = editable and (incompleta or st.session_state.get(clave_edicion, False))
     with st.container(key=f"franja_briefing_{pieza['activo_id'][:8]}"):
         if editando:
+            st.markdown("**:material/assignment: Briefing y cliente**")
             with st.form(f"briefing_{pieza['activo_id']}", border=False):
                 cliente = st.text_input("Cliente", value=pieza.get("cliente", ""),
                                         max_chars=60)
                 nueva = st.text_area(
-                    "Nota de briefing: qué pidió el cliente", value=briefing, height=110,
+                    "Nota de briefing: qué pidió el cliente", value=briefing, height=90,
                     max_chars=revision.MAX_BRIEFING,
                     placeholder="Objetivo, público, tono y palabras que evitar")
                 with st.container(horizontal=True, gap="small"):
-                    guardar = st.form_submit_button("Guardar", type="primary")
-                    cancelar = st.form_submit_button("Cancelar", type="tertiary")
+                    guardar = st.form_submit_button("Guardar", type="primary",
+                                                    icon=":material/save:")
+                    cancelar = (not incompleta
+                                and st.form_submit_button("Cancelar", type="tertiary"))
             if cancelar:
                 st.session_state[clave_edicion] = False
                 st.rerun(scope=ambito)
@@ -232,8 +242,8 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
                            "revisión.", width="stretch")
             else:
                 st.caption("Sin nota de briefing.", width="stretch")
-            if editable and st.button("Editar" if briefing else "Escribir",
-                                      icon=":material/edit:", type="tertiary", width="content",
+            if editable and st.button("Editar", icon=":material/edit:", width="content",
+                                      help="Editar el briefing y el cliente",
                                       key=_clave("briefing", pieza["activo_id"])):
                 st.session_state[clave_edicion] = True
                 st.rerun(scope=ambito)

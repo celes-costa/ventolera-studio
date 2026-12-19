@@ -95,8 +95,14 @@ def guardar(activo_id, version, aviso):
         st.session_state["aviso"] = aviso
 
 
-def guardar_manual(activo_id, base_version, clave):
-    """Callback de "Guardar como vN": lee lo escrito en el editor al pulsar."""
+def guardar_manual(activo_id, base_version, clave, texto_actual):
+    """Callback de "Guardar como vN": lee lo escrito en el editor al pulsar.
+
+    El botón está siempre a la vista (I25): si no hay cambios, solo avisa.
+    """
+    if st.session_state.get(clave, "").strip() == texto_actual.strip():
+        st.session_state["aviso"] = "No hay cambios que guardar"
+        return
     guardar(activo_id, textos.nueva_version(base_version, st.session_state.get(clave, ""),
                                             "manual", usuario),
             f"Guardada la v{base_version + 1}")
@@ -219,7 +225,8 @@ with col_pieza:
         with st.expander("Tu texto, que no se ha guardado"):
             st.code(error_texto[1], language=None, wrap_lines=True)
     pestana_texto, pestana_historial = st.tabs(
-        ["Editar" if editable else "Texto", f"Historial ({len(versiones)})"])
+        [":material/edit: Editar" if editable else ":material/article: Texto",
+         f":material/history: Historial ({len(versiones)})"])
 
     # --- Editar ----------------------------------------------------------------
     with pestana_texto:
@@ -229,19 +236,21 @@ with col_pieza:
         else:
             clave_edicion = f"edicion_{elegido}_{v_actual}"
             editado = st.text_area(
-                f"Versión actual (v{v_actual})", value=texto_actual, height=200,
-                max_chars=textos.MAX_CARACTERES, key=clave_edicion)
+                f"Versión actual (v{v_actual}): escribe aquí para cambiarla", value=texto_actual,
+                height=160, max_chars=textos.MAX_CARACTERES, key=clave_edicion)
             cambiado = editado.strip() != texto_actual.strip()
-            if cambiado:
-                with st.container(horizontal=True, vertical_alignment="center"):
-                    st.button(f"Guardar como v{v_actual + 1}", icon=":material/save:",
-                              on_click=guardar_manual, args=(elegido, v_actual, clave_edicion))
-                    st.caption("Tienes cambios sin guardar. Guárdalos antes de pedir una "
-                               "propuesta a Claude.")
+            # El botón de guardar está siempre a la vista, no solo tras editar (I25).
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.button(f"Guardar como v{v_actual + 1}", icon=":material/save:",
+                          on_click=guardar_manual,
+                          args=(elegido, v_actual, clave_edicion, texto_actual))
+                st.caption("Tienes cambios sin guardar. Guárdalos antes de pedir una "
+                           "propuesta a Claude." if cambiado else
+                           "Edita el texto a mano o pide ayuda a Claude aquí debajo.")
 
             with st.container(key="tarjeta_claude"):
                 with st.form(f"claude_{elegido}", border=False):
-                    st.markdown("**Mejorar con Claude**")
+                    st.markdown("**:material/auto_awesome: Mejorar con Claude**")
                     operacion = st.segmented_control(
                         "Qué quieres hacer", list(textos.OPERACIONES), default="corregir",
                         format_func=lambda o: textos.OPERACIONES[o]["nombre"],

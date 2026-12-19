@@ -147,6 +147,17 @@ _CSS = """
 .vs-turno.toca { color: #C2570C; }
 [class*="st-key-franja_briefing"] { background: #F3F8FD; border: 1px solid #D6E6F5;
   border-radius: .625rem; padding: .6rem .9rem; }
+/* Campos editables: fondo blanco y borde visible para que no parezcan desactivados (I25).
+   El fondo gris del tema queda para lo que solo se lee. */
+.stTextArea div:has(> textarea), .stTextInput div:has(> input),
+.stNumberInput div:has(> input) {
+  background: #FFFFFF; border-color: #B8C3D1;
+}
+.stTextArea div:has(> textarea):focus-within, .stTextInput div:has(> input):focus-within {
+  border-color: #0B6BCB; box-shadow: 0 0 0 3px rgba(11, 107, 203, .15);
+}
+/* Pestañas algo más marcadas: son la forma de llegar al historial */
+[data-testid="stTabs"] button[role="tab"] p { font-size: .95rem; font-weight: 600; }
 </style>
 """
 
