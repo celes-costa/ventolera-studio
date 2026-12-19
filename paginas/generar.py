@@ -14,8 +14,8 @@ import io
 import streamlit as st
 from PIL import Image
 
-from ventolera import auth, config, costes, datos, estilos, imagenes, ui
-from ventolera.permisos import puede
+from ventolera import auth, config, costes, datos, estilos, imagenes, revision, ui
+from ventolera.permisos import PermisoDenegado, puede
 from ventolera.ui import escapar_md
 
 usuario = auth.usuario_actual()
@@ -61,6 +61,18 @@ def miniatura(png):
     return salida.getvalue()
 
 
+def enviar_a_revision(activo):
+    """Callback de "Enviar a revisión" en el resultado: mismo flujo que en la galería."""
+    try:
+        pieza = datos.obtener_activo(activo["activo_id"])
+        datos.cambiar_estado(usuario, pieza, "enviar")
+    except (datos.Conflicto, revision.ErrorRevision, PermisoDenegado) as error:
+        st.session_state["aviso"] = f"No se ha podido enviar: {error}"
+    else:
+        activo["estado"] = "en_revision"
+        st.session_state["aviso"] = "Imagen enviada a revisión"
+
+
 def generar_y_guardar(peticion, zona):
     """Llama al modelo, guarda la imagen y la deja en la sesión.
 
@@ -91,7 +103,7 @@ def generar_y_guardar(peticion, zona):
                 usuario, resultado, descripcion=peticion["descripcion"],
                 estilo=peticion["estilo"], aspecto=peticion["aspecto"],
                 modelo_nombre=nombre_modelo, semilla_aleatoria=int(peticion["semilla"]) == 0,
-                cliente=peticion.get("cliente", ""),
+                cliente=peticion.get("cliente", ""), briefing=peticion.get("briefing", ""),
             )
             estado.update(label="Imagen lista", state="complete")
     except (ValueError, imagenes.ImagenFiltrada, imagenes.ErrorGeneracion) as e:
@@ -169,9 +181,15 @@ with col_formulario, st.container(key="tarjeta_formulario"):
             "3. Formato", list(FORMATOS), default="1:1",
             format_func=lambda a: FORMATOS[a],
         )
-        cliente = st.text_input(
-            "Cliente", max_chars=60, key="cliente_imagen", placeholder="Nombre del cliente",
-            help="Puedes dejarlo para luego, pero hace falta para enviar la imagen a revisión.")
+        # Paso 4 (I26): con cliente y briefing la imagen se puede enviar a revisión
+        # nada más generarla, sin ir a la galería.
+        st.markdown("4\\. Para quién es <span style='color:#64748B'>(puedes dejarlo para "
+                    "luego)</span>", unsafe_allow_html=True)
+        cliente = st.text_input("Cliente", max_chars=60, key="cliente_imagen",
+                                placeholder="Nombre del cliente")
+        briefing = st.text_area("Nota de briefing", max_chars=revision.MAX_BRIEFING,
+                                key="briefing_imagen", height=68,
+                                placeholder="Qué pidió el cliente: objetivo, público y tono")
         with st.expander("Copiar el estilo de una imagen (opcional)",
                          icon=":material/palette:"):
             archivo_referencia = st.file_uploader(
@@ -216,6 +234,7 @@ if enviado:
             "descripcion": descripcion, "estilo": estilo or "ninguno",
             "aspecto": aspecto or "1:1", "semilla": int(semilla), "negativo": negativo,
             "referencia": referencia, "fidelidad": fidelidad, "cliente": cliente,
+            "briefing": briefing,
         }, col_resultado)
 elif st.session_state.pop("pedir_variacion", False) and "ultima_peticion" in st.session_state:
     # Misma petición con otra semilla al azar.
@@ -240,7 +259,9 @@ with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"
         st.caption("Corrige lo que dice el aviso y vuelve a pulsar Generar imagen. "
                    "Tus imágenes anteriores siguen en la galería.")
     elif ultima:
-        activo = ultima["activo"]
+        # Releo la pieza: puede haber cambiado de estado mientras tanto (aprobada, por ejemplo).
+        guardada = datos.obtener_activo(ultima["activo"]["activo_id"]) or {}
+        activo = {**ultima["activo"], **guardada}
         st.image(ultima["png"])
         al_azar = " (al azar)" if activo.get("semilla_aleatoria") else ""
         st.caption(
@@ -250,20 +271,42 @@ with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"
             f"{costes.formato_usd(activo['coste_usd'])} · "
             f"{costes.formato_segundos(activo['segundos'])}"
         )
+        # Siguiente paso (I26): la imagen ya está en la galería como borrador; lo
+        # normal es enviarla a revisión. El botón de descarga solo sale cuando está
+        # aprobada, como en el resto de la app (R11).
         with st.container(horizontal=True, gap="small", vertical_alignment="center"):
-            st.button("Otra variación", icon=":material/refresh:", type="primary",
+            ui.etiqueta_estado(activo["estado"])
+            st.caption({"borrador": "Guardada en la galería.",
+                        "en_revision": "Enviada: ahora le toca al aprobador.",
+                        "aprobado": "Aprobada: lista para publicar.",
+                        "rechazado": "Te han pedido cambios: míralos en la galería."}
+                       [activo["estado"]])
+        falta = revision.falta_para_enviar(activo)
+        with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+            if activo["estado"] == "borrador" and not falta:
+                st.button("Enviar a revisión", icon=":material/send:", type="primary",
+                          on_click=enviar_a_revision, args=(activo,))
+            elif revision.puede_descargar_para_publicar(activo, usuario):
+                # Como en Textos y la galería: solo se descarga lo aprobado (R11).
+                st.download_button(
+                    "Descargar para publicar", ultima["png"],
+                    file_name=f"ventolera_{activo['activo_id'][:8]}.png", mime="image/png",
+                    icon=":material/download:", type="primary", on_click="ignore")
+            elif activo["estado"] == "borrador" and st.button(
+                    "Completar y enviar", icon=":material/edit:", type="primary",
+                    help=f"Falta {falta}. Se abre la ficha de la imagen en la galería."):
+                st.session_state["abrir_imagen"] = activo["activo_id"]
+                st.switch_page("paginas/galeria.py")
+            st.button("Otra variación", icon=":material/refresh:",
                       help="La misma descripción, estilo y formato con otra semilla.",
                       on_click=lambda: st.session_state.update(pedir_variacion=True),
                       disabled=quedan == 0 and not config.SIMULAR_BEDROCK)
-            st.download_button(
-                "Descargar", ultima["png"],
-                file_name=f"ventolera_{activo['activo_id'][:8]}.png",
-                mime="image/png", icon=":material/download:",
-            )
             # Copia la semilla al formulario para repetir la imagen con otro estilo.
-            st.button("Fijar semilla", icon=":material/push_pin:",
+            st.button("Fijar semilla", icon=":material/push_pin:", type="tertiary",
                       help="Pone esta semilla en Opciones avanzadas para comparar estilos.",
                       on_click=lambda s=activo["semilla"]: st.session_state.update(semilla=s))
+        if activo["estado"] == "borrador" and falta:
+            st.caption(f"Para enviarla a revisión falta {falta}.")
         with st.expander("Prompt enviado al modelo"):
             st.code(activo["prompt_modelo"], language=None, wrap_lines=True)
             st.write("**Prompt negativo:**")
@@ -275,7 +318,9 @@ with col_resultado, st.container(key="tarjeta_resultado" if ultima else "lienzo"
                 "1. **Describe** qué quieres ver: sujeto, lugar, luz y colores.\n"
                 "2. **Elige** un estilo y el formato de la pieza.\n"
                 "3. **Genera**. En menos de un minuto tendrás la imagen y quedará "
-                "guardada en la galería."
+                "guardada en la galería.\n"
+                "4. **Envíala a revisión**. Con el cliente y la nota de briefing puedes "
+                "hacerlo desde aquí mismo."
             )
             st.caption("Si quieres que se parezca a una campaña, sube una imagen en "
                        "\"Copiar el estilo de una imagen\".")

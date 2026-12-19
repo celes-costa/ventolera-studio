@@ -59,6 +59,12 @@ def test_turno_dice_a_quien_esperar():
         True, "Te toca decidir")
 
 
+def test_a_quien_le_toca_en_la_lista():
+    assert revision.a_quien_le_toca(pieza("en_revision")) == "Le toca al aprobador"
+    assert revision.a_quien_le_toca(pieza("rechazado")) == "Le toca a Pablo"
+    assert revision.a_quien_le_toca(pieza("aprobado")) == "Lista para publicar"
+
+
 def test_otro_redactor_no_envia_una_pieza_ajena():
     with pytest.raises(PermisoDenegado):
         revision.comprobar(pieza(), USUARIOS["otro_redactor"], "enviar")

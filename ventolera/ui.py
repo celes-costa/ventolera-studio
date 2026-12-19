@@ -158,6 +158,8 @@ _CSS = """
 }
 /* Pestañas algo más marcadas: son la forma de llegar al historial */
 [data-testid="stTabs"] button[role="tab"] p { font-size: .95rem; font-weight: 600; }
+/* Lista de Textos: filas más juntas */
+[class*="st-key-tarjeta_bandeja"] hr { margin: .25rem 0; }
 </style>
 """
 

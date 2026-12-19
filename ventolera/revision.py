@@ -145,6 +145,16 @@ def turno(pieza, usuario):
     return False, f"Esperando a {autor}"
 
 
+def a_quien_le_toca(pieza):
+    """Frase corta para listas: quién tiene que mover la pieza ahora."""
+    estado = pieza["estado"]
+    if estado == "en_revision":
+        return "Le toca al aprobador"
+    if estado == "aprobado":
+        return "Lista para publicar"
+    return f"Le toca a {pieza.get('autor_nombre') or 'su autor'}"
+
+
 def estado_tras_editar(estado):
     """Estado de un texto después de guardar una versión nueva."""
     if estado == "en_revision":

@@ -11,7 +11,6 @@ a quien lo mira; el briefing en una franja encima del texto, y los
 comentarios al lado, con la actividad automática en otra pestaña (I23).
 """
 
-import zlib
 
 import streamlit as st
 
@@ -108,14 +107,6 @@ def guardar_manual(activo_id, base_version, clave, texto_actual):
             f"Guardada la v{base_version + 1}")
 
 
-def _resumen_lista(texto):
-    """Cliente en una línea; debajo, estado, versión y comentarios sin resolver."""
-    nombre, color = ui.ESTADOS[texto["estado"]]
-    detalle = " ".join(p for p in (f":{color}-badge[{nombre}]", f"v{texto['version_actual']}",
-                                   panel_revision.contador(texto)) if p)
-    return f"{escapar_md(texto.get('cliente') or 'Sin cliente')}  \n{detalle}"
-
-
 # --- Cabecera y lista ------------------------------------------------------------
 
 ui.cabecera("Textos", "Escribe o pega un texto y mejóralo con Claude. "
@@ -125,68 +116,91 @@ if config.SIMULAR_BEDROCK:
              color="violet")
 
 lista = datos.listar_textos()
-col_lista, col_texto = st.columns([1.2, 3.3], gap="medium")
-
-with col_lista, st.container(key="tarjeta_lista"):
-    if editor and st.button("Nuevo texto", icon=":material/add:", type="primary",
-                            width="stretch"):
-        nuevo_texto()
-    # "Me toca" primero: lo que espera algo de este usuario (I23).
-    tocan = [t for t in lista if revision.me_toca(t, usuario)]
-    filtro = st.segmented_control(
-        "Mostrar", ["me_toca", "todos"], default="me_toca" if tocan else "todos",
-        format_func=lambda f: f"Me toca · {len(tocan)}" if f == "me_toca"
-        else f"Todos · {len(lista)}",
-        key="filtro_textos", label_visibility="collapsed", width="stretch") or "todos"
-    buscar = st.text_input("Buscar", placeholder="Buscar por título o cliente",
-                           label_visibility="collapsed", icon=":material/search:")
-    actual = st.session_state.get("texto_abierto")
-    # El texto abierto se queda en la lista aunque deje de tocarte (al aprobarlo,
-    # por ejemplo): si no, la pantalla saltaría a otro texto sin avisar.
-    base = (lista if filtro == "todos" else
-            [t for t in lista if t in tocan or t["activo_id"] == actual])
-    filtrados = [t for t in base if buscar.lower() in
-                 f"{t['titulo']} {t.get('cliente', '')}".lower()]
+elegido = st.session_state.get("texto_abierto")
+if elegido not in {t["activo_id"] for t in lista}:
     elegido = None
+
+
+def _abrir(activo_id):
+    st.session_state["texto_abierto"] = activo_id
+
+
+def _volver():
+    st.session_state.pop("texto_abierto", None)
+    st.session_state.pop("propuesta", None)
+
+
+def _fila(texto):
+    """Una fila de la lista: qué texto es, en qué estado está, a quién le toca y Abrir."""
+    nombre, color = ui.ESTADOS[texto["estado"]]
+    with st.container(key=f"fila_{texto['activo_id'][:8]}", horizontal=True,
+                      vertical_alignment="center", gap="medium"):
+        with st.container(width="stretch", gap=None):
+            st.markdown(f"**{escapar_md(texto['titulo'])}**")
+            st.caption(escapar_md(texto.get("cliente") or "Sin cliente"))
+        with st.container(width=210, gap=None):
+            st.markdown(" ".join(p for p in (
+                f":{color}-badge[{nombre}]", f"v{texto['version_actual']}",
+                panel_revision.contador(texto)) if p))
+            st.caption("Te toca a ti" if revision.me_toca(texto, usuario)
+                       else revision.a_quien_le_toca(texto))
+        st.caption(ui.fecha_local(texto["actualizado"]), width=130)
+        st.button("Abrir", icon=":material/arrow_forward:", key=f"abrir_{texto['activo_id']}",
+                  on_click=_abrir, args=(texto["activo_id"],), width=110,
+                  type="primary" if revision.me_toca(texto, usuario) else "secondary")
+
+
+# --- Lista de textos (pantalla de entrada) ---------------------------------------
+# Al entrar no hay ningún texto abierto: primero se ve qué hay y a quién le toca,
+# como en una bandeja de entrada, y se abre el que se quiera (I26).
+if elegido is None:
+    with st.container(horizontal=True, vertical_alignment="center"):
+        buscar = st.text_input("Buscar", placeholder="Buscar por título o cliente",
+                               label_visibility="collapsed", icon=":material/search:",
+                               width=360)
+        st.space("stretch")
+        if editor and st.button("Nuevo texto", icon=":material/add:", type="primary"):
+            nuevo_texto()
+    filtrados = [t for t in lista if buscar.lower() in
+                 f"{t['titulo']} {t.get('cliente', '')}".lower()]
+    tuyos = [t for t in filtrados if revision.me_toca(t, usuario)]
+    resto = [t for t in filtrados if t not in tuyos]
     if not lista:
-        st.caption("Todavía no hay textos.")
+        with st.container(key="lienzo"):
+            st.markdown("### :material/edit_note: Todavía no hay textos")
+            if editor:
+                st.markdown(
+                    "1. **Crea** un texto con el botón Nuevo texto.\n"
+                    "2. **Pide** a Claude que lo resuma, lo amplíe, lo corrija o "
+                    "proponga variaciones.\n"
+                    "3. **Compara** la propuesta con tu versión y acéptala solo si te "
+                    "convence. Todas las versiones quedan en el historial.")
+            else:
+                st.markdown("Cuando el equipo de redacción cree textos, podrás leerlos "
+                            "y comentarlos desde aquí.")
     elif not filtrados:
-        st.caption("Ningún texto coincide con la búsqueda." if buscar else
-                   "Ahora mismo no tienes nada pendiente. Mira en Todos.")
-    else:
-        ids = [t["activo_id"] for t in filtrados]
-        por_id = {t["activo_id"]: t for t in filtrados}
-        # La clave cambia cuando cambia la lista (texto nuevo o búsqueda). Si no,
-        # Streamlit conserva la selección anterior y no abre el texto recién creado.
-        elegido = st.radio(
-            "Textos", ids, index=ids.index(actual) if actual in ids else 0,
-            key=f"lista_textos_{zlib.crc32('|'.join(ids).encode())}",
-            format_func=lambda i: (":orange[●] " if por_id[i] in tocan else "")
-            + escapar_md(por_id[i]["titulo"]),
-            captions=[_resumen_lista(t) for t in filtrados],
-            label_visibility="collapsed",
-        )
-        st.session_state["texto_abierto"] = elegido
+        st.caption("Ningún texto coincide con la búsqueda.")
+    for clave, titulo, grupo, vacio in (
+            ("tarjeta_bandeja_tuyos", "Esperan algo de ti", tuyos,
+             "Ahora mismo ningún texto espera nada de ti."),
+            ("tarjeta_bandeja_resto", "Otros textos", resto, None)):
+        if not filtrados or (not grupo and vacio is None):
+            continue
+        with st.container(key=clave):
+            st.markdown(f"**{titulo}** · {len(grupo)}")
+            if not grupo:
+                st.caption(vacio)
+            for n, texto in enumerate(grupo):
+                if n:
+                    st.divider()
+                _fila(texto)
+    st.stop()
 
 # --- Texto abierto -------------------------------------------------------------
 
-with col_texto:
-    if elegido is None:
-        with st.container(key="lienzo"):
-            with st.container(height=380, vertical_alignment="center", border=False):
-                st.markdown("### :material/edit_note: Aquí verás el texto abierto")
-                if editor:
-                    st.markdown(
-                        "1. **Crea** un texto con el botón Nuevo texto.\n"
-                        "2. **Pide** a Claude que lo resuma, lo amplíe, lo corrija o "
-                        "proponga variaciones.\n"
-                        "3. **Compara** la propuesta con tu versión y acéptala solo si te "
-                        "convence. Todas las versiones quedan en el historial.")
-                else:
-                    st.markdown("Cuando el equipo de redacción cree textos, podrás leerlos "
-                                "y ver su historial desde aquí.")
-        st.stop()
-
+with st.container():
+    st.button("Volver a la lista", icon=":material/arrow_back:", type="tertiary",
+              on_click=_volver)
     activo = next(t for t in lista if t["activo_id"] == elegido)
     versiones = datos.listar_versiones(elegido)
     v_actual = activo["version_actual"]
