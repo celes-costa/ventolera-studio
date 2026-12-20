@@ -1,0 +1,335 @@
+// Revisión de una pieza (bloque 3): cabecera con pasos y decisión, encargo del
+// cliente y comentarios. La usan la ficha de la Galería y los Textos.
+// Las reglas vienen calculadas por la API (acciones, turno, falta_para_enviar)
+// y la API las vuelve a comprobar al actuar.
+import { useState } from "react";
+import { Accordion, Alert, Badge, Button, Card, Group, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
+import { Check, ClipboardList, Download, History, MessageSquarePlus, Pencil, Plus, RefreshCcw, Send, TriangleAlert, Undo2 } from "lucide-react";
+import { ErrorApi, llamar } from "../api.js";
+import { avisar, useApp } from "../contexto.jsx";
+import { descargarTexto, fechaLocal, ROLES } from "../util.js";
+import { ClienteTexto, Pasos } from "./Pieza.jsx";
+
+const AVISOS = {
+  enviar: "Pieza enviada a revisión",
+  retirar: "Pieza retirada de revisión",
+  aprobar: "Pieza aprobada",
+  pedir_cambios: "Cambios pedidos al autor",
+};
+
+function lineaEstado(p) {
+  if (p.estado === "en_revision" && p.enviado)
+    return `Enviada por ${p.estado_por_nombre || ""} el ${fechaLocal(p.enviado)}. Mientras está en revisión nadie la edita.`;
+  if (p.estado === "aprobado")
+    return `${p.aprobado_por_nombre || ""} aprobó ${p.version_aprobada ? `la v${p.version_aprobada}` : "la imagen"} el ${fechaLocal(p.aprobado_fecha)}.`;
+  if (p.estado === "rechazado") {
+    let texto = `${p.estado_por_nombre || ""} pidió cambios el ${fechaLocal(p.estado_fecha)}. Los tienes en Comentarios.`;
+    if (p.tipo === "imagen") texto += " Las imágenes no tienen versiones: genera otra con los cambios y envíala como pieza nueva.";
+    return texto;
+  }
+  if (p.version_aprobada) return `La v${p.version_aprobada} estaba aprobada; desde entonces hay cambios sin revisar.`;
+  return "";
+}
+
+export async function descargarParaPublicar(pieza) {
+  const d = await llamar(`api/piezas/${pieza.activo_id}/descarga`);
+  if (d.url) window.location.href = d.url;
+  else descargarTexto(d.nombre, d.texto);
+}
+
+export function CabeceraPieza({ pieza, titulo, detalle, avisos = [], alCambiar }) {
+  const { usuario } = useApp();
+  const [error, setError] = useState(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const [comentario, setComentario] = useState("");
+  const [ocupado, setOcupado] = useState("");
+  const acciones = pieza.acciones;
+  const nombreVersion = pieza.version_actual ? `la v${pieza.version_actual}` : "la imagen";
+  let frase = pieza.turno.frase;
+  if (usuario.rol === "administrador" && acciones.length && !pieza.turno.le_toca) frase += " · puedes actuar como administrador";
+
+  async function aplicar(accion) {
+    setOcupado(accion);
+    setError(null);
+    try {
+      await llamar(`api/piezas/${pieza.activo_id}/estado`, {
+        metodo: "POST",
+        cuerpo: { accion, comentario: accion === "pedir_cambios" ? comentario : "", estado: pieza.estado, version: pieza.version_actual ?? null },
+      });
+      avisar(AVISOS[accion]);
+      setPidiendo(false);
+      setComentario("");
+      alCambiar();
+    } catch (e) {
+      setError(e);
+      if (e instanceof ErrorApi && e.estado === 409) {
+        setPidiendo(false);
+        alCambiar();
+      }
+    } finally {
+      setOcupado("");
+    }
+  }
+
+  const linea = lineaEstado(pieza);
+  return (
+    <Card mb="md">
+      <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
+        <Stack gap={6} style={{ flex: "1 1 320px", minWidth: 0 }}>
+          <Title order={3}>{titulo}</Title>
+          <Text size="sm" c="dimmed">
+            <b className="oscuro"><ClienteTexto cliente={pieza.cliente} /></b> · {pieza.autor_nombre} · {detalle}
+          </Text>
+          <Pasos estado={pieza.estado} />
+        </Stack>
+        <Stack gap={8} align="flex-end" style={{ flex: "0 1 auto" }}>
+          <Text size="sm" fw={600} c={pieza.turno.le_toca ? "orange.8" : "dimmed"} ta="right">{frase}</Text>
+          <Group gap="xs" justify="flex-end">
+            {acciones.includes("retirar") && (
+              <Button variant="default" leftSection={<Undo2 size={16} />} loading={ocupado === "retirar"} onClick={() => aplicar("retirar")}>
+                Retirar de revisión
+              </Button>
+            )}
+            {acciones.includes("enviar") && (
+              <Tooltip label={`Falta ${pieza.falta_para_enviar}`} disabled={!pieza.falta_para_enviar}>
+                <Button leftSection={<Send size={16} />} disabled={Boolean(pieza.falta_para_enviar)} loading={ocupado === "enviar"} onClick={() => aplicar("enviar")}>
+                  Enviar a revisión
+                </Button>
+              </Tooltip>
+            )}
+            {acciones.includes("aprobar") && !pidiendo && (
+              <>
+                <Button variant="default" onClick={() => setPidiendo(true)}>Pedir cambios</Button>
+                <Button color="green" leftSection={<Check size={16} />} loading={ocupado === "aprobar"} onClick={() => aplicar("aprobar")}>
+                  Aprobar {nombreVersion}
+                </Button>
+              </>
+            )}
+            {pieza.puede_descargar && (
+              <Button leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).catch((e) => setError(e))}>
+                Descargar para publicar
+              </Button>
+            )}
+          </Group>
+          {acciones.includes("enviar") && pieza.falta_para_enviar && (
+            <Text size="xs" c="orange.8" ta="right">Para enviarla falta {pieza.falta_para_enviar}: añádelo en Encargo del cliente.</Text>
+          )}
+        </Stack>
+      </Group>
+
+      {linea && <Text size="sm" c="dimmed" mt="sm">{linea}</Text>}
+      {error && (
+        <Alert mt="sm" color={error.estado === 409 ? "orange" : "red"} icon={error.estado === 409 ? <RefreshCcw size={18} /> : <TriangleAlert size={18} />}>
+          {error.estado === 409
+            ? "Esta pieza ha cambiado mientras la mirabas (otra persona la ha movido o editado), así que no he aplicado tu acción. Aquí ves cómo está ahora."
+            : error.message}
+        </Alert>
+      )}
+      {acciones.includes("enviar") && avisos.map((a) => (
+        <Alert key={a} mt="sm" color="yellow" icon={<TriangleAlert size={18} />}>{a}</Alert>
+      ))}
+      {pidiendo && (
+        <Paper mt="md" p="md" bg="gray.0" withBorder>
+          <Textarea
+            label="Qué hay que cambiar"
+            placeholder="El autor lo verá en Comentarios. Por ejemplo: falta la llamada a la acción con el enlace"
+            autosize
+            minRows={3}
+            maxLength={1000}
+            value={comentario}
+            onChange={(e) => setComentario(e.currentTarget.value)}
+            data-autofocus
+          />
+          <Group mt="sm" gap="xs">
+            <Button color="red" loading={ocupado === "pedir_cambios"} disabled={!comentario.trim()} onClick={() => aplicar("pedir_cambios")}>
+              Enviar la petición de cambios
+            </Button>
+            <Button variant="subtle" onClick={() => setPidiendo(false)}>Cancelar</Button>
+          </Group>
+        </Paper>
+      )}
+    </Card>
+  );
+}
+
+export function Encargo({ pieza, alCambiar }) {
+  const { config } = useApp();
+  const [editando, setEditando] = useState(false);
+  const [cliente, setCliente] = useState(pieza.cliente || "");
+  const [encargo, setEncargo] = useState(pieza.briefing || "");
+  const [error, setError] = useState("");
+  const [guardando, setGuardando] = useState(false);
+  const editable = pieza.puede_editar_encargo;
+  const incompleta = Boolean(pieza.falta_para_enviar) && ["borrador", "rechazado"].includes(pieza.estado);
+  const vacio = !pieza.briefing && !pieza.cliente;
+
+  async function guardar() {
+    setGuardando(true);
+    setError("");
+    try {
+      await llamar(`api/piezas/${pieza.activo_id}/encargo`, { metodo: "PUT", cuerpo: { encargo, cliente } });
+      avisar("Encargo guardado");
+      setEditando(false);
+      alCambiar();
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setGuardando(false);
+    }
+  }
+
+  return (
+    <Paper className="franja-encargo" p="md" mb="md">
+      <Group justify="space-between" mb={editando || pieza.briefing ? "xs" : 0}>
+        <Tooltip label={config.revision.ayuda_encargo}>
+          <Group gap={6}><ClipboardList size={18} /><Text fw={600}>Encargo del cliente</Text></Group>
+        </Tooltip>
+        {editable && !editando && (
+          <Button
+            size="xs"
+            variant={incompleta ? "filled" : "default"}
+            leftSection={vacio ? <Plus size={14} /> : <Pencil size={14} />}
+            onClick={() => { setCliente(pieza.cliente || ""); setEncargo(pieza.briefing || ""); setEditando(true); }}
+          >
+            {vacio ? "Añadir encargo" : "Editar"}
+          </Button>
+        )}
+      </Group>
+      {editando ? (
+        <Stack gap="sm">
+          <TextInput label="Cliente" placeholder="Nombre del cliente" maxLength={60} value={cliente} onChange={(e) => setCliente(e.currentTarget.value)} />
+          <Textarea
+            label="Qué pidió el cliente"
+            placeholder="Objetivo, público, tono y palabras que evitar"
+            autosize
+            minRows={3}
+            maxLength={config.revision.max_encargo}
+            value={encargo}
+            onChange={(e) => setEncargo(e.currentTarget.value)}
+          />
+          {error && <Alert color="red">{error}</Alert>}
+          <Group gap="xs">
+            <Button loading={guardando} onClick={guardar}>Guardar encargo</Button>
+            <Button variant="subtle" onClick={() => setEditando(false)}>Cancelar</Button>
+          </Group>
+        </Stack>
+      ) : (
+        <>
+          {pieza.briefing && <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>{pieza.briefing}</Text>}
+          {!pieza.briefing && !editable && <Text size="sm" c="dimmed">El autor aún no ha escrito qué pidió el cliente.</Text>}
+          {editable && pieza.falta_para_enviar && (
+            <Text size="xs" c="orange.8" mt={4}>Falta {pieza.falta_para_enviar}: hace falta para enviar la pieza a revisión.</Text>
+          )}
+        </>
+      )}
+    </Paper>
+  );
+}
+
+function UnComentario({ c, pieza, alCambiar }) {
+  const [ocupado, setOcupado] = useState(false);
+  async function resolver() {
+    setOcupado(true);
+    try {
+      await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: c.fecha_id, resuelto: !c.resuelto } });
+      avisar(c.resuelto ? "Comentario reabierto" : "Comentario resuelto");
+      alCambiar();
+    } catch (e) {
+      avisar(e.message, "error");
+    } finally {
+      setOcupado(false);
+    }
+  }
+  return (
+    <Paper p="sm" withBorder className={c.resuelto ? "comentario resuelto" : "comentario"}>
+      <Text size="xs" c="dimmed">
+        <b className="oscuro">{c.autor_nombre}</b> · {ROLES[c.rol] || c.rol} · {fechaLocal(c.fecha)}{c.version ? ` · v${c.version}` : ""}
+      </Text>
+      <Text size="sm" mt={4} style={{ whiteSpace: "pre-wrap" }}>{c.texto}</Text>
+      {c.puede_resolver && (
+        <Button size="compact-xs" variant="subtle" mt={6} loading={ocupado} leftSection={c.resuelto ? <Undo2 size={12} /> : <Check size={12} />} onClick={resolver}>
+          {c.resuelto ? "Reabrir" : "Marcar como resuelto"}
+        </Button>
+      )}
+    </Paper>
+  );
+}
+
+export function Comentarios({ pieza, hilo, alCambiar }) {
+  const { config, puede } = useApp();
+  const [texto, setTexto] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const comentarios = hilo.filter((c) => c.tipo === "comentario");
+  const eventos = hilo.filter((c) => c.tipo === "evento").reverse();
+  const abiertos = comentarios.filter((c) => !c.resuelto);
+  const resueltos = comentarios.filter((c) => c.resuelto);
+
+  async function comentar() {
+    setEnviando(true);
+    try {
+      await llamar(`api/piezas/${pieza.activo_id}/comentarios`, { metodo: "POST", cuerpo: { texto } });
+      setTexto("");
+      avisar("Comentario publicado");
+      alCambiar();
+    } catch (e) {
+      avisar(e.message, "error");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  return (
+    <Card padding="md">
+      <Tabs defaultValue="comentarios">
+        <Tabs.List mb="sm">
+          <Tabs.Tab value="comentarios">Comentarios ({comentarios.length})</Tabs.Tab>
+          <Tabs.Tab value="actividad">Actividad ({eventos.length})</Tabs.Tab>
+        </Tabs.List>
+        <Tabs.Panel value="comentarios">
+          <Stack gap="sm">
+            {abiertos.length > 0 && <Badge color="orange" w="fit-content">{abiertos.length} sin resolver</Badge>}
+            {!comentarios.length && <Text size="sm" c="dimmed">Nadie ha comentado todavía.</Text>}
+            {abiertos.map((c) => <UnComentario key={c.fecha_id} c={c} pieza={pieza} alCambiar={alCambiar} />)}
+            {resueltos.length > 0 && (
+              <Accordion variant="contained" chevronPosition="left">
+                <Accordion.Item value="resueltos">
+                  <Accordion.Control>Resueltos ({resueltos.length})</Accordion.Control>
+                  <Accordion.Panel>
+                    <Stack gap="sm">{resueltos.map((c) => <UnComentario key={c.fecha_id} c={c} pieza={pieza} alCambiar={alCambiar} />)}</Stack>
+                  </Accordion.Panel>
+                </Accordion.Item>
+              </Accordion>
+            )}
+            {puede("comentar") && (
+              <>
+                <Textarea
+                  placeholder="Escribe un comentario para el equipo"
+                  autosize
+                  minRows={2}
+                  maxLength={config.revision.max_comentario}
+                  value={texto}
+                  onChange={(e) => setTexto(e.currentTarget.value)}
+                  aria-label="Nuevo comentario"
+                />
+                <Button variant="default" leftSection={<MessageSquarePlus size={16} />} w="fit-content" disabled={!texto.trim()} loading={enviando} onClick={comentar}>
+                  Comentar
+                </Button>
+              </>
+            )}
+          </Stack>
+        </Tabs.Panel>
+        <Tabs.Panel value="actividad">
+          <Stack gap={6}>
+            {!eventos.length && <Text size="sm" c="dimmed">Todavía no ha pasado nada con esta pieza.</Text>}
+            {eventos.map((e) => (
+              <Group key={e.fecha_id} gap={6} wrap="nowrap" align="flex-start">
+                <History size={14} className="icono-suave" style={{ marginTop: 3, flexShrink: 0 }} />
+                <Text size="sm" c="dimmed"><b className="oscuro">{e.autor_nombre}</b> {e.texto} · {fechaLocal(e.fecha)}</Text>
+              </Group>
+            ))}
+          </Stack>
+        </Tabs.Panel>
+      </Tabs>
+    </Card>
+  );
+}

@@ -1,0 +1,330 @@
+import { useEffect, useState } from "react";
+import { Accordion, Alert, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
+import { Dropzone } from "@mantine/dropzone";
+import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, Sparkles, TriangleAlert, X } from "lucide-react";
+import { llamar } from "../api.js";
+import { avisar, useApp } from "../contexto.jsx";
+import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
+import { descargarParaPublicar } from "../componentes/Revision.jsx";
+import { formatoSegundos, formatoUsd } from "../util.js";
+
+// Los seis formatos que más usa la agencia (I12).
+const FORMATOS = { "1:1": "Post 1:1", "4:5": "Feed 4:5", "9:16": "Stories 9:16", "16:9": "Banner 16:9", "2:3": "Cartel 2:3", "21:9": "Web 21:9" };
+
+const EJEMPLOS = {
+  Producto: "Botella de horchata artesanal sobre una mesa de madera clara, luz de mañana, fondo de huerta desenfocado",
+  Lifestyle: "Grupo de amigos brindando con horchata en una terraza junto al mar al atardecer, ambiente de verano",
+  Cartel: "Ilustración para un festival de música en la playa, palmeras, sol grande y colores cálidos",
+};
+
+const FRASE_ESTADO = {
+  borrador: "Guardada en la galería.",
+  en_revision: "Enviada: ahora le toca al aprobador.",
+  aprobado: "Aprobada: lista para publicar.",
+  rechazado: "Te han pedido cambios: míralos en la galería.",
+};
+
+function leerBase64(archivo) {
+  return new Promise((resolver, fallar) => {
+    const lector = new FileReader();
+    lector.onload = () => resolver(String(lector.result).split(",")[1]);
+    lector.onerror = fallar;
+    lector.readAsDataURL(archivo);
+  });
+}
+
+function Cronometro() {
+  const [s, setS] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setS((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, []);
+  return <Text size="sm" c="dimmed">{s} s</Text>;
+}
+
+export default function Generar() {
+  const { config } = useApp();
+  const cfg = config.imagen;
+  const [form, setForm] = useState({
+    descripcion: "", estilo: cfg.estilo_defecto, aspecto: "1:1", cliente: "", encargo: "", semilla: 0, negativo: "", fidelidad: cfg.fidelidad_defecto,
+  });
+  const [referencia, setReferencia] = useState(null);
+  const [cuota, setCuota] = useState(null);
+  const [generando, setGenerando] = useState(false);
+  const [error, setError] = useState("");
+  const [ultima, setUltima] = useState(null);
+  const [historial, setHistorial] = useState([]);
+  const [completar, setCompletar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    llamar("api/imagenes/cuota").then(setCuota).catch(() => {});
+  }, []);
+
+  // El valor se lee antes de setForm: dentro del actualizador el evento ya no
+  // tiene currentTarget y se guardaría el evento en lugar del texto.
+  const cambiar = (campo) => (valor) => {
+    const nuevo = valor?.currentTarget ? valor.currentTarget.value : valor;
+    setForm((f) => ({ ...f, [campo]: nuevo }));
+  };
+  const sinCupo = !config.simulado && cuota?.quedan === 0;
+  const precio = formatoUsd(Object.values(cfg.modelos)[0].precio_imagen);
+
+  async function generar(peticion = form) {
+    if (!peticion.descripcion.trim()) {
+      setError("Escribe una descripción de la imagen.");
+      return;
+    }
+    setGenerando(true);
+    setError("");
+    try {
+      const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0 };
+      if (referencia) cuerpo.referencia = await leerBase64(referencia);
+      const r = await llamar("api/imagenes", { metodo: "POST", cuerpo });
+      setUltima(r.pieza);
+      setCuota(r.cuota);
+      setHistorial((h) => [r.pieza, ...h].slice(0, 6));
+      avisar("Imagen guardada en la galería como borrador");
+    } catch (e) {
+      setError(e.message);
+      setUltima(null);
+    } finally {
+      setGenerando(false);
+    }
+  }
+
+  async function enviar(pieza, encargo) {
+    setOcupado(true);
+    try {
+      if (encargo) await llamar(`api/piezas/${pieza.activo_id}/encargo`, { metodo: "PUT", cuerpo: encargo });
+      const r = await llamar(`api/piezas/${pieza.activo_id}/estado`, { metodo: "POST", cuerpo: { accion: "enviar", estado: "borrador" } });
+      setUltima(r.pieza);
+      setCompletar(false);
+      avisar("Imagen enviada a revisión");
+    } catch (e) {
+      avisar(e.message, "error");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <>
+      <CabeceraPagina seccion="Estudio" titulo="Generar imagen" subtitulo="Describe la pieza, elige estilo y formato, y pulsa Generar. Cada imagen se guarda en la galería como borrador.">
+        {config.simulado ? (
+          <Badge color="violet" leftSection={<FlaskConical size={12} />}>Modo simulado: sin Bedrock ni coste</Badge>
+        ) : cuota && (
+          <Stack gap={4} w={220}>
+            <Text size="sm" c="dimmed">Hoy te quedan <b className="oscuro">{cuota.quedan} de {cuota.limite}</b> imágenes</Text>
+            <Progress value={(100 * cuota.usadas) / cuota.limite} size="sm" />
+          </Stack>
+        )}
+      </CabeceraPagina>
+
+      <Grid gutter="xl">
+        <Grid.Col span={{ base: 12, md: 5 }}>
+          <Card>
+            <Stack gap="md">
+              <div>
+                <Text size="sm" fw={500} mb={6}>¿Sin ideas? Empieza con un ejemplo</Text>
+                <Group gap="xs">
+                  {Object.entries(EJEMPLOS).map(([nombre, texto]) => (
+                    <Button key={nombre} size="compact-sm" variant="light" radius="xl" onClick={() => cambiar("descripcion")(texto)}>{nombre}</Button>
+                  ))}
+                </Group>
+              </div>
+              <Textarea
+                label="1. Describe la imagen"
+                placeholder="Qué sale, dónde, con qué luz y colores. Por ejemplo: botella de horchata sobre una mesa de madera, luz de mañana"
+                autosize
+                minRows={4}
+                maxLength={cfg.max_caracteres}
+                value={form.descripcion}
+                onChange={cambiar("descripcion")}
+              />
+              <div>
+                <Text size="sm" fw={500} mb={6}>2. Estilo</Text>
+                <Chip.Group value={form.estilo} onChange={cambiar("estilo")}>
+                  <Group gap="xs">{Object.entries(cfg.estilos).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}</Group>
+                </Chip.Group>
+              </div>
+              <div>
+                <Text size="sm" fw={500} mb={6}>3. Formato</Text>
+                <Chip.Group value={form.aspecto} onChange={cambiar("aspecto")}>
+                  <Group gap="xs">{Object.entries(FORMATOS).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}</Group>
+                </Chip.Group>
+              </div>
+              <TextInput label="4. Cliente (opcional)" placeholder="Nombre del cliente; también puedes ponerlo luego" maxLength={60} value={form.cliente} onChange={cambiar("cliente")} />
+              <Textarea
+                label="Qué pidió el cliente"
+                description={config.revision.ayuda_encargo}
+                placeholder="Objetivo, público, tono y palabras que evitar"
+                autosize
+                minRows={2}
+                maxLength={config.revision.max_encargo}
+                value={form.encargo}
+                onChange={cambiar("encargo")}
+              />
+              <Accordion variant="contained" chevronPosition="right">
+                <Accordion.Item value="referencia">
+                  <Accordion.Control icon={<Palette size={16} />}>Copiar el estilo de una imagen (opcional)</Accordion.Control>
+                  <Accordion.Panel>
+                    {referencia ? (
+                      <Group justify="space-between" mb="sm">
+                        <Text size="sm" truncate>{referencia.name}</Text>
+                        <Button size="compact-sm" variant="subtle" color="red" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
+                      </Group>
+                    ) : (
+                      <Dropzone
+                        onDrop={(f) => setReferencia(f[0])}
+                        onReject={() => avisar("Sube un PNG, JPG o WEBP de hasta 4 MB.", "error")}
+                        maxSize={cfg.max_bytes_referencia}
+                        accept={["image/png", "image/jpeg", "image/webp"]}
+                        multiple={false}
+                        mb="sm"
+                      >
+                        <Group justify="center" gap="sm" mih={80} style={{ pointerEvents: "none" }}>
+                          <ImagePlus size={26} className="icono-suave" />
+                          <div>
+                            <Text size="sm">Arrastra una imagen o haz clic para elegirla</Text>
+                            <Text size="xs" c="dimmed">Un moodboard o una pieza de la campaña. Se copia su estilo y sus colores, no su contenido. No se guarda.</Text>
+                          </div>
+                        </Group>
+                      </Dropzone>
+                    )}
+                    <Text size="sm" mb={4}>Cuánto se parece al estilo de la referencia</Text>
+                    <Slider min={0} max={1} step={0.1} value={form.fidelidad} onChange={cambiar("fidelidad")} marks={[{ value: 0, label: "0" }, { value: 1, label: "1" }]} mb="md" />
+                  </Accordion.Panel>
+                </Accordion.Item>
+                <Accordion.Item value="avanzadas">
+                  <Accordion.Control icon={<Settings2 size={16} />}>Opciones avanzadas</Accordion.Control>
+                  <Accordion.Panel>
+                    <Stack gap="sm">
+                      <NumberInput
+                        label="Semilla (0 = al azar)"
+                        description="Con la misma descripción, estilo y semilla sale la misma imagen. Sirve para comparar estilos."
+                        min={0}
+                        max={cfg.semilla_max}
+                        allowDecimal={false}
+                        value={form.semilla}
+                        onChange={cambiar("semilla")}
+                      />
+                      <TextInput
+                        label="Lo que no quieres que salga (prompt negativo)"
+                        description={`Mejor en inglés. Siempre se añade "${cfg.negativo_base}".`}
+                        placeholder="people, logo"
+                        value={form.negativo}
+                        onChange={cambiar("negativo")}
+                      />
+                    </Stack>
+                  </Accordion.Panel>
+                </Accordion.Item>
+              </Accordion>
+              <Button size="md" className="boton-generar" leftSection={<Sparkles size={18} />} loading={generando} disabled={sinCupo} onClick={() => generar()}>
+                Generar imagen
+              </Button>
+              <Text size="xs" c="dimmed">{precio} por imagen · de 10 a 45 s · la imagen lleva la marca "Generado con IA"</Text>
+            </Stack>
+          </Card>
+        </Grid.Col>
+
+        <Grid.Col span={{ base: 12, md: 7 }}>
+          <Card className={ultima || generando ? "" : "lienzo"} mih={470}>
+            {generando ? (
+              <Stack align="center" justify="center" mih={430} gap="xs">
+                <Loader />
+                <Text fw={600}>Generando la imagen...</Text>
+                <Text size="sm" c="dimmed">Enviada a Amazon Bedrock ({referencia ? "Stability Style Guide" : "Stability Control Structure"}). Suele tardar entre 10 y 45 segundos.</Text>
+                <Cronometro />
+              </Stack>
+            ) : error ? (
+              <Stack justify="center" mih={430}>
+                <Alert color="red" icon={<TriangleAlert size={18} />} title="No se ha podido generar la imagen">{error}</Alert>
+                <Text size="sm" c="dimmed">Corrige lo que dice el aviso y vuelve a pulsar Generar imagen. Tus imágenes anteriores siguen en la galería.</Text>
+              </Stack>
+            ) : ultima ? (
+              <Stack gap="sm">
+                <Image src={ultima.url} alt={ultima.descripcion} radius="md" />
+                <Text size="xs" c="dimmed">
+                  {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
+                </Text>
+                <Group gap="sm"><EstadoBadge estado={ultima.estado} /><Text size="sm" c="dimmed">{FRASE_ESTADO[ultima.estado]}</Text></Group>
+                <Group gap="sm">
+                  {ultima.estado === "borrador" && !ultima.falta_para_enviar && (
+                    <Button leftSection={<Send size={16} />} loading={ocupado} onClick={() => enviar(ultima)}>Enviar a revisión</Button>
+                  )}
+                  {ultima.estado === "borrador" && ultima.falta_para_enviar && (
+                    <Tooltip label={`Falta ${ultima.falta_para_enviar}. Lo pones aquí mismo y se envía.`}>
+                      <Button leftSection={<Send size={16} />} onClick={() => setCompletar(true)}>Completar y enviar</Button>
+                    </Tooltip>
+                  )}
+                  {ultima.puede_descargar && <Button leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(ultima)}>Descargar para publicar</Button>}
+                  <Tooltip label="La misma descripción, estilo y formato con otra semilla.">
+                    <Button variant="default" leftSection={<RefreshCw size={16} />} disabled={sinCupo} onClick={() => generar({ ...form, semilla: 0 })}>Otra variación</Button>
+                  </Tooltip>
+                  <Tooltip label="Pone esta semilla en Opciones avanzadas para comparar estilos.">
+                    <Button variant="subtle" leftSection={<Pin size={16} />} onClick={() => { cambiar("semilla")(ultima.semilla); avisar(`Semilla ${ultima.semilla} fijada`); }}>Fijar semilla</Button>
+                  </Tooltip>
+                </Group>
+                <Accordion variant="contained">
+                  <Accordion.Item value="prompt">
+                    <Accordion.Control>Prompt enviado al modelo</Accordion.Control>
+                    <Accordion.Panel>
+                      <Code block>{ultima.prompt_modelo}</Code>
+                      <Text size="sm" fw={600} mt="sm">Prompt negativo</Text>
+                      <Code block>{ultima.negative_prompt || "(ninguno)"}</Code>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
+              </Stack>
+            ) : (
+              <Stack justify="center" mih={430} maw={460} mx="auto" gap="sm">
+                <Group gap="xs"><Sparkles size={22} /><Title order={3}>Tu imagen aparecerá aquí</Title></Group>
+                <ol className="pasos-lista">
+                  <li><b>Describe</b> qué quieres ver: sujeto, lugar, luz y colores.</li>
+                  <li><b>Elige</b> un estilo y el formato de la pieza.</li>
+                  <li><b>Genera</b>. En menos de un minuto tendrás la imagen y quedará guardada en la galería.</li>
+                  <li><b>Envíala a revisión</b>. Si indicas el cliente y lo que pidió, puedes hacerlo desde aquí mismo.</li>
+                </ol>
+                <Text size="xs" c="dimmed">Si quieres que se parezca a una campaña, sube una imagen en "Copiar el estilo de una imagen".</Text>
+              </Stack>
+            )}
+            {historial.length > 1 && (
+              <>
+                <Text className="seccion" mt="md" mb={6}>En esta sesión</Text>
+                <SimpleGrid cols={6} spacing="xs">
+                  {historial.map((p) => (
+                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.url} alt={p.descripcion} radius="sm" className="miniatura" /></a>
+                  ))}
+                </SimpleGrid>
+              </>
+            )}
+          </Card>
+        </Grid.Col>
+      </Grid>
+
+      {ultima && <CompletarYEnviar abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} enviar={enviar} ocupado={ocupado} />}
+    </>
+  );
+}
+
+function CompletarYEnviar({ abierto, cerrar, pieza, enviar, ocupado }) {
+  const { config } = useApp();
+  const [cliente, setCliente] = useState(pieza.cliente || "");
+  const [encargo, setEncargo] = useState(pieza.briefing || "");
+  return (
+    <Modal opened={abierto} onClose={cerrar} title="Completar y enviar a revisión" centered>
+      <Stack>
+        <Text size="sm" c="dimmed">El aprobador necesita saber para quién es y qué pidió el cliente.</Text>
+        <TextInput label="Cliente" maxLength={60} value={cliente} onChange={(e) => setCliente(e.currentTarget.value)} data-autofocus />
+        <Textarea label="Qué pidió el cliente" description={config.revision.ayuda_encargo} autosize minRows={3} maxLength={config.revision.max_encargo} value={encargo} onChange={(e) => setEncargo(e.currentTarget.value)} />
+        <Group justify="flex-end">
+          <Button variant="subtle" onClick={cerrar}>Cancelar</Button>
+          <Button leftSection={<Send size={16} />} loading={ocupado} disabled={!cliente.trim() || !encargo.trim()} onClick={() => enviar(pieza, { cliente, encargo })}>
+            Guardar y enviar
+          </Button>
+        </Group>
+      </Stack>
+    </Modal>
+  );
+}

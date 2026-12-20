@@ -1,0 +1,87 @@
+// Formatos y textos que se repiten en toda la app.
+
+const MADRID = "Europe/Madrid";
+
+export function fechaLocal(iso, { soloDia = false } = {}) {
+  if (!iso) return "";
+  const fecha = new Date(iso.split("#")[0]);
+  return new Intl.DateTimeFormat("es-ES", {
+    timeZone: MADRID,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    ...(soloDia ? {} : { hour: "2-digit", minute: "2-digit" }),
+  }).format(fecha);
+}
+
+export function hoyLargo() {
+  return new Intl.DateTimeFormat("es-ES", { timeZone: MADRID, day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date());
+}
+
+// Igual que costes.formato_usd: 0.04 -> "0,04 USD", 0.0021 -> "0,0021 USD".
+export function formatoUsd(cantidad) {
+  let texto = Number(cantidad || 0).toFixed(4).replace(/0+$/, "");
+  if (texto.endsWith(".")) texto += "00";
+  else if (texto.split(".")[1].length < 2) texto += "0";
+  return `${texto.replace(".", ",")} USD`;
+}
+
+export function formatoSegundos(s) {
+  return `${Number(s || 0).toFixed(1).replace(".", ",")} s`;
+}
+
+export function nombrePila(nombre) {
+  return (nombre || "").split(" (")[0];
+}
+
+export function iniciales(nombre) {
+  return (nombre || "")
+    .replace("(", " ")
+    .split(/\s+/)
+    .filter((p) => /^\p{L}/u.test(p))
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join("") || "?";
+}
+
+export function tituloCorto(texto, maximo = 70) {
+  const limpio = (texto || "Sin título").replace(/\s+/g, " ").trim();
+  return limpio.length > maximo ? `${limpio.slice(0, maximo - 1).trimEnd()}…` : limpio;
+}
+
+export const ESTADOS = {
+  borrador: "Borrador",
+  en_revision: "En revisión",
+  rechazado: "Cambios pedidos",
+  aprobado: "Aprobado",
+};
+
+export const ROLES = {
+  administrador: "Administrador",
+  disenador: "Diseñador",
+  redactor: "Redactor",
+  aprobador: "Aprobador",
+};
+
+// Primero lo devuelto con cambios, luego lo que espera decisión (lo más antiguo
+// antes) y al final los borradores. Igual que panel_revision.orden_pendientes.
+export function ordenPendientes(piezas) {
+  const prioridad = { rechazado: 0, en_revision: 1, borrador: 2 };
+  const clave = (p) => p.enviado || p.actualizado || p.fecha;
+  return [...piezas].sort(
+    (a, b) => (prioridad[a.estado] ?? 3) - (prioridad[b.estado] ?? 3) || clave(a).localeCompare(clave(b)),
+  );
+}
+
+export function rutaDePieza(pieza) {
+  return pieza.tipo === "texto" ? `#/textos/${pieza.activo_id}` : `#/galeria/${pieza.activo_id}`;
+}
+
+export function descargarTexto(nombre, contenido) {
+  const url = URL.createObjectURL(new Blob([contenido], { type: "text/plain;charset=utf-8" }));
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre;
+  enlace.click();
+  URL.revokeObjectURL(url);
+}

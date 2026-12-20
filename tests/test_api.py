@@ -195,3 +195,16 @@ def test_propuesta_de_claude_firmada_y_aceptada(cliente, almacen, monkeypatch):
 def test_un_token_de_propuesta_no_sirve_de_sesion(cliente):
     falso = tokens.firmar_propuesta({"sub": "admin", "nombre": "x", "rol": "administrador"})
     assert cliente.get("/api/yo", headers={"Authorization": f"Bearer {falso}"}).status_code == 401
+
+
+def test_comparar_versiones(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.datos, "listar_versiones", lambda a: [
+        {"version": 2, "texto": "vendemos horchata fresca"},
+        {"version": 1, "texto": "vendemos horchata"}])
+    cabecera = _token(cliente, REDACTORA)
+    r = cliente.get("/api/textos/t1/comparar?antes=1&despues=2", headers=cabecera)
+    assert r.status_code == 200
+    assert r.json()["cambios"] == {"quitadas": 0, "anadidas": 1}
+    assert ["anadido", "fresca"] in [[t, x.strip()] for t, x in r.json()["trozos"]]
+    assert cliente.get("/api/textos/t1/comparar?antes=1&despues=9",
+                       headers=cabecera).status_code == 404

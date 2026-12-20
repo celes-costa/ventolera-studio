@@ -205,7 +205,23 @@ def ficha(activo_id: str, usuario=Usuario):
         for v in versiones:
             v["etiqueta"] = textos.etiqueta_origen(v)
         respuesta["versiones"] = versiones
+        # Antes de enviar, los mismos controles de R5 contra el texto inicial.
+        inicial = versiones[-1]["texto"] if versiones else p["texto_actual"]
+        respuesta["avisos"] = [a.replace("del original", "del texto inicial") for a in
+                               textos.revisar(inicial, p["texto_actual"], "manual", _marcas(p))]
     return respuesta
+
+
+@app.get("/api/textos/{activo_id}/comparar")
+def comparar(activo_id: str, antes: int, despues: int, usuario=Usuario):
+    """Comparación palabra a palabra de dos versiones (R6)."""
+    _texto(activo_id, usuario)
+    texto_de = {v["version"]: v["texto"] for v in datos.listar_versiones(activo_id)}
+    if antes not in texto_de or despues not in texto_de:
+        raise HTTPException(status_code=404, detail="Esa versión no existe.")
+    quitadas, anadidas = textos.resumen_cambios(texto_de[antes], texto_de[despues])
+    return {"trozos": textos.comparar_trozos(texto_de[antes], texto_de[despues]),
+            "cambios": {"quitadas": quitadas, "anadidas": anadidas}}
 
 
 @app.get("/api/piezas/{activo_id}/descarga")
@@ -337,6 +353,11 @@ class Descartar(BaseModel):
     operacion: str
 
 
+def _marcas(p):
+    # Las marcas del texto y el cliente: si una propuesta los pierde, se avisa (R5).
+    return p.get("marcas", []) + ([p["cliente"]] if p.get("cliente") else [])
+
+
 def _texto(activo_id, usuario):
     p = _cargar(activo_id, usuario)
     if p["tipo"] != "texto":
@@ -360,7 +381,7 @@ def mejorar_con_claude(activo_id: str, peticion: PeticionClaude, usuario=Usuario
         raise HTTPException(status_code=400, detail="Operación desconocida.")
     try:
         propuesta = textos.editar(peticion.texto, peticion.operacion, peticion.tono,
-                                  p.get("marcas", []))
+                                  _marcas(p))
     except (textos.ErrorEdicion, ValueError) as error:
         raise HTTPException(status_code=502, detail=str(error))
     # Bedrock cobra la propuesta aunque luego se descarte: la apunto ya (R13).
