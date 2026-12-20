@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Accordion, Alert, Anchor, Button, Card, Grid, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
-import { ArrowRight, BadgeCheck, ChevronDown, FileText, Images, ReceiptText, Sparkles } from "lucide-react";
+import { Accordion, Alert, Anchor, Button, Card, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
+import { BadgeCheck, ChevronDown, ImagePlus, ReceiptText } from "lucide-react";
 import { Cargando, useApp, useDatos } from "../contexto.jsx";
-import { FilaPieza } from "../componentes/Pieza.jsx";
+import { CabeceraPagina, FilaPieza } from "../componentes/Pieza.jsx";
 import { COLOR_ESTADO } from "../tema.js";
 import { descargarTexto, ESTADOS, fechaLocal, formatoUsd, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
 
@@ -21,78 +21,55 @@ const NOMBRES_PERMISOS = {
   gestionar_usuarios: "Gestionar usuarios (por script, no desde la app)",
 };
 
-function Bienvenida({ pendientes }) {
+// Cabecera sencilla: quién eres, la fecha y los atajos de tu rol.
+function Cabecera() {
   const { usuario, puede } = useApp();
-  const nombre = nombrePila(usuario.nombre);
-  let titulo = `Hola, ${nombre}`;
-  let texto = "Pega un texto y pide a Claude que lo resuma, lo amplíe, lo corrija o proponga variaciones. Tú decides qué cambios se quedan.";
-  if (puede("generar_imagen")) {
-    titulo = `¿Qué creamos hoy, ${nombre}?`;
-    texto = "Describe una pieza y en menos de un minuto tendrás la imagen en la galería, lista para revisar.";
-  } else if (puede("aprobar")) {
-    texto = pendientes
-      ? `Tienes ${pendientes} ${pendientes === 1 ? "pieza pendiente" : "piezas pendientes"} de revisión. Las tienes en la lista de abajo.`
-      : "No hay piezas pendientes de revisión. Cuando el equipo envíe una, aparecerá aquí abajo.";
-  }
   return (
-    <div className="hero">
-      <Text className="seccion" c="cielo.3">{ROLES[usuario.rol]} · {hoyLargo()}</Text>
-      <Title order={1} c="white" mt={4}>{titulo}</Title>
-      <Text c="noche.2" mt={6} maw={620}>{texto}</Text>
-      <Group gap="sm" mt="lg">
-        {puede("generar_imagen") && <Button component="a" href="#/generar" variant="white" leftSection={<Sparkles size={16} />}>Generar imagen</Button>}
-        {puede("editar_texto") && <Button component="a" href="#/textos" variant="white" leftSection={<FileText size={16} />}>Editar textos</Button>}
-        <Button component="a" href="#/galeria" variant="white" leftSection={<Images size={16} />}>Ver la galería</Button>
+    <CabeceraPagina titulo={`Hola, ${nombrePila(usuario.nombre)}`} subtitulo={`${ROLES[usuario.rol]} · ${hoyLargo()}`}>
+      <Group gap="xs">
+        {puede("generar_imagen") && <Button component="a" href="#/generar" leftSection={<ImagePlus size={16} />}>Generar imagen</Button>}
       </Group>
-    </div>
+    </CabeceraPagina>
   );
 }
 
-function ComoVa({ piezas }) {
+function cifraDelRol(datos, config, puede) {
+  if (datos.cuota) return { titulo: "Tus imágenes hoy", valor: `${datos.cuota.usadas} de ${datos.cuota.limite}`, ayuda: "Límite diario por usuario para proteger el presupuesto. Las imágenes simuladas no cuentan." };
+  if (puede("ver_costes")) return { titulo: "Gasto en IA hoy", valor: formatoUsd(datos.gasto_hoy), ayuda: `Suma de las llamadas a Bedrock de hoy, con los precios del ${config.fecha_precios}.` };
+  return null;
+}
+
+function ComoVa({ datos }) {
+  const { config, puede } = useApp();
+  const piezas = datos.piezas;
   const cuenta = Object.fromEntries(ORDEN_ESTADOS.map((e) => [e, piezas.filter((p) => p.estado === e).length]));
   const total = piezas.length;
+  const cifra = cifraDelRol(datos, config, puede);
   return (
-    <Card h="100%">
-      <Text fw={600} mb="sm">Cómo va el trabajo · <Text span c="dimmed" fw={400}>{total} piezas</Text></Text>
-      <Progress.Root size={14} radius="xl">
+    <Card padding="md">
+      <Group justify="space-between" mb="sm">
+        <Text fw={600} size="sm">Estado del trabajo <Text span c="dimmed" fw={400}>· {total} piezas</Text></Text>
+        {cifra && (
+          <Tooltip label={cifra.ayuda}>
+            <Text size="sm" c="dimmed">{cifra.titulo}: <b className="oscuro">{cifra.valor}</b></Text>
+          </Tooltip>
+        )}
+      </Group>
+      <Progress.Root size={8}>
         {ORDEN_ESTADOS.filter((e) => cuenta[e]).map((e) => (
           <Tooltip key={e} label={`${ESTADOS[e]}: ${cuenta[e]}`}>
-            <Progress.Section value={(100 * cuenta[e]) / Math.max(total, 1)} color={e === "borrador" ? "gray.4" : COLOR_ESTADO[e]} />
+            <Progress.Section value={(100 * cuenta[e]) / Math.max(total, 1)} color={e === "borrador" ? "gray.4" : `${COLOR_ESTADO[e]}.6`} />
           </Tooltip>
         ))}
       </Progress.Root>
-      <Group gap="lg" mt="md">
+      <Group gap="lg" mt="sm">
         {ORDEN_ESTADOS.map((e) => (
           <Group key={e} gap={6}>
             <span className={`punto punto-${e}`} />
-            <Text size="sm" c="dimmed">{ESTADOS[e]} <b className="oscuro">{cuenta[e]}</b></Text>
+            <Text size="xs" c="dimmed">{ESTADOS[e]} <b className="oscuro">{cuenta[e]}</b></Text>
           </Group>
         ))}
       </Group>
-    </Card>
-  );
-}
-
-function Cifra({ datos }) {
-  const { config, puede } = useApp();
-  let titulo, valor, ayuda;
-  if (datos.cuota) {
-    titulo = "Tus imágenes hoy";
-    valor = `${datos.cuota.usadas} de ${datos.cuota.limite}`;
-    ayuda = "Límite diario por usuario para proteger el presupuesto. Las imágenes simuladas no cuentan.";
-  } else if (puede("ver_costes")) {
-    titulo = "Gasto en IA hoy";
-    valor = formatoUsd(datos.gasto_hoy);
-    ayuda = `Suma de las llamadas a Bedrock de hoy, con los precios del ${config.fecha_precios}.`;
-  } else {
-    titulo = "Imágenes del equipo";
-    valor = datos.piezas.filter((p) => p.tipo === "imagen").length;
-    ayuda = "Imágenes guardadas en la galería.";
-  }
-  return (
-    <Card h="100%">
-      <Tooltip label={ayuda}><Text size="sm" c="dimmed" w="fit-content">{titulo}</Text></Tooltip>
-      <Text fz={30} fw={650} ff="heading" mt={4}>{valor}</Text>
     </Card>
   );
 }
@@ -111,7 +88,7 @@ function Actividad({ eventos }) {
     descargarTexto(`actividad_${new Date().toISOString().slice(0, 10)}.csv`, lineas.map((l) => l.join(",")).join("\n"));
   }
   return (
-    <Accordion variant="contained" radius="lg" mt="lg">
+    <Accordion variant="contained" radius="md">
       <Accordion.Item value="actividad">
         <Accordion.Control icon={<ReceiptText size={18} />}>Registro de actividad de hoy ({filas.length} eventos)</Accordion.Control>
         <Accordion.Panel>
@@ -144,29 +121,29 @@ export default function Inicio() {
 
   return (
     <Stack gap="lg">
-      <Bienvenida pendientes={pendientes.length} />
+      <Cabecera />
 
-      <Card>
-        <Text fw={600} mb="sm">Esperan algo de ti · <Text span c="dimmed" fw={400}>{pendientes.length}</Text></Text>
-        {!pendientes.length && <Text size="sm" c="dimmed">Ahora mismo no tienes nada pendiente. Cuando una pieza te necesite, aparecerá aquí.</Text>}
-        <Stack gap="xs">{visibles.map((p) => <FilaPieza key={p.activo_id} pieza={p} mostrarTipo />)}</Stack>
+      <div>
+        <Title order={2} mb="xs">Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+        {pendientes.length ? (
+          <div className="lista">{visibles.map((p) => <FilaPieza key={p.activo_id} pieza={p} mostrarTipo />)}</div>
+        ) : (
+          <Text size="sm" c="dimmed">No tienes nada pendiente.</Text>
+        )}
         {visibles.length < pendientes.length && (
-          <Button variant="subtle" mt="xs" w="fit-content" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodo(true)}>
-            Ver las {pendientes.length - visibles.length} restantes
+          <Button variant="subtle" mt="xs" size="compact-sm" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodo(true)}>
+            Ver {pendientes.length - visibles.length} más
           </Button>
         )}
-      </Card>
+      </div>
 
-      <Grid gutter="lg">
-        <Grid.Col span={{ base: 12, md: 8 }}><ComoVa piezas={datos.piezas} /></Grid.Col>
-        <Grid.Col span={{ base: 12, md: 4 }}><Cifra datos={datos} /></Grid.Col>
-      </Grid>
+      <ComoVa datos={datos} />
 
       {imagenes.length > 0 && (
         <div>
           <Group justify="space-between" mb="sm">
-            <Title order={2}>Últimas piezas</Title>
-            <Anchor href="#/galeria" size="sm">Ver todas <ArrowRight size={14} style={{ verticalAlign: "middle" }} /></Anchor>
+            <Title order={2}>Últimas imágenes</Title>
+            <Anchor href="#/galeria" size="sm">Ir a la galería</Anchor>
           </Group>
           <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="md">
             {imagenes.slice(0, 5).map((p) => (
@@ -181,7 +158,7 @@ export default function Inicio() {
 
       {datos.actividad?.length > 0 && <Actividad eventos={datos.actividad} />}
 
-      <Accordion variant="contained" radius="lg">
+      <Accordion variant="contained" radius="md">
         <Accordion.Item value="permisos">
           <Accordion.Control icon={<BadgeCheck size={18} />}>Qué puedes hacer como {ROLES[usuario.rol]}</Accordion.Control>
           <Accordion.Panel>

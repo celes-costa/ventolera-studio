@@ -1,31 +1,28 @@
 // Piezas de interfaz que se repiten: cabecera de página, etiqueta de estado,
 // pasos del flujo y la fila de una pieza en las listas.
-import { Badge, Button, Group, Paper, Stack, Text, Title } from "@mantine/core";
-import { ArrowRight, Check, CheckCircle2, FileText, Hourglass, Image as IconoImagen, MessageSquare, Pencil, Undo2 } from "lucide-react";
-import { COLOR_ESTADO } from "../tema.js";
+import { Group, Text, Title } from "@mantine/core";
+import { Check, ChevronRight, FileText, Image as IconoImagen, MessageSquare } from "lucide-react";
 import { ESTADOS, fechaLocal, rutaDePieza, tituloCorto } from "../util.js";
 
-const ICONO_ESTADO = { borrador: Pencil, en_revision: Hourglass, rechazado: Undo2, aprobado: CheckCircle2 };
-
-export function CabeceraPagina({ seccion, titulo, subtitulo, children }) {
+export function CabeceraPagina({ titulo, subtitulo, children }) {
   return (
     <Group justify="space-between" align="flex-end" mb="lg" wrap="wrap" gap="md">
       <div>
-        {seccion && <Text className="seccion">{seccion}</Text>}
         <Title order={1}>{titulo}</Title>
-        {subtitulo && <Text c="dimmed" size="sm" mt={4}>{subtitulo}</Text>}
+        {subtitulo && <Text c="dimmed" size="sm" mt={2}>{subtitulo}</Text>}
       </div>
       {children}
     </Group>
   );
 }
 
+// Estado con un punto de color y el nombre, igual en toda la app.
 export function EstadoBadge({ estado, size = "md" }) {
-  const Icono = ICONO_ESTADO[estado];
   return (
-    <Badge color={COLOR_ESTADO[estado]} size={size} leftSection={<Icono size={12} />} style={{ textTransform: "none" }}>
+    <span className={`estado estado-${estado}${size === "sm" ? " estado-sm" : ""}`}>
+      <i className={`punto punto-${estado}`} />
       {ESTADOS[estado]}
-    </Badge>
+    </span>
   );
 }
 
@@ -34,7 +31,7 @@ export function Contador({ pieza }) {
   if (abiertos <= 0) return null;
   return (
     <span className="contador" title={`${abiertos} comentarios sin resolver`}>
-      <MessageSquare size={13} /> {abiertos}
+      <MessageSquare size={12} /> {abiertos}
     </span>
   );
 }
@@ -77,42 +74,30 @@ export function Pasos({ estado }) {
   );
 }
 
-// Una fila: qué pieza es, para qué cliente, su estado, a quién le toca y Abrir.
-// La comparten Inicio y Textos, para que una pieza se vea igual en los dos (I29).
+// Una fila: qué pieza es, para qué cliente, su estado y a quién le toca. Toda
+// la fila abre la pieza. La comparten Inicio y Textos (I29).
 export function FilaPieza({ pieza, mostrarTipo = false }) {
   const IconoTipo = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
-    <Paper className={`fila fila-${pieza.estado}`} p="sm" withBorder>
-      <Group wrap="nowrap" gap="md">
-        <Stack gap={2} style={{ flex: 1, minWidth: 0 }}>
-          <Group gap={6} wrap="nowrap">
-            {mostrarTipo && <IconoTipo size={16} className="icono-suave" />}
-            <Text fw={600} truncate>{tituloCorto(pieza.titulo)}</Text>
-          </Group>
-          <Text size="sm" c="dimmed" className="detalle">
-            <ClienteTexto cliente={pieza.cliente} />
-            {pieza.version_actual ? ` · v${pieza.version_actual}` : ""}
-            <Contador pieza={pieza} />
-          </Text>
-        </Stack>
-        <Stack gap={4} w={200} visibleFrom="sm">
-          <EstadoBadge estado={pieza.estado} />
-          <Text size="xs" fw={pieza.me_toca ? 700 : 400} c={pieza.me_toca ? "cielo.8" : "dimmed"}>
-            {pieza.me_toca ? "Te toca a ti" : pieza.a_quien_le_toca}
-          </Text>
-        </Stack>
-        <Text size="xs" c="dimmed" w={110} visibleFrom="md">{fechaLocal(pieza.actualizado || pieza.fecha)}</Text>
-        <Button
-          component="a"
-          href={rutaDePieza(pieza)}
-          variant={pieza.me_toca ? "filled" : "subtle"}
-          rightSection={<ArrowRight size={16} />}
-          size="sm"
-        >
-          Abrir
-        </Button>
-      </Group>
-    </Paper>
+    <a className={`fila${pieza.me_toca ? " fila-mia" : ""}`} href={rutaDePieza(pieza)}>
+      {mostrarTipo && <IconoTipo size={16} className="icono-suave fila-icono" />}
+      <div className="fila-texto">
+        <Text fw={600} size="sm" truncate>{tituloCorto(pieza.titulo)}</Text>
+        <Text size="xs" c="dimmed" className="detalle">
+          <ClienteTexto cliente={pieza.cliente} />
+          {pieza.version_actual ? <span>· v{pieza.version_actual}</span> : null}
+          <span className="fila-fecha">· {fechaLocal(pieza.actualizado || pieza.fecha, { soloDia: true })}</span>
+          <Contador pieza={pieza} />
+        </Text>
+      </div>
+      <div className="fila-estado">
+        <EstadoBadge estado={pieza.estado} size="sm" />
+        <Text size="xs" fw={pieza.me_toca ? 600 : 400} c={pieza.me_toca ? "cielo.9" : "dimmed"} truncate>
+          {pieza.me_toca ? "Te toca a ti" : pieza.a_quien_le_toca}
+        </Text>
+      </div>
+      <ChevronRight size={16} className="icono-suave fila-flecha" />
+    </a>
   );
 }
 

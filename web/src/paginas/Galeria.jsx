@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Accordion, Alert, Button, Card, Chip, Code, Grid, Group, Image, Modal, MultiSelect, Pagination, Popover, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { Expand, Filter, Images, Search } from "lucide-react";
+import { Expand, Filter, Search } from "lucide-react";
 import { Cargando, useApp, useDatos } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador, EstadoBadge } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo } from "../componentes/Revision.jsx";
@@ -86,9 +86,9 @@ export default function Galeria({ abrir }) {
 
   return (
     <>
-      <CabeceraPagina seccion="Biblioteca" titulo="Galería" subtitulo={`${n} ${n === 1 ? "imagen" : "imágenes"} del equipo, de la más reciente a la más antigua.`} />
+      <CabeceraPagina titulo="Galería" subtitulo={`${n} ${n === 1 ? "imagen" : "imágenes"}, de la más reciente a la más antigua.`} />
       {!n ? (
-        <Card className="lienzo"><Group gap="sm"><Images size={20} /><Text>Todavía no hay imágenes. Genera la primera desde Generar imagen.</Text></Group></Card>
+        <Card className="lienzo"><Text size="sm" c="dimmed">Todavía no hay imágenes. Genera la primera desde Generar imagen.</Text></Card>
       ) : (
         <>
           <Group mb="md" gap="sm" wrap="wrap">

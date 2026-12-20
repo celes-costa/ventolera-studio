@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Button, List, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Button, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { CircleAlert, Info } from "lucide-react";
 import { entrar } from "../api.js";
 
@@ -33,16 +33,11 @@ export default function Login({ alEntrar, aviso }) {
           <span className="etiqueta-ia">Fondo generado con IA en esta app</span>
         </div>
         <div>
-          <Title order={1} className="login-titulo">Imágenes y textos de campaña, en un mismo sitio</Title>
-          <List spacing={6} c="noche.2" mt="md">
-            <List.Item>Genera imágenes con Stability AI y mejora textos con Claude.</List.Item>
-            <List.Item>Comenta, pide cambios y aprueba cada pieza antes de publicarla.</List.Item>
-            <List.Item>Cada imagen lleva la marca "Generado con IA".</List.Item>
-          </List>
-          <Text size="sm" c="noche.3" mt="xl">
-            Ventolera Creativa es una agencia ficticia del caso práctico 3. Todo lo que genera la IA pasa por
-            revisión humana.
+          <Title order={1} className="login-titulo">Estudio de contenidos de Ventolera Creativa</Title>
+          <Text c="noche.2" mt="sm" maw={420}>
+            Imágenes con Stability AI y textos con Claude, con revisión y aprobación antes de publicar.
           </Text>
+          <Text size="xs" c="noche.3" mt="xl">Agencia ficticia del caso práctico 3.</Text>
         </div>
       </section>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppShell, Avatar, Burger, Group, NavLink, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { FileText, Home, Images, KanbanSquare, LogOut, Sparkles } from "lucide-react";
+import { FileText, Home, Images, KanbanSquare, LogOut, ImagePlus } from "lucide-react";
 import { cuandoCaduque, salir, sesionGuardada } from "./api.js";
 import { ProveedorApp, useApp } from "./contexto.jsx";
 import { useRuta } from "./ruta.js";
@@ -37,7 +37,7 @@ export default function App() {
 const MENU = [
   { pagina: "inicio", nombre: "Inicio", icono: Home, seccion: "General" },
   { pagina: "tablero", nombre: "Tablero", icono: KanbanSquare, seccion: "General" },
-  { pagina: "generar", nombre: "Generar imagen", icono: Sparkles, seccion: "Estudio", permiso: "generar_imagen" },
+  { pagina: "generar", nombre: "Generar imagen", icono: ImagePlus, seccion: "Estudio", permiso: "generar_imagen" },
   { pagina: "textos", nombre: "Textos", icono: FileText, seccion: "Estudio", permiso: "ver_textos" },
   { pagina: "galeria", nombre: "Galería", icono: Images, seccion: "Biblioteca", permiso: "ver_galeria" },
 ];

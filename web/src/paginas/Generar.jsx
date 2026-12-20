@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Accordion, Alert, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, Sparkles, TriangleAlert, X } from "lucide-react";
+import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
@@ -110,9 +110,9 @@ export default function Generar() {
 
   return (
     <>
-      <CabeceraPagina seccion="Estudio" titulo="Generar imagen" subtitulo="Describe la pieza, elige estilo y formato, y pulsa Generar. Cada imagen se guarda en la galería como borrador.">
+      <CabeceraPagina titulo="Generar imagen" subtitulo="Cada imagen se guarda en la galería como borrador.">
         {config.simulado ? (
-          <Badge color="violet" leftSection={<FlaskConical size={12} />}>Modo simulado: sin Bedrock ni coste</Badge>
+          <Badge color="gray" variant="outline" leftSection={<FlaskConical size={12} />}>Modo simulado: sin Bedrock ni coste</Badge>
         ) : cuota && (
           <Stack gap={4} w={220}>
             <Text size="sm" c="dimmed">Hoy te quedan <b className="oscuro">{cuota.quedan} de {cuota.limite}</b> imágenes</Text>
@@ -126,10 +126,10 @@ export default function Generar() {
           <Card>
             <Stack gap="md">
               <div>
-                <Text size="sm" fw={500} mb={6}>¿Sin ideas? Empieza con un ejemplo</Text>
+                <Text size="sm" fw={500} mb={6}>Ejemplos</Text>
                 <Group gap="xs">
                   {Object.entries(EJEMPLOS).map(([nombre, texto]) => (
-                    <Button key={nombre} size="compact-sm" variant="light" radius="xl" onClick={() => cambiar("descripcion")(texto)}>{nombre}</Button>
+                    <Button key={nombre} size="compact-sm" variant="default" onClick={() => cambiar("descripcion")(texto)}>{nombre}</Button>
                   ))}
                 </Group>
               </div>
@@ -220,7 +220,7 @@ export default function Generar() {
                   </Accordion.Panel>
                 </Accordion.Item>
               </Accordion>
-              <Button size="md" className="boton-generar" leftSection={<Sparkles size={18} />} loading={generando} disabled={sinCupo} onClick={() => generar()}>
+              <Button size="md" className="boton-generar" loading={generando} disabled={sinCupo} onClick={() => generar()}>
                 Generar imagen
               </Button>
               <Text size="xs" c="dimmed">{precio} por imagen · de 10 a 45 s · la imagen lleva la marca "Generado con IA"</Text>
@@ -278,20 +278,15 @@ export default function Generar() {
                 </Accordion>
               </Stack>
             ) : (
-              <Stack justify="center" mih={430} maw={460} mx="auto" gap="sm">
-                <Group gap="xs"><Sparkles size={22} /><Title order={3}>Tu imagen aparecerá aquí</Title></Group>
-                <ol className="pasos-lista">
-                  <li><b>Describe</b> qué quieres ver: sujeto, lugar, luz y colores.</li>
-                  <li><b>Elige</b> un estilo y el formato de la pieza.</li>
-                  <li><b>Genera</b>. En menos de un minuto tendrás la imagen y quedará guardada en la galería.</li>
-                  <li><b>Envíala a revisión</b>. Si indicas el cliente y lo que pidió, puedes hacerlo desde aquí mismo.</li>
-                </ol>
-                <Text size="xs" c="dimmed">Si quieres que se parezca a una campaña, sube una imagen en "Copiar el estilo de una imagen".</Text>
+              <Stack justify="center" align="center" mih={430} maw={420} mx="auto" gap={6}>
+                <ImagePlus size={28} className="icono-suave" />
+                <Text fw={600}>Aún no hay imagen</Text>
+                <Text size="sm" c="dimmed" ta="center">Describe la imagen, elige estilo y formato y pulsa Generar imagen. Tarda entre 10 y 45 segundos.</Text>
               </Stack>
             )}
             {historial.length > 1 && (
               <>
-                <Text className="seccion" mt="md" mb={6}>En esta sesión</Text>
+                <Text size="sm" fw={600} mt="md" mb={6}>En esta sesión</Text>
                 <SimpleGrid cols={6} spacing="xs">
                   {historial.map((p) => (
                     <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.url} alt={p.descripcion} radius="sm" className="miniatura" /></a>

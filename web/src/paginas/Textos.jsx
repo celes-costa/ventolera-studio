@@ -6,8 +6,8 @@ import {
   TagsInput, Text, Textarea, TextInput, Title, Tooltip,
 } from "@mantine/core";
 import {
-  ArrowLeft, Check, CheckCircle2, ChevronDown, FilePlus2, FileText, History, Maximize2, Minimize2, PenLine,
-  RefreshCcw, RotateCcw, Save, Search, Shuffle, SlidersHorizontal, Sparkles, SpellCheck, TriangleAlert, Undo2, X,
+  ArrowLeft, Check, ChevronDown, FilePlus2, FileText, History, Maximize2, Minimize2, PenLine,
+  RefreshCcw, RotateCcw, Save, Search, Shuffle, SlidersHorizontal, SpellCheck, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos } from "../contexto.jsx";
@@ -98,13 +98,13 @@ function Lista() {
 
   return (
     <>
-      <CabeceraPagina seccion="Estudio" titulo="Textos" subtitulo="Escribe, mejora con Claude y envía a revisión. Cada cambio guardado es una versión nueva.">
+      <CabeceraPagina titulo="Textos" subtitulo="Cada cambio guardado crea una versión nueva.">
         {puede("editar_texto") && <Button leftSection={<FilePlus2 size={18} />} onClick={() => setCreando(true)}>Nuevo texto</Button>}
       </CabeceraPagina>
       <NuevoTexto abierto={creando} alCerrar={() => setCreando(false)} />
 
       {!lista.length ? (
-        <Card className="lienzo"><Group gap="sm"><FileText size={20} /><Text>Todavía no hay textos.{puede("editar_texto") ? " Crea el primero con Nuevo texto." : ""}</Text></Group></Card>
+        <Card className="lienzo"><Text size="sm" c="dimmed">Todavía no hay textos.{puede("editar_texto") ? " Crea el primero con Nuevo texto." : ""}</Text></Card>
       ) : (
         <>
           <Group mb="lg" gap="sm" wrap="wrap">
@@ -118,21 +118,22 @@ function Lista() {
             </Chip.Group>
           </Group>
 
-          <Title order={2} mb="xs">Esperan algo de ti</Title>
-          <Stack gap="xs" mb="xl">
-            {pendientes.length ? pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} />) : (
-              <Paper p="md" withBorder c="dimmed"><Group gap="xs"><CheckCircle2 size={18} />Nada pendiente por tu parte.</Group></Paper>
-            )}
-          </Stack>
+          <Title order={2} mb="xs">Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+          {pendientes.length ? (
+            <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} />)}</div>
+          ) : (
+            <Text size="sm" c="dimmed">No tienes nada pendiente.</Text>
+          )}
 
-          <Title order={2} mb="xs">Resto de textos</Title>
-          <Stack gap="xs">
-            {!otros.length && <Text c="dimmed" size="sm">{filtrados.length ? "No hay más textos." : "Ningún texto cumple los filtros."}</Text>}
-            {visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} />)}
-          </Stack>
+          <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>
+          {otros.length ? (
+            <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} />)}</div>
+          ) : (
+            <Text c="dimmed" size="sm">{filtrados.length ? "No hay más textos." : "Ningún texto cumple los filtros."}</Text>
+          )}
           {otros.length > visibles.length && (
-            <Button variant="subtle" mt="sm" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodos(true)}>
-              Ver los {otros.length - visibles.length} restantes
+            <Button variant="subtle" mt="xs" size="compact-sm" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodos(true)}>
+              Ver {otros.length - visibles.length} más
             </Button>
           )}
         </>
@@ -159,9 +160,9 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
   }
 
   return (
-    <Card className="tarjeta-propuesta">
+    <Card className="tarjeta-propuesta" padding="md">
       <Group justify="space-between" mb="sm" wrap="wrap">
-        <Group gap={8}><Sparkles size={18} /><Text fw={650}>Propuesta de Claude</Text></Group>
+        <Text fw={600}>Propuesta de Claude</Text>
         <Text size="xs" c="dimmed">{propuesta.modelo} · {formatoUsd(propuesta.coste_usd)} · {formatoSegundos(propuesta.segundos)}</Text>
       </Group>
       {propuesta.opciones.length > 1 && (
@@ -171,7 +172,7 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
           </Tabs.List>
         </Tabs>
       )}
-      <Paper p="md" bg="gray.0" withBorder>
+      <Paper p="md" bg="gray.0">
         <Trozos trozos={opcion.trozos} />
       </Paper>
       <Text size="xs" c="dimmed" mt={6}>
@@ -180,7 +181,7 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
       {opcion.avisos.length ? (
         opcion.avisos.map((a) => <Alert key={a} mt="sm" color="yellow" icon={<TriangleAlert size={18} />}>{a}</Alert>)
       ) : (
-        <Text size="sm" c="green.8" mt="sm"><Group gap={6} component="span"><CheckCircle2 size={16} />Cifras, fechas y marcas conservadas.</Group></Text>
+        <Text size="sm" c="green.9" mt="sm">Se conservan las cifras, fechas y marcas.</Text>
       )}
       <Group mt="md" gap="xs" justify="flex-end">
         <Button variant="default" leftSection={<X size={16} />} disabled={Boolean(ocupado)} onClick={alDescartar}>Descartar</Button>
@@ -278,7 +279,7 @@ function Editor({ pieza, alGuardar, setConflicto }) {
       <div className="barra-claude">
         <Group justify="space-between" mb="xs" wrap="nowrap">
           <Tooltip label={`Claude escribe una propuesta sobre lo que hay en el editor y tú decides si se queda. Modelo: ${modelos}. Cada propuesta cuesta ${coste}.`}>
-            <Group gap={6}><Sparkles size={18} /><Text fw={650}>Mejorar con Claude</Text></Group>
+            <Text fw={600} size="sm">Mejorar con Claude</Text>
           </Tooltip>
           <Popover width={300} position="bottom-end" shadow="md">
             <Popover.Target>
@@ -300,7 +301,7 @@ function Editor({ pieza, alGuardar, setConflicto }) {
         </Group>
         <div className="botones-claude">
           {Object.entries(operaciones).map(([op, datos]) => {
-            const Icono = ICONO_OPERACION[op] || Sparkles;
+            const Icono = ICONO_OPERACION[op] || PenLine;
             return (
               <Tooltip key={op} label={datos.ayuda}>
                 <Button
@@ -412,7 +413,7 @@ function Historial({ pieza, versiones, editable, alGuardar, setConflicto }) {
 
       {versiones.length > 1 && (
         <Card padding="md">
-          <Text fw={650} mb="xs">Comparar versiones</Text>
+          <Text fw={600} mb="xs">Comparar versiones</Text>
           <Group gap="sm" align="flex-end" mb="sm">
             <NativeSelect label="De" data={opciones} value={antes} onChange={(e) => setAntes(e.currentTarget.value)} w={90} />
             <NativeSelect label="A" data={opciones} value={despues} onChange={(e) => setDespues(e.currentTarget.value)} w={90} />
@@ -431,7 +432,7 @@ function Historial({ pieza, versiones, editable, alGuardar, setConflicto }) {
 
       {editable && versiones.length > 1 && (
         <Card padding="md">
-          <Text fw={650} mb={4}>Recuperar una versión anterior</Text>
+          <Text fw={600} mb={4}>Recuperar una versión anterior</Text>
           <Text size="sm" c="dimmed" mb="sm">No borra nada: crea la v{actual + 1} con el texto de la versión que elijas.</Text>
           <Group gap="sm" align="flex-end">
             <NativeSelect label="Versión" data={opciones.filter((o) => Number(o.value) !== actual)} value={destino} onChange={(e) => setDestino(e.currentTarget.value)} w={110} />

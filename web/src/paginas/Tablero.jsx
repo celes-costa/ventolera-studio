@@ -1,8 +1,8 @@
 // Tablero (I30): todas las piezas del equipo por estado, en columnas. Solo lee;
 // para actuar sobre una pieza se abre en Textos o en su ficha de la Galería.
 import { useState } from "react";
-import { Alert, Anchor, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
-import { ArrowRight, FileText, Image as IconoImagen, KanbanSquare } from "lucide-react";
+import { Alert, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
+import { FileText, Image as IconoImagen } from "lucide-react";
 import { Cargando, useDatos } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador } from "../componentes/Pieza.jsx";
 import { ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
@@ -18,20 +18,17 @@ const TODOS = "Todos los clientes";
 function Mini({ pieza }) {
   const Icono = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
-    <Paper p="sm" withBorder className={`mini${pieza.me_toca ? " mini-mia" : ""}`} component="a" href={rutaDePieza(pieza)}>
-      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.url} alt={pieza.descripcion} radius="sm" h={110} mb={8} />}
+    <Paper p="sm" withBorder className="mini" component="a" href={rutaDePieza(pieza)}>
+      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.url} alt={pieza.descripcion} radius="sm" h={84} mb={8} />}
       <Group gap={6} wrap="nowrap" align="flex-start">
         <Icono size={15} className="icono-suave" style={{ marginTop: 3, flexShrink: 0 }} />
         <Text size="sm" fw={600} lineClamp={2}>{tituloCorto(pieza.titulo, 52)}</Text>
       </Group>
       <Text size="xs" c="dimmed" mt={4} className="detalle"><ClienteTexto cliente={pieza.cliente} /><Contador pieza={pieza} /></Text>
       <Group justify="space-between" mt={6} wrap="nowrap">
-        <Text size="xs" fw={pieza.me_toca ? 700 : 400} c={pieza.me_toca ? "cielo.8" : "dimmed"} truncate>
+        <Text size="xs" fw={pieza.me_toca ? 600 : 400} c={pieza.me_toca ? "cielo.9" : "dimmed"} truncate>
           {pieza.me_toca ? "Te toca a ti" : pieza.a_quien_le_toca}
         </Text>
-        <Anchor component="span" size="xs" fw={600} style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
-          Abrir <ArrowRight size={12} />
-        </Anchor>
       </Group>
     </Paper>
   );
@@ -47,13 +44,13 @@ export default function Tablero() {
   if (!datos) return <Cargando />;
   const piezas = datos.piezas;
   const cabecera = (
-    <CabeceraPagina seccion="General" titulo="Tablero" subtitulo="Todas las piezas del equipo según su estado. Abre una para revisarla o seguir trabajando en ella." />
+    <CabeceraPagina titulo="Tablero" subtitulo="Todas las piezas del equipo según su estado." />
   );
   if (!piezas.length) {
     return (
       <>
         {cabecera}
-        <Card className="lienzo"><Group gap="sm"><KanbanSquare size={20} /><Text>Todavía no hay piezas. Crea un texto o genera una imagen.</Text></Group></Card>
+        <Card className="lienzo"><Text size="sm" c="dimmed">Todavía no hay piezas. Crea un texto o genera una imagen.</Text></Card>
       </>
     );
   }
@@ -86,11 +83,11 @@ export default function Tablero() {
             <div key={estado} className="columna-tablero">
               <Group gap={8} mb="sm" px={4}>
                 <span className={`punto punto-${estado}`} />
-                <Text fw={650}>{titulo}</Text>
+                <Text fw={600} size="sm">{titulo}</Text>
                 <Text size="sm" c="dimmed" ml="auto" className="cuenta-columna">{grupo.length}</Text>
               </Group>
               <Stack gap="xs">
-                {!grupo.length && <Text size="sm" c="dimmed" px={4}>Nada por aquí.</Text>}
+                {!grupo.length && <Text size="xs" c="dimmed" px={4} pb={4}>Sin piezas</Text>}
                 {grupo.map((p) => <Mini key={p.activo_id} pieza={p} />)}
               </Stack>
             </div>
