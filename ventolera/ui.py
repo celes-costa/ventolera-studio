@@ -117,6 +117,13 @@ _CSS = """
 [class*="st-key-mini_aprobado"] { border-left: 3px solid #22A06B; }
 .vs-mini-img { width: 100%; height: 110px; object-fit: cover; border-radius: .5rem; display: block; margin-bottom: .35rem; }
 
+/* Zona de edición de Textos (I31) */
+.st-key-barra_claude { background: #F3F8FD; border: 1px solid #D6E6F5; border-radius: .7rem; padding: .35rem .5rem; }
+.st-key-barra_claude button { min-height: 2.1rem; padding: .2rem .7rem; }
+.st-key-tarjeta_editor textarea { font-size: 1rem; line-height: 1.6; }
+.st-key-tarjeta_propuesta { border: 1.5px solid #8FC3EE !important; background: #FBFDFF; }
+.st-key-tarjeta_propuesta .vs-diff { font-size: 1rem; background: #FFFFFF; border: 1px solid #E2E6EC; border-radius: .6rem; padding: .75rem .9rem; }
+
 /* Lienzo de la página Generar */
 [class*="st-key-lienzo"] {
   background: #FFFFFF; border: 1px dashed #C9D2DD; border-radius: 1rem; padding: 1.25rem;

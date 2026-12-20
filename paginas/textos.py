@@ -94,6 +94,15 @@ def guardar(activo_id, version, aviso):
         st.session_state["aviso"] = aviso
 
 
+def descartar_propuesta(activo_id, operacion, clave, texto_base):
+    """Callback de Descartar: quita la propuesta y devuelve al editor lo que había,
+    también lo que no estaba guardado (I31)."""
+    datos.registrar_evento(usuario["usuario"], "edicion_descartada", activo_id=activo_id,
+                           operacion=operacion)
+    st.session_state.pop("propuesta", None)
+    st.session_state[clave] = texto_base
+
+
 def guardar_manual(activo_id, base_version, clave, texto_actual):
     """Callback de "Guardar texto como vN": lee lo escrito en el editor al pulsar.
 
@@ -251,73 +260,107 @@ with col_pieza:
             with st.container(key="tarjeta_lectura"):
                 st.text(texto_actual)
         else:
+            # Zona de edición (I31): una sola tarjeta con la barra de Claude arriba,
+            # el texto en medio y Guardar abajo. Claude trabaja sobre lo que hay en el
+            # editor (también lo no guardado), así no hay que guardar antes de pedirle
+            # nada. Solo hay un botón principal a la vez: Guardar cuando hay cambios,
+            # Aceptar cuando hay una propuesta.
             clave_edicion = f"edicion_{elegido}_{v_actual}"
-            editado = st.text_area(
-                f"Versión actual (v{v_actual}): escribe aquí para cambiarla", value=texto_actual,
-                height=160, max_chars=textos.MAX_CARACTERES, key=clave_edicion)
-            cambiado = editado.strip() != texto_actual.strip()
-            # El botón de guardar está siempre a la vista, no solo tras editar (I25).
-            with st.container(horizontal=True, vertical_alignment="center"):
-                st.button(f"Guardar texto como v{v_actual + 1}", icon=":material/save:",
-                          on_click=guardar_manual,
-                          args=(elegido, v_actual, clave_edicion, texto_actual))
-                st.caption("Tienes cambios sin guardar. Guárdalos antes de pedir una "
-                           "propuesta a Claude." if cambiado else
-                           "Edita el texto a mano o pide ayuda a Claude aquí debajo.")
-
-            with st.container(key="tarjeta_claude"):
-                with st.form(f"claude_{elegido}", border=False):
-                    st.markdown("**:material/auto_awesome: Mejorar con Claude**")
-                    operacion = st.segmented_control(
-                        "Qué quieres hacer", list(textos.OPERACIONES), default="corregir",
-                        format_func=lambda o: textos.OPERACIONES[o]["nombre"],
-                        help="  \n".join(f"**{d['nombre']}:** {d['ayuda']}"
-                                         for d in textos.OPERACIONES.values()))
-                    tono = st.text_input("Tono de marca (opcional)", max_chars=200,
-                                         placeholder="Por ejemplo: cercano, tuteo, sin tecnicismos")
-                    pedir = st.form_submit_button(
-                        "Aplicar con Claude", type="primary", icon=":material/auto_awesome:",
-                        disabled=cambiado)
-                st.caption(f":material/info: {MODELOS_USADOS} · {COSTE_ORIENTATIVO} por "
-                           "edición · es una propuesta: no se guarda hasta que la aceptes")
+            clave_tono = f"tono_{elegido}"
+            pendiente = st.session_state.get("propuesta")
+            if pendiente and pendiente["activo_id"] != elegido:
+                pendiente = None
+            pedir = None
+            if not pendiente:
+                with st.container(key="tarjeta_editor"):
+                    with st.container(key="barra_claude", gap="small"):
+                        with st.container(horizontal=True, vertical_alignment="center"):
+                            st.markdown(
+                                "**:material/auto_awesome: Mejorar con Claude**", width="content",
+                                help="Claude escribe una propuesta sobre lo que hay en el editor "
+                                     f"y tú decides si se queda. {MODELOS_USADOS}. Cada "
+                                     f"propuesta cuesta {COSTE_ORIENTATIVO}.")
+                            st.space("stretch")
+                            tono_actual = st.session_state.get(clave_tono, "")
+                            with st.popover(
+                                    f"Tono: {tono_actual[:22]}…" if len(tono_actual) > 22
+                                    else f"Tono: {tono_actual}" if tono_actual
+                                    else "Tono de marca", icon=":material/tune:", type="tertiary"):
+                                st.text_input(
+                                    "Tono de marca (opcional)", max_chars=200, key=clave_tono,
+                                    placeholder="Por ejemplo: cercano, tuteo, sin tecnicismos",
+                                    help="Claude lo tiene en cuenta en todas las propuestas de "
+                                         "este texto.")
+                        with st.container(horizontal=True, gap="small"):
+                            for op, datos_op in textos.OPERACIONES.items():
+                                if st.button(datos_op["nombre"], icon=datos_op["icono"],
+                                             key=f"claude_{op}", help=datos_op["ayuda"],
+                                             width="stretch"):
+                                    pedir = op
+                    editado = st.text_area(
+                        f"Texto (v{v_actual})", value=texto_actual, height=170,
+                        max_chars=textos.MAX_CARACTERES, key=clave_edicion,
+                        label_visibility="collapsed")
+                    cambiado = editado.strip() != texto_actual.strip()
+                    with st.container(horizontal=True, vertical_alignment="center", gap="small"):
+                        if cambiado:
+                            st.caption(":orange[:material/edit: Cambios sin guardar]")
+                        else:
+                            st.caption(f"v{v_actual} guardada · escribe en el texto o pide "
+                                       "ayuda a Claude")
+                        st.space("stretch")
+                        if cambiado:
+                            st.button("Deshacer", icon=":material/undo:", type="tertiary",
+                                      on_click=lambda c=clave_edicion, t=texto_actual:
+                                      st.session_state.update({c: t}))
+                        st.button(f"Guardar como v{v_actual + 1}", icon=":material/save:",
+                                  type="primary" if cambiado else "secondary",
+                                  disabled=not cambiado, on_click=guardar_manual,
+                                  args=(elegido, v_actual, clave_edicion, texto_actual))
 
             if pedir:
-                operacion = operacion or "corregir"
-                nombre = textos.OPERACIONES[operacion]["nombre"].lower()
+                nombre = textos.OPERACIONES[pedir]["nombre"].lower()
+                tono = st.session_state.get(clave_tono, "")
                 try:
                     with st.spinner(f"Claude está trabajando ({nombre})..."):
-                        propuesta = textos.editar(texto_actual, operacion, tono, marcas)
+                        propuesta = textos.editar(editado, pedir, tono, marcas)
                 except (textos.ErrorEdicion, ValueError) as error:
                     st.error(str(error), icon=":material/error:")
                 else:
                     # Bedrock cobra la propuesta aunque luego se descarte: la apunto ya.
                     datos.registrar_evento(
                         usuario["usuario"], "edicion_propuesta", activo_id=elegido,
-                        operacion=operacion, modelo=propuesta.model_id,
+                        operacion=pedir, modelo=propuesta.model_id,
                         esfuerzo=propuesta.esfuerzo, tokens_entrada=propuesta.tokens_entrada,
                         tokens_salida=propuesta.tokens_salida, coste_usd=propuesta.coste_usd,
                         segundos=propuesta.segundos)
                     st.session_state["propuesta"] = {
                         "activo_id": elegido, "base_version": v_actual, "tono": tono.strip(),
-                        "propuesta": propuesta}
+                        "texto_base": editado, "propuesta": propuesta}
+                    st.rerun()
 
             # --- Propuesta pendiente ---------------------------------------------
-            pendiente = st.session_state.get("propuesta")
-            if pendiente and pendiente["activo_id"] == elegido:
+            # Ocupa el sitio del editor: se ve qué cambia y se acepta o se descarta.
+            if pendiente:
                 propuesta = pendiente["propuesta"]
+                base_texto = pendiente.get("texto_base", texto_actual)
                 with st.container(key="tarjeta_propuesta"):
                     nombre = textos.OPERACIONES[propuesta.operacion]["nombre"]
-                    st.html(f'<p class="vs-seccion" style="margin:0">Propuesta de Claude · '
-                            f'{nombre}</p>')
                     # El esfuerzo solo se muestra si el modelo lo admite (Haiku 5.5).
                     esfuerzo = ("" if propuesta.esfuerzo == "por defecto" else
                                 f"esfuerzo {ESFUERZOS.get(propuesta.esfuerzo, propuesta.esfuerzo)} · ")
-                    st.caption(
-                        f"{costes.nombre_modelo_texto(propuesta.model_id)} · {esfuerzo}"
-                        f"{propuesta.tokens_entrada} tokens de entrada y "
-                        f"{propuesta.tokens_salida} de salida · "
-                        f"{costes.formato_usd(propuesta.coste_usd)} · "
-                        f"{costes.formato_segundos(propuesta.segundos)}")
+                    with st.container(horizontal=True, vertical_alignment="center"):
+                        st.markdown(f"**:material/auto_awesome: Propuesta de Claude · {nombre}**",
+                                    width="content")
+                        st.space("stretch")
+                        # Coste y modelo a la vista (evidencia de AI First), tokens al pasar
+                        # el ratón para no cargar la tarjeta.
+                        st.caption(
+                            f"{costes.nombre_modelo_texto(propuesta.model_id)} · "
+                            f"{costes.formato_usd(propuesta.coste_usd)} · "
+                            f"{costes.formato_segundos(propuesta.segundos)}",
+                            help=f"{esfuerzo}{propuesta.tokens_entrada} tokens de entrada y "
+                                 f"{propuesta.tokens_salida} de salida", width="content")
                     if pendiente["base_version"] != v_actual:
                         st.warning("El texto ha cambiado desde que pediste esta propuesta. "
                                    "Descártala y pide otra sobre la versión actual.")
@@ -329,11 +372,12 @@ with col_pieza:
                     for i, (zona, texto_nuevo, avisos) in enumerate(
                             zip(zonas, propuesta.textos, propuesta.avisos)):
                         with zona:
-                            quitadas, anadidas = textos.resumen_cambios(texto_actual, texto_nuevo)
-                            st.caption(f"{quitadas} palabras quitadas y {anadidas} añadidas · "
-                                       f"{len(texto_nuevo)} caracteres (antes "
-                                       f"{len(texto_actual)})")
-                            st.html(textos.comparar_html(texto_actual, texto_nuevo))
+                            quitadas, anadidas = textos.resumen_cambios(base_texto, texto_nuevo)
+                            st.caption(f"En :red[rojo tachado], lo que quita; en "
+                                       f":green[verde], lo que añade · {quitadas} palabras "
+                                       f"quitadas y {anadidas} añadidas · {len(texto_nuevo)} "
+                                       f"caracteres (antes {len(base_texto)})")
+                            st.html(textos.comparar_html(base_texto, texto_nuevo))
                             for aviso in avisos:
                                 st.warning(aviso, icon=":material/warning:")
                             if not avisos:
@@ -342,24 +386,26 @@ with col_pieza:
                             enfoque = textos.ENFOQUES[i] if variaciones and i < 3 else None
                             # La versión nueva parte de la que había al pedir la propuesta.
                             base = pendiente["base_version"]
-                            st.button(f"Aceptar como v{base + 1}", type="primary",
-                                      icon=":material/check:", key=f"aceptar_{i}",
-                                      disabled=base != v_actual, on_click=guardar, args=(
-                                          elegido, textos.nueva_version(
-                                              base, texto_nuevo, propuesta.operacion, usuario,
-                                              enfoque=enfoque, tono=pendiente["tono"],
-                                              modelo=propuesta.model_id,
-                                              esfuerzo=propuesta.esfuerzo,
-                                              tokens_entrada=propuesta.tokens_entrada,
-                                              tokens_salida=propuesta.tokens_salida,
-                                              coste_usd=propuesta.coste_usd),
-                                          f"Propuesta aceptada como v{base + 1}"))
-                    if st.button("Descartar la propuesta", icon=":material/close:",
-                                 type="tertiary"):
-                        datos.registrar_evento(usuario["usuario"], "edicion_descartada",
-                                               activo_id=elegido, operacion=propuesta.operacion)
-                        st.session_state.pop("propuesta", None)
-                        st.rerun()
+                            with st.container(horizontal=True, gap="small"):
+                                st.button(
+                                    f"Aceptar como v{base + 1}" + (f" ({enfoque.lower()})"
+                                                                   if enfoque else ""),
+                                    type="primary", icon=":material/check:", key=f"aceptar_{i}",
+                                    disabled=base != v_actual, on_click=guardar, args=(
+                                        elegido, textos.nueva_version(
+                                            base, texto_nuevo, propuesta.operacion, usuario,
+                                            enfoque=enfoque, tono=pendiente["tono"],
+                                            modelo=propuesta.model_id,
+                                            esfuerzo=propuesta.esfuerzo,
+                                            tokens_entrada=propuesta.tokens_entrada,
+                                            tokens_salida=propuesta.tokens_salida,
+                                            coste_usd=propuesta.coste_usd),
+                                        f"Propuesta aceptada como v{base + 1}"))
+                                st.button("Descartar", icon=":material/close:",
+                                          type="tertiary", key=f"descartar_{i}",
+                                          on_click=descartar_propuesta,
+                                          args=(elegido, propuesta.operacion, clave_edicion,
+                                                base_texto))
 
     # --- Historial ---------------------------------------------------------------
     with pestana_historial:

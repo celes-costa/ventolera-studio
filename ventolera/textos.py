@@ -281,7 +281,7 @@ def similitud(a, b):
 # --- Comparación palabra a palabra (R6) --------------------------------------
 
 _PIEZAS = re.compile(r"\s+|\w+|[^\w\s]", re.UNICODE)
-_ESTILO_QUITADO = "background:#FDE2E1;color:#9F1C1C;text-decoration:line-through"
+_ESTILO_QUITADO = "background:#FDE2E1;color:#9F1C1C;text-decoration:line-through;margin-right:2px"
 _ESTILO_ANADIDO = "background:#DCF5E6;color:#14632F;text-decoration:none"
 
 
