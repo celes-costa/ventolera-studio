@@ -351,12 +351,12 @@ def fila_pieza(pieza, usuario, *, on_click, clave, mostrar_tipo=False):
     """Una fila: qué pieza es, para qué cliente, su estado, a quién le toca y Abrir.
 
     La comparten Inicio (textos e imágenes juntos) y la lista de Textos, para que
-    una pieza se vea igual en los dos sitios (I29).
+    una pieza se vea igual en los dos sitios (I29). La franja de color de la
+    izquierda y la etiqueta con icono dicen el estado de un vistazo (I30).
     """
-    nombre, color = ui.ESTADOS[pieza["estado"]]
     le_toca = revision.me_toca(pieza, usuario)
-    with st.container(key=f"fila_{clave}_{pieza['activo_id'][:8]}", horizontal=True,
-                      vertical_alignment="center", gap="medium"):
+    with st.container(key=f"fila_{clave}_{pieza['estado']}_{pieza['activo_id'][:8]}",
+                      horizontal=True, vertical_alignment="center", gap="medium"):
         with st.container(width="stretch", gap=None):
             icono = ""
             if mostrar_tipo:
@@ -364,16 +364,19 @@ def fila_pieza(pieza, usuario, *, on_click, clave, mostrar_tipo=False):
                          else ":material/image: ")
             st.markdown(f"{icono}**{escapar_md(titulo_pieza(pieza))}**")
             cliente = pieza.get("cliente")
-            st.caption(escapar_md(cliente) if cliente else ":orange[Sin cliente]")
-        with st.container(width=210, gap=None):
-            version = f"v{pieza['version_actual']}" if pieza.get("version_actual") else ""
-            st.markdown(" ".join(p for p in (
-                f":{color}-badge[{nombre}]", version, contador(pieza)) if p))
-            st.caption("Te toca a ti" if le_toca else revision.a_quien_le_toca(pieza))
-        st.caption(ui.fecha_local(pieza.get("actualizado") or pieza["fecha"]), width=130)
+            detalle = [escapar_md(cliente) if cliente else ":orange[Sin cliente]"]
+            if pieza.get("version_actual"):
+                detalle.append(f"v{pieza['version_actual']}")
+            if contador(pieza):
+                detalle.append(contador(pieza))
+            st.caption(" · ".join(detalle))
+        with st.container(width=230, gap=None):
+            st.markdown(ui.badge_estado(pieza["estado"]))
+            st.caption(":blue[**Te toca a ti**]" if le_toca else revision.a_quien_le_toca(pieza))
+        st.caption(ui.fecha_local(pieza.get("actualizado") or pieza["fecha"]), width=120)
         st.button("Abrir", icon=":material/arrow_forward:",
                   key=f"abrir_{clave}_{pieza['activo_id']}", on_click=on_click,
-                  args=(pieza,), width=110, type="primary" if le_toca else "secondary")
+                  args=(pieza,), width=100, type="primary" if le_toca else "tertiary")
 
 
 def orden_pendientes(piezas):

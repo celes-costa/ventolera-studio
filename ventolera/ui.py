@@ -22,6 +22,20 @@ ESTADOS = {
     "aprobado": ("Aprobado", "green"),
     "rechazado": ("Cambios pedidos", "red"),   # el estado "rechazado" del plan
 }
+# Cada estado lleva siempre el mismo color y el mismo icono, en listas, tarjetas y
+# cabeceras, para reconocerlo de un vistazo aunque haya muchas piezas (I30).
+ICONOS_ESTADO = {
+    "borrador": ":material/edit:",
+    "en_revision": ":material/hourglass_top:",
+    "aprobado": ":material/check_circle:",
+    "rechazado": ":material/undo:",
+}
+
+
+def badge_estado(estado):
+    """Etiqueta de estado en Markdown, con su color y su icono."""
+    nombre, color = ESTADOS[estado]
+    return f":{color}-badge[{ICONOS_ESTADO[estado]} {nombre}]"
 
 _ESPECIALES = re.compile(r"([\\`*_{}\[\]()#+\-.!<>|~$:])")
 
@@ -67,16 +81,61 @@ _CSS = """
 .vs-sin-cliente { color: #B45309; }
 .vs-desc { color: #475569; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0; }
 
+/* Filas de las listas: franja de color con el estado (I30) */
+[class*="st-key-fila_"] { border-left: 3px solid #CBD5E1; padding: .15rem 0 .15rem .85rem; border-radius: 2px; }
+[class*="st-key-fila_"][class*="_en_revision_"] { border-left-color: #F59E0B; }
+[class*="st-key-fila_"][class*="_rechazado_"] { border-left-color: #EF4444; }
+[class*="st-key-fila_"][class*="_aprobado_"] { border-left-color: #22A06B; }
+
+/* Miniatura de la galería con el estado encima (I30) */
+.vs-miniatura { position: relative; }
+.vs-miniatura img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: .6rem; display: block; background: #EEF1F5; }
+.vs-chip-estado { position: absolute; top: .5rem; left: .5rem; font-size: .75rem; font-weight: 600;
+  padding: .15rem .55rem; border-radius: 999px; box-shadow: 0 1px 3px rgba(10,37,64,.25); }
+.vs-chip-borrador { background: #F1F5F9; color: #334155; }
+.vs-chip-en_revision { background: #FEF3C7; color: #92400E; }
+.vs-chip-aprobado { background: #DCFCE7; color: #166534; }
+.vs-chip-rechazado { background: #FEE2E2; color: #991B1B; }
+
+/* Barra "Cómo va el trabajo" del inicio (I30) */
+.vs-barra { display: flex; gap: 3px; height: 12px; border-radius: 999px; overflow: hidden; margin: .35rem 0 .7rem; background: #EEF1F5; }
+.vs-seg { display: block; height: 100%; }
+.vs-seg-borrador { background: #94A3B8; } .vs-seg-rechazado { background: #EF4444; }
+.vs-seg-en_revision { background: #F59E0B; } .vs-seg-aprobado { background: #22A06B; }
+.vs-leyenda { display: flex; flex-wrap: wrap; gap: .4rem 1.3rem; font-size: .875rem; color: #475569; }
+.vs-ley b { color: #0A2540; margin-left: .2rem; }
+.vs-punto { display: inline-block; width: .6rem; height: .6rem; border-radius: 50%; margin-right: .4rem; }
+
+/* Tablero por estados (I30) */
+[class*="st-key-columna_tablero"] { background: #EEF2F6; border-radius: .9rem; padding: .75rem .6rem; min-height: 60vh; }
+.vs-col-titulo { font-weight: 600; color: #0A2540; margin: 0 0 .25rem; display: flex; align-items: center; }
+.vs-col-titulo span { margin-left: auto; background: #FFFFFF; border-radius: 999px; padding: 0 .55rem; font-size: .8rem; color: #475569; }
+[class*="st-key-mini_"] { background: #FFFFFF; border: 1px solid #E2E6EC; border-radius: .7rem; padding: .6rem .7rem; gap: .1rem; }
+[class*="st-key-mini_"]:hover { border-color: #A9BCD0; box-shadow: 0 2px 8px rgba(10,37,64,.08); }
+[class*="st-key-mini_rechazado"] { border-left: 3px solid #EF4444; }
+[class*="st-key-mini_en_revision"] { border-left: 3px solid #F59E0B; }
+[class*="st-key-mini_aprobado"] { border-left: 3px solid #22A06B; }
+.vs-mini-img { width: 100%; height: 110px; object-fit: cover; border-radius: .5rem; display: block; margin-bottom: .35rem; }
+
 /* Lienzo de la página Generar */
 [class*="st-key-lienzo"] {
   background: #FFFFFF; border: 1px dashed #C9D2DD; border-radius: 1rem; padding: 1.25rem;
 }
 
 /* Panel de marca del login */
+/* Fondo: mosaico de imágenes generadas con la propia app (I30), oscurecido abajo
+   para que el texto se lea bien. */
 .st-key-panel_marca {
-  background: radial-gradient(120% 90% at 0% 0%, #133A5E 0%, #0A2540 55%, #071A2E 100%);
-  border-radius: 1.25rem; padding: 2.75rem 2.5rem; min-height: 78vh; color: #DCE6F0;
+  background:
+    linear-gradient(180deg, rgba(7, 26, 46, .55) 0%, rgba(7, 26, 46, .35) 30%,
+                    rgba(7, 26, 46, .88) 62%, #071A2E 100%),
+    url("app/static/login/collage.jpg") center / cover no-repeat, #0A2540;
+  border-radius: 1.25rem; padding: 2.75rem 2.5rem; min-height: 82vh; color: #DCE6F0;
+  justify-content: space-between;
 }
+.st-key-panel_marca .vs-etiqueta-ia { display: inline-block; font-size: .75rem; color: #DCE6F0;
+  background: rgba(7, 26, 46, .7); border: 1px solid rgba(255,255,255,.18);
+  border-radius: 999px; padding: .2rem .65rem; margin: 0; }
 .st-key-panel_marca h1 { color: #FFFFFF; font-size: 2.4rem; line-height: 1.15; }
 .st-key-panel_marca p, .st-key-panel_marca li { color: #B8C7D9; }
 .st-key-panel_marca [data-testid="stCaptionContainer"] { color: #7F93AB; }
@@ -210,4 +269,4 @@ def iniciales(nombre):
 
 def etiqueta_estado(estado):
     nombre, color = ESTADOS[estado]
-    st.badge(nombre, color=color)
+    st.badge(nombre, color=color, icon=ICONOS_ESTADO[estado])

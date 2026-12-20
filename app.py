@@ -33,6 +33,10 @@ if puede(rol, "ver_galeria"):
     paginas.append(st.Page("paginas/galeria.py", title="Galería",
                            icon=":material/photo_library:", url_path="galeria"))
 
+# Tablero: todas las piezas por estado, en columnas (I30).
+paginas.append(st.Page("paginas/tablero.py", title="Tablero",
+                       icon=":material/view_kanban:", url_path="tablero"))
+
 navegacion = st.navigation(paginas)
 # Al volver a una página desde otra, empieza limpia: el resultado de la visita
 # anterior ya está en la galería y verlo otra vez parecía un fallo (I15).

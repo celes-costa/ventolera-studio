@@ -42,8 +42,13 @@ def pantalla_login():
     a la derecha. Solo consulta DynamoDB al pulsar Entrar."""
     marca, formulario = st.columns([1.15, 1], gap="large")
     with marca, st.container(key="panel_marca"):
-        st.image(LOGO_CLARO, width=210)
-        st.space("large")
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.image(LOGO_CLARO, width=210)
+            st.space("stretch")
+            # El fondo son imágenes hechas con la propia app: se dice, como en todo
+            # lo que genera la IA (R11).
+            st.html('<p class="vs-etiqueta-ia">Fondo generado con IA en esta app</p>')
+        st.space(260)
         st.markdown("# Imágenes y textos de campaña, en un mismo sitio")
         st.markdown(
             ":material/auto_awesome: Genera imágenes con Stability AI\n\n"

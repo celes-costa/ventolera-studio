@@ -84,8 +84,10 @@ if not imagenes:
 busqueda, estado, mas = st.columns([2.2, 2.6, 1], vertical_alignment="bottom")
 texto = busqueda.text_input("Buscar", placeholder="Buscar por cliente o descripción",
                             label_visibility="collapsed", icon=":material/search:")
-filtro_estado = estado.pills("Estado", list(ui.ESTADOS), selection_mode="multi",
-                             format_func=lambda e: ui.ESTADOS[e][0],
+cuenta = {e: sum(i["estado"] == e for i in imagenes) for e in ui.ESTADOS}
+filtro_estado = estado.pills("Estado", [e for e in ui.ESTADOS if cuenta[e]],
+                             selection_mode="multi",
+                             format_func=lambda e: f"{ui.ESTADOS[e][0]} · {cuenta[e]}",
                              label_visibility="collapsed")
 with mas.popover("Filtros", icon=":material/filter_list:", width="stretch"):
     autores = sorted({i["autor_nombre"] for i in imagenes})
@@ -116,7 +118,12 @@ visibles = filtradas[(pagina - 1) * POR_PAGINA: pagina * POR_PAGINA]
 columnas = st.columns(COLUMNAS)
 for n, imagen in enumerate(visibles):
     with columnas[n % COLUMNAS], st.container(key=f"tarjeta_img_{imagen['activo_id']}"):
-        st.image(ui.url_imagen(imagen["s3_key"]))
+        # El estado va encima de la imagen, con su color e icono, para recorrer la
+        # galería de un vistazo aunque haya muchas piezas (I30).
+        nombre_estado = ui.ESTADOS[imagen["estado"]][0]
+        st.html(f'<div class="vs-miniatura"><img src="{html.escape(ui.url_imagen(imagen["s3_key"]))}" '
+                f'alt="{html.escape(imagen["descripcion"])}">'
+                f'<span class="vs-chip-estado vs-chip-{imagen["estado"]}">{nombre_estado}</span></div>')
         # El cliente hace de título, como en la lista de Textos (I29); debajo, la
         # descripción en una línea (completa al pasar el ratón), autor y fecha.
         cliente = imagen.get("cliente")
@@ -124,12 +131,11 @@ for n, imagen in enumerate(visibles):
                 '<p class="vs-titulo vs-sin-cliente">Sin cliente</p>')
         st.html(f'<p class="vs-desc" title="{html.escape(imagen["descripcion"])}">'
                 f'{html.escape(imagen["titulo"])}</p>')
-        st.caption(f"{escapar_md(imagen['autor_nombre'])} · {ui.fecha_local(imagen['fecha'])}")
         with st.container(horizontal=True, vertical_alignment="center", gap="small"):
-            ui.etiqueta_estado(imagen["estado"])
-            if panel_revision.contador(imagen):
-                st.caption(panel_revision.contador(imagen),
-                           help="Comentarios sin resolver")
+            st.caption(f"{escapar_md(imagen['autor_nombre'].split(' (')[0])} · "
+                       f"{ui.fecha_local(imagen['fecha'])[:10]}"
+                       + (f" · {panel_revision.contador(imagen)}"
+                          if panel_revision.contador(imagen) else ""))
             st.space("stretch")
             if st.button("Ver", icon=":material/open_in_full:", key=f"ver_{imagen['activo_id']}",
                          type="tertiary", help="Ver en grande, con su revisión y comentarios"):

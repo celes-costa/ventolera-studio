@@ -145,11 +145,20 @@ if elegido is None:
         st.space("stretch")
         if editor and st.button("Nuevo texto", icon=":material/add:", type="primary"):
             nuevo_texto()
+    # Con muchos textos, un filtro por estado con el número de cada uno (I30).
+    cuenta = {e: sum(t["estado"] == e for t in lista) for e in ui.ESTADOS}
+    filtro_estado = st.pills(
+        "Estado", [e for e in ui.ESTADOS if cuenta[e]], selection_mode="single",
+        format_func=lambda e: f"{ui.ESTADOS[e][0]} · {cuenta[e]}",
+        label_visibility="collapsed") if lista else None
     filtrados = [t for t in lista if buscar.lower() in
-                 f"{t['titulo']} {t.get('cliente', '')}".lower()]
+                 f"{t['titulo']} {t.get('cliente', '')}".lower()
+                 and (not filtro_estado or t["estado"] == filtro_estado)]
     tuyos = panel_revision.orden_pendientes(
         [t for t in filtrados if revision.me_toca(t, usuario)])
-    resto = [t for t in filtrados if t not in tuyos]
+    orden = {"rechazado": 0, "en_revision": 1, "borrador": 2, "aprobado": 3}
+    resto = sorted((t for t in filtrados if t not in tuyos),
+                   key=lambda t: orden[t["estado"]])
     if not lista:
         with st.container(key="lienzo"):
             st.markdown("### :material/edit_note: Todavía no hay textos")
@@ -175,10 +184,17 @@ if elegido is None:
             st.markdown(f"**{titulo}** · {len(grupo)}")
             if not grupo:
                 st.caption(vacio)
-            for n, texto in enumerate(grupo):
+            # La lista larga se corta en 6 y se despliega a petición (I30).
+            ver_todo = clave == "tarjeta_bandeja_tuyos" or st.session_state.get("ver_todos_textos")
+            visibles = grupo if ver_todo else grupo[:6]
+            for n, texto in enumerate(visibles):
                 if n:
                     st.divider()
                 panel_revision.fila_pieza(texto, usuario, on_click=_abrir_pieza, clave="t")
+            if len(visibles) < len(grupo):
+                st.button(f"Ver los {len(grupo) - len(visibles)} restantes",
+                          icon=":material/expand_more:", type="tertiary",
+                          on_click=lambda: st.session_state.update(ver_todos_textos=True))
     st.stop()
 
 # --- Texto abierto -------------------------------------------------------------

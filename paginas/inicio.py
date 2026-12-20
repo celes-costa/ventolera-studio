@@ -80,11 +80,17 @@ with st.container(key="tarjeta_bandeja_inicio"):
     if not mias_pendientes:
         st.caption("Ahora mismo no tienes nada pendiente. Cuando una pieza te necesite, "
                    "aparecerá aquí.")
-    for n, pieza in enumerate(mias_pendientes):
+    ver_todo = st.session_state.get("ver_todas_inicio")
+    visibles_lista = mias_pendientes if ver_todo else mias_pendientes[:5]
+    for n, pieza in enumerate(visibles_lista):
         if n:
             st.divider()
         panel_revision.fila_pieza(pieza, usuario, on_click=abrir, clave="i",
                                   mostrar_tipo=True)
+    if len(visibles_lista) < len(mias_pendientes):
+        st.button(f"Ver las {len(mias_pendientes) - len(visibles_lista)} restantes",
+                  icon=":material/expand_more:", type="tertiary",
+                  on_click=lambda: st.session_state.update(ver_todas_inicio=True))
 st.space("small")
 
 # --- Cifras del día ------------------------------------------------------------
@@ -92,22 +98,34 @@ st.space("small")
 eventos_hoy = datos.eventos_del_dia()
 generadas_hoy = [e for e in eventos_hoy if e["tipo"] == "imagen_generada"]
 
-cifras = []
-if puede(rol, "generar_imagen"):
-    mias = datos.imagenes_generadas_hoy(usuario["usuario"])
-    cifras.append(("Tus imágenes hoy", f"{mias} de {config.LIMITE_IMAGENES_DIA}",
-                   "Límite diario por usuario para proteger el presupuesto. "
-                   "Las imágenes simuladas no cuentan."))
-else:
-    cifras.append(("Imágenes del equipo hoy", len(generadas_hoy), None))
-cifras.append(("Imágenes en la galería", len(imagenes), None))
-cifras.append(("En revisión", len(pendientes), "Imágenes y textos esperando al aprobador."))
-if puede(rol, "ver_costes"):
-    gasto = datos.gasto_del_dia(eventos_hoy)
-    cifras.append(("Gasto en IA hoy", costes.formato_usd(gasto), "Suma de las llamadas de hoy."))
+# Cómo va el trabajo del equipo: cuántas piezas hay en cada estado, en una barra
+# con los mismos colores que las etiquetas (I30). Sustituye a tres cifras sueltas.
+visibles = [p for p in piezas if p["tipo"] == "texto" or puede(rol, "ver_galeria")]
+cuenta = {e: sum(p["estado"] == e for p in visibles) for e in
+          ("borrador", "rechazado", "en_revision", "aprobado")}
+total = max(sum(cuenta.values()), 1)
+segmentos = "".join(
+    f'<span class="vs-seg vs-seg-{e}" style="flex:{n}" title="{ui.ESTADOS[e][0]}: {n}"></span>'
+    for e, n in cuenta.items() if n)
+leyenda = "".join(
+    f'<span class="vs-ley"><i class="vs-punto vs-seg-{e}"></i>{ui.ESTADOS[e][0]} '
+    f'<b>{n}</b></span>' for e, n in cuenta.items())
 
-for columna, (etiqueta, valor, ayuda) in zip(st.columns(len(cifras)), cifras):
-    columna.metric(etiqueta, valor, help=ayuda, border=True)
+pipeline, lateral = st.columns([2.3, 1], gap="medium")
+with pipeline, st.container(key="tarjeta_pipeline"):
+    st.markdown(f"**Cómo va el trabajo** · {sum(cuenta.values())} piezas")
+    st.html(f'<div class="vs-barra">{segmentos}</div><div class="vs-leyenda">{leyenda}</div>')
+with lateral:
+    if puede(rol, "generar_imagen"):
+        mias = datos.imagenes_generadas_hoy(usuario["usuario"])
+        st.metric("Tus imágenes hoy", f"{mias} de {config.LIMITE_IMAGENES_DIA}",
+                  help="Límite diario por usuario para proteger el presupuesto. "
+                       "Las imágenes simuladas no cuentan.", border=True)
+    elif puede(rol, "ver_costes"):
+        st.metric("Gasto en IA hoy", costes.formato_usd(datos.gasto_del_dia(eventos_hoy)),
+                  help="Suma de las llamadas de hoy.", border=True)
+    else:
+        st.metric("Imágenes del equipo hoy", len(generadas_hoy), border=True)
 
 # --- Últimas piezas -------------------------------------------------------------
 if imagenes:
