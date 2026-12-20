@@ -143,8 +143,7 @@ body {
   z-index: 10;
 }
 .contenido {
-  max-width: 1320px;
-  margin: 0 auto;
+  max-width: 1400px;
   padding: 2rem 2.5rem 3rem;
 }
 

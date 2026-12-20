@@ -217,7 +217,7 @@ export function Encargo({ pieza, alCambiar }) {
         <>
           {pieza.briefing && <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>{pieza.briefing}</Text>}
           {!pieza.briefing && !editable && <Text size="sm" c="dimmed">El autor aún no ha escrito qué pidió el cliente.</Text>}
-          {editable && pieza.falta_para_enviar && (
+          {editable && incompleta && (
             <Text size="xs" c="orange.8" mt={4}>Falta {pieza.falta_para_enviar}: hace falta para enviar la pieza a revisión.</Text>
           )}
         </>
