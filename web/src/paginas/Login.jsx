@@ -30,7 +30,7 @@ export default function Login({ alEntrar, aviso }) {
       <section className="login-marca">
         <div className="login-marca-arriba">
           <img src="/logo_claro.svg" alt="Ventolera Studio" width="210" />
-          <span className="etiqueta-ia">Fondo generado con IA en esta app</span>
+          <span className="etiqueta-ia">Imagen generada con IA en esta app</span>
         </div>
         <div>
           <Title order={1} className="login-titulo">Estudio de contenidos de Ventolera Creativa</Title>

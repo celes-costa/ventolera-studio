@@ -57,7 +57,11 @@ body {
   flex-direction: column;
   justify-content: space-between;
   gap: 2rem;
-  background: linear-gradient(rgba(10, 37, 64, 0.86), rgba(10, 37, 64, 0.86)), url("/login/collage.jpg") center / cover;
+  /* Una sola imagen generada con la app; solo se oscurecen arriba y abajo
+     para que se lean el logo y el título. */
+  background:
+    linear-gradient(to bottom, rgba(10, 37, 64, 0.6) 0%, rgba(10, 37, 64, 0) 20%, rgba(10, 37, 64, 0) 50%, rgba(10, 37, 64, 0.92) 100%),
+    url("/login/portada.jpg") center 65% / cover;
 }
 .login-marca-arriba {
   display: flex;
