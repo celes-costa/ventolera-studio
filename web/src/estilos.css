@@ -1,0 +1,139 @@
+/* Ventolera UI en React: los mismos colores, fuentes y radios que la versión
+   de Streamlit (.streamlit/config.toml y ventolera/ui.py). */
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fuentes/inter-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fuentes/hanken-grotesk-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --azul-noche: #0a2540;
+  --azul-noche-2: #133a5e;
+  --azul-cielo: #8fd3ff;
+  --fondo: #f6f7f9;
+  --fondo-2: #eef1f5;
+  --texto: #0f172a;
+  --texto-suave: #475569;
+  --borde: #e2e6ec;
+  --enlace: #0b6bcb;
+  --radio: 0.625rem;
+  --borrador: #94a3b8;
+  --en-revision: #f59e0b;
+  --rechazado: #ef4444;
+  --aprobado: #22a06b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: 15px;
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+h1, h2, h3 { font-family: "Hanken Grotesk", Inter, system-ui, sans-serif; font-weight: 650; }
+h1 { font-size: 2rem; margin: 0 0 0.5rem; }
+h2 { font-size: 1.375rem; margin: 0 0 0.75rem; }
+
+/* --- Botones y campos --- */
+button { font: inherit; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+.boton-primario {
+  background: var(--azul-noche); color: #fff; border: 1px solid var(--azul-noche);
+  border-radius: 0.5rem; padding: 0.6rem 1rem; font-weight: 600;
+}
+.boton-primario:hover:not(:disabled) { background: var(--azul-noche-2); }
+.boton-terciario { background: none; border: none; color: inherit; padding: 0.3rem 0; text-align: left; }
+.ancho { width: 100%; }
+
+label { display: flex; flex-direction: column; gap: 0.35rem; font-size: 0.9rem; font-weight: 500; margin-bottom: 1rem; }
+input, textarea, select {
+  font: inherit; color: var(--texto); background: #fff;
+  border: 1px solid var(--borde); border-radius: var(--radio); padding: 0.6rem 0.75rem;
+}
+input:focus, textarea:focus, select:focus { outline: 2px solid var(--azul-cielo); border-color: var(--azul-noche); }
+
+.ayuda { color: var(--texto-suave); font-size: 0.875rem; }
+.alerta { border-radius: var(--radio); padding: 0.65rem 0.85rem; font-size: 0.9rem; }
+.alerta-error { background: #fee2e2; color: #991b1b; }
+.alerta-info { background: #e0f2fe; color: #075985; }
+.cargando { color: var(--texto-suave); }
+
+/* --- Login: panel de marca con el mosaico de imágenes de la app (I30) --- */
+.login { display: grid; grid-template-columns: 1.15fr 1fr; gap: 2rem; min-height: 100vh; padding: 1.5rem; }
+.login-marca {
+  background:
+    linear-gradient(180deg, rgba(7, 26, 46, 0.55) 0%, rgba(7, 26, 46, 0.35) 30%,
+                    rgba(7, 26, 46, 0.88) 62%, #071a2e 100%),
+    url("/login/collage.jpg") center / cover no-repeat, var(--azul-noche);
+  border-radius: 1.25rem; padding: 2.75rem 2.5rem; color: #dce6f0;
+  display: flex; flex-direction: column; justify-content: space-between;
+}
+.login-marca-arriba { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.login-marca h1 { color: #fff; font-size: 2.4rem; line-height: 1.15; }
+.login-marca li { color: #b8c7d9; margin-bottom: 0.3rem; }
+.login-nota { color: #7f93ab; font-size: 0.85rem; margin-top: 1.5rem; }
+.etiqueta-ia {
+  font-size: 0.75rem; background: rgba(7, 26, 46, 0.7); border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px; padding: 0.2rem 0.65rem; margin: 0;
+}
+.login-formulario { display: flex; align-items: center; justify-content: center; }
+.login-formulario form { width: min(380px, 100%); }
+
+/* --- Marco: barra lateral azul noche y contenido --- */
+.marco { display: grid; grid-template-columns: 250px 1fr; min-height: 100vh; }
+.lateral {
+  background: var(--azul-noche); color: #dce6f0; padding: 1.25rem 1rem;
+  display: flex; flex-direction: column; gap: 1.5rem; position: sticky; top: 0; height: 100vh;
+}
+.lateral-logo { width: 190px; }
+.menu { display: flex; flex-direction: column; gap: 0.25rem; }
+.menu-item { color: #dce6f0; text-decoration: none; padding: 0.55rem 0.75rem; border-radius: 0.5rem; }
+.menu-item:hover { background: var(--azul-noche-2); }
+.menu-item.activo { background: var(--azul-noche-2); color: #fff; font-weight: 600; }
+.lateral-pie { margin-top: auto; display: grid; grid-template-columns: 36px 1fr; gap: 0.3rem 0.65rem; align-items: center; }
+.lateral-pie span { display: block; color: #c9d6e4; font-size: 0.85rem; }
+.lateral-pie .boton-terciario { grid-column: 1 / -1; color: #c9d6e4; }
+.avatar {
+  width: 36px; height: 36px; border-radius: 50%; background: var(--azul-cielo); color: var(--azul-noche);
+  display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem;
+}
+.contenido { padding: 2rem 2.5rem; max-width: 1200px; width: 100%; }
+
+/* --- Inicio --- */
+.hero {
+  background:
+    radial-gradient(70% 120% at 100% 0%, rgba(143, 211, 255, 0.2) 0%, rgba(143, 211, 255, 0) 60%),
+    linear-gradient(135deg, #0a2540 0%, #0f3256 55%, #154873 100%);
+  border-radius: 1.25rem; padding: 2rem 2.25rem; color: #dce6f0; margin-bottom: 1.5rem;
+}
+.hero h1 { color: #fff; }
+.hero p { margin: 0; }
+.hero-seccion { text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.75rem; color: var(--azul-cielo); }
+.tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 0.875rem; padding: 1.1rem 1.25rem; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chip { border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.85rem; }
+.chip b { margin-left: 0.25rem; }
+.chip-borrador { background: #f1f5f9; color: #334155; }
+.chip-en_revision { background: #fef3c7; color: #92400e; }
+.chip-aprobado { background: #dcfce7; color: #166534; }
+.chip-rechazado { background: #fee2e2; color: #991b1b; }
+
+/* --- Móvil --- */
+@media (max-width: 800px) {
+  .login { grid-template-columns: 1fr; }
+  .login-marca { min-height: 50vh; }
+  .marco { grid-template-columns: 1fr; }
+  .lateral { position: static; height: auto; }
+  .contenido { padding: 1.25rem; }
+}

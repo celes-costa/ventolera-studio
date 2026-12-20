@@ -304,6 +304,25 @@ def comparar_html(antes, despues):
             + "".join(trozos) + "</div>")
 
 
+def comparar_trozos(antes, despues):
+    """La misma comparación que comparar_html, como lista de [tipo, texto].
+
+    tipo es "igual", "quitado" o "anadido". La usa la API: el frontal en React
+    pinta cada trozo como texto, sin insertar HTML.
+    """
+    a, b = _PIEZAS.findall(antes), _PIEZAS.findall(despues)
+    trozos = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            trozos.append(["igual", "".join(a[i1:i2])])
+            continue
+        if op in ("delete", "replace"):
+            trozos.append(["quitado", "".join(a[i1:i2])])
+        if op in ("insert", "replace"):
+            trozos.append(["anadido", "".join(b[j1:j2])])
+    return trozos
+
+
 def resumen_cambios(antes, despues):
     """Palabras quitadas y añadidas, para un resumen de una línea."""
     a, b = antes.split(), despues.split()

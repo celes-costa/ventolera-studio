@@ -10,13 +10,27 @@ Navegador (React en Amplify) ──HTTPS + token──> URL de función de Lambd
                                                   └─ sin claves de acceso
 ```
 
-## Rutas de este primer hito
+## Rutas
 
-| Ruta | Qué hace |
-|---|---|
-| `GET /api/salud` | Responde `{"estado": "ok"}` sin tocar AWS |
-| `POST /api/login` | Comprueba usuario y contraseña (bcrypt, tabla de usuarios) y devuelve un token de 8 horas |
-| `GET /api/yo` | Devuelve el usuario del token (`Authorization: Bearer <token>`) |
+Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`. Cada pieza llega con lo que el usuario puede hacer con ella (`acciones`, `me_toca`, `turno`, `puede_descargar`...), calculado con `ventolera/revision.py`, y la API lo vuelve a comprobar cuando actúa.
+
+| Ruta | Qué hace | Requisito |
+|---|---|---|
+| `GET /api/salud` | Responde `{"estado": "ok"}` sin tocar AWS | |
+| `POST /api/login`, `POST /api/logout`, `GET /api/yo` | Login con bcrypt y token de 8 horas | R8, R10 |
+| `GET /api/config` | Estilos, formatos, modelos, precios, operaciones de Claude y permisos del rol | |
+| `GET /api/inicio` | Piezas, cupo de imágenes del día y, para admin y aprobador, gasto y actividad de hoy | R9, R13 |
+| `GET /api/piezas`, `GET /api/piezas/{id}` | Listas (Tablero, Galería, Textos) y ficha con comentarios y versiones | R3, R6, R9 |
+| `GET /api/piezas/{id}/descarga` | Descarga para publicar, solo si está aprobada | R11 |
+| `POST /api/imagenes` | Genera con Stability (Control Structure, o Style Guide si llega referencia), marca "Generado con IA" y guarda en S3 | R1, R2, R11, R15 |
+| `POST /api/textos` | Crea un texto con su v1 | R4 |
+| `POST /api/textos/{id}/claude` | Propuesta de Claude con avisos de R5 y comparación; no guarda nada | R4, R5 |
+| `POST /api/textos/{id}/aceptar` | Guarda la propuesta (llega firmada, no se puede alterar) | R6 |
+| `POST /api/textos/{id}/versiones`, `.../revertir`, `.../descartar` | Edición manual, reversión y registro del descarte | R6, R7 |
+| `POST /api/piezas/{id}/estado` | Enviar, retirar, aprobar o pedir cambios con la vista que tenía el usuario (409 si cambió) | R7, R9 |
+| `POST /api/piezas/{id}/comentarios`, `.../comentarios/resolver`, `PUT .../encargo` | Comentarios y encargo del cliente | R9 |
+
+Errores: 401 sin sesión, 403 sin permiso, 409 conflicto con otra sesión, 422 regla de revisión o filtro de Stability, 429 límite diario, 502 error de Bedrock.
 
 ## Desplegar desde AWS CloudShell (Oregón)
 
@@ -38,3 +52,7 @@ y nunca va al repositorio. Todo queda en la pila de CloudFormation
 pip install -r requirements-dev.txt
 pytest tests/test_api.py
 ```
+
+## Frontal (carpeta `web/`)
+
+React + Vite, publicado en AWS Amplify Hosting con `amplify.yml`. La URL de la API va en la variable `VITE_API_URL` de Amplify. En local: copiar `web/.env.example` como `web/.env.local`, `npm install` y `npm run dev`.

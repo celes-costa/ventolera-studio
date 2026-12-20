@@ -1,0 +1,23 @@
+{
+  "name": "ventolera-studio-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Frontal en React de Ventolera Studio (caso práctico 3). Habla con la API de api/.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

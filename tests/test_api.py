@@ -76,3 +76,122 @@ def test_permiso_denegado_es_403():
 
     respuesta = main._permiso_denegado(None, PermisoDenegado("no"))
     assert respuesta.status_code == 403
+
+
+# --- Rutas de piezas, imágenes, textos y revisión ---------------------------------
+# Sustituyo las funciones de datos que tocan DynamoDB y S3 por un almacén en
+# memoria muy simple. Lo que se prueba es que la API aplica las reglas de
+# revision.py y permisos.py y traduce bien los errores.
+
+def _token(c, usuario):
+    return {"Authorization": f"Bearer {tokens.crear(usuario)}"}
+
+
+DISENADORA = {"usuario": "disenador", "nombre": "Marta", "rol": "disenador"}
+APROBADOR = {"usuario": "aprobador", "nombre": "Pablo", "rol": "aprobador"}
+
+
+@pytest.fixture
+def almacen(cliente, monkeypatch):
+    piezas = {
+        "t1": {"activo_id": "t1", "tipo": "texto", "titulo": "Post", "autor": "redactor",
+               "autor_nombre": "Lucía", "fecha": "2026-12-20", "estado": "borrador",
+               "version_actual": 1, "texto_actual": "Hola", "cliente": "Brisa",
+               "briefing": "Verano", "marcas": []},
+        "i1": {"activo_id": "i1", "tipo": "imagen", "titulo": "Botella", "autor": "disenador",
+               "autor_nombre": "Marta", "fecha": "2026-12-20", "estado": "aprobado",
+               "s3_key": "imagenes/i1.png", "cliente": "Brisa", "briefing": "x"},
+    }
+    monkeypatch.setattr(main.datos, "listar_piezas", lambda: list(piezas.values()))
+    monkeypatch.setattr(main.datos, "obtener_activo", lambda i: piezas.get(i))
+    monkeypatch.setattr(main.datos, "url_firmada", lambda k, n=None: f"https://s3/{k}?{n}")
+    monkeypatch.setattr(main.datos, "imagenes_generadas_hoy", lambda u: 10)
+    return piezas
+
+
+def test_piezas_llevan_lo_que_puede_hacer_cada_rol(cliente, almacen):
+    r = cliente.get("/api/piezas", headers=_token(cliente, REDACTORA)).json()["piezas"]
+    texto = next(p for p in r if p["activo_id"] == "t1")
+    imagen = next(p for p in r if p["activo_id"] == "i1")
+    assert texto["acciones"] == ["enviar"] and texto["me_toca"]
+    assert imagen["url"].startswith("https://s3/") and "s3_key" not in imagen
+    assert imagen["puede_descargar"]  # aprobada (R11)
+    r = cliente.get("/api/piezas", headers=_token(cliente, APROBADOR)).json()["piezas"]
+    assert next(p for p in r if p["activo_id"] == "t1")["acciones"] == []
+
+
+def test_redactor_no_genera_imagenes(cliente, almacen):
+    r = cliente.post("/api/imagenes", json={"descripcion": "una botella"},
+                     headers=_token(cliente, REDACTORA))
+    assert r.status_code == 403
+
+
+def test_limite_diario_429(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", False)
+    r = cliente.post("/api/imagenes", json={"descripcion": "una botella"},
+                     headers=_token(cliente, DISENADORA))
+    assert r.status_code == 429
+    assert cliente.eventos[-1] == ("disenador", "limite_alcanzado")
+
+
+def test_descarga_solo_si_aprobada(cliente, almacen):
+    cabecera = _token(cliente, REDACTORA)
+    assert cliente.get("/api/piezas/t1/descarga", headers=cabecera).status_code == 403
+    r = cliente.get("/api/piezas/i1/descarga", headers=cabecera).json()
+    assert r["nombre"] == "ventolera_i1.png" and "ventolera_i1.png" in r["url"]
+
+
+def test_cambio_de_estado_usa_lo_que_vio_el_usuario(cliente, almacen, monkeypatch):
+    vistos = []
+
+    def cambiar(usuario, pieza, accion, comentario=""):
+        vistos.append((pieza["estado"], pieza["version_actual"], accion))
+        raise main.datos.Conflicto("cambió")
+
+    monkeypatch.setattr(main.datos, "cambiar_estado", cambiar)
+    r = cliente.post("/api/piezas/t1/estado", headers=_token(cliente, REDACTORA),
+                     json={"accion": "enviar", "estado": "borrador", "version": 1})
+    assert r.status_code == 409  # R7
+    assert vistos == [("borrador", 1, "enviar")]
+
+
+def test_pedir_cambios_sin_comentario_es_422(cliente, almacen):
+    almacen["t1"]["estado"] = "en_revision"
+    r = cliente.post("/api/piezas/t1/estado", headers=_token(cliente, APROBADOR),
+                     json={"accion": "pedir_cambios", "estado": "en_revision", "version": 1})
+    assert r.status_code == 422
+    assert "explicar" in r.json()["detail"]
+
+
+def test_propuesta_de_claude_firmada_y_aceptada(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+    monkeypatch.setattr(main.textos.config, "SIMULAR_BEDROCK", True)
+    guardadas = []
+    monkeypatch.setattr(main.datos, "guardar_version",
+                        lambda u, a, v: guardadas.append(v) or v)
+    cabecera = _token(cliente, REDACTORA)
+    r = cliente.post("/api/textos/t1/claude", headers=cabecera, json={
+        "texto": "tambien vendemos horchata", "operacion": "corregir", "base_version": 1})
+    assert r.status_code == 200
+    opcion = r.json()["opciones"][0]
+    assert {t[0] for t in opcion["trozos"]} >= {"igual"}
+    assert cliente.eventos[-1] == ("redactor", "edicion_propuesta")
+
+    r = cliente.post("/api/textos/t1/aceptar", headers=cabecera,
+                     json={"propuesta": opcion["token"]})
+    assert r.status_code == 200
+    assert guardadas[0]["version"] == 2 and guardadas[0]["origen"] == "corregir"
+    assert guardadas[0]["texto"] == opcion["texto"].strip()
+
+    # Una propuesta manipulada o de otro texto no se acepta.
+    roto = opcion["token"][:-3] + ("aaa" if not opcion["token"].endswith("aaa") else "bbb")
+    assert cliente.post("/api/textos/t1/aceptar", headers=cabecera,
+                        json={"propuesta": roto}).status_code == 400
+    almacen["t2"] = {**almacen["t1"], "activo_id": "t2"}
+    assert cliente.post("/api/textos/t2/aceptar", headers=cabecera,
+                        json={"propuesta": opcion["token"]}).status_code == 400
+
+
+def test_un_token_de_propuesta_no_sirve_de_sesion(cliente):
+    falso = tokens.firmar_propuesta({"sub": "admin", "nombre": "x", "rol": "administrador"})
+    assert cliente.get("/api/yo", headers={"Authorization": f"Bearer {falso}"}).status_code == 401
