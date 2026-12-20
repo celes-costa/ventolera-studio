@@ -39,8 +39,8 @@ Dos detalles que conviene saber:
 
 ```
 app.py                  Entrada: login y menú según el rol
-paginas/                Inicio, Generar imagen, Textos, Galería
-static/                 Logo, icono y fuente Inter
+paginas/                Inicio, Generar imagen, Textos, Galería, Tablero
+static/                 Logo, icono, fuentes y mosaico del login (imágenes hechas con la app)
 ventolera/
   config.py             Configuración desde variables de entorno
   permisos.py           Roles y matriz de permisos (R8)
@@ -140,6 +140,8 @@ Hay degradados suaves con los azules de la marca solo en tres sitios: la barra l
 
 Los controles con pocas opciones se muestran a la vista (píldoras para estilo, formato y estado) y los opcionales van plegados. En Generar imagen el usuario no elige modelo: si sube una imagen de referencia se usa Style Guide y si no, Control Structure. Hay tres descripciones de ejemplo para empezar, la espera se ve paso a paso, y tras cada imagen se puede pedir otra variación con un clic; las de la sesión quedan en una tira debajo. La galería muestra miniaturas del mismo tamaño y la ficha completa se abre en una ventana. El inicio cambia según el rol y lleva su acción principal en el bloque de bienvenida. Los estados de las piezas usan etiquetas de color (gris borrador, naranja en revisión, verde aprobado, rojo cambios pedidos) y al guardar una imagen aparece un aviso breve (I12).
 
+Con muchas piezas a la vez (I30), cada estado lleva siempre el mismo color y el mismo icono: en la etiqueta, en una franja a la izquierda de cada fila y encima de cada imagen de la Galería. Las listas tienen filtros por estado con el número de piezas de cada uno y se cortan en 5 o 6 filas con "Ver los restantes". Inicio resume el trabajo del equipo en una barra por estados. El fondo del login es un mosaico de imágenes reales generadas con la propia app durante las pruebas, con la etiqueta "Fondo generado con IA en esta app".
+
 ## Edición de textos (bloque 2)
 
 En la página Textos el redactor crea un texto (queda como v1) y pide a Claude que lo resuma, lo expanda, lo corrija o proponga tres variaciones. Lo que devuelve Claude es una propuesta: se ve comparada con la versión actual, palabra a palabra, junto con avisos si se ha perdido alguna cifra, fecha o marca del original, si aparece una cifra nueva o si el resumen no acorta lo suficiente. Solo pasa al historial si el redactor la acepta. El historial permite comparar dos versiones cualesquiera y revertir, que crea una versión nueva con el texto antiguo sin borrar nada (D19).
@@ -178,6 +180,7 @@ borrador ──enviar (autor)──> en revisión ──aprobar (aprobador)─�
 - **Comentarios y actividad.** Cualquier rol comenta. Cada comentario guarda autor, rol, fecha y versión, y se marca como resuelto en vez de borrarse. Los cambios de estado (por ejemplo, "aprobó la v2") van en una pestaña Actividad aparte, para que no tapen los comentarios, y en el registro de eventos del día, que el administrador y el aprobador ven y descargan en CSV desde Inicio (D25).
 - **Dónde se ve.** Inicio empieza con la lista "Esperan algo de ti", con textos e imágenes juntos: al aprobador le salen las piezas en revisión y a los autores sus borradores y lo devuelto con cambios. Textos y la ficha de la Galería tienen la misma disposición: arriba, una cabecera con el cliente, los tres pasos (borrador, en revisión, aprobado), a quién le toca y solo sus botones; debajo, la pieza a la izquierda y, a la derecha, el encargo del cliente (plegado, con "Añadir encargo" o "Editar") y los comentarios. Textos empieza en una lista con dos grupos, "Esperan algo de ti" y "Otros textos", con el estado y a quién le toca cada uno; el texto se abre a todo el ancho con "Volver a la lista". En Generar imagen se pueden poner el cliente y su encargo antes de generar o, después, en el cuadro "Completar y enviar", y enviar la imagen a revisión sin salir de la página; las tarjetas de la Galería llevan el cliente como título; el botón de descarga solo aparece cuando está aprobada (D27, D28, I23, I26).
 - **Dos personas a la vez (R7).** No se bloquea nada al abrir una pieza. Cada escritura lleva la condición de que la pieza siga como estaba en pantalla; si otra persona la cambió, se avisa y no se pisa nada. La versión de un texto y su ficha se escriben en una transacción de DynamoDB, que usa los permisos de PutItem y UpdateItem que ya tenía la app (D26, I19).
+- **Tablero.** Una página con todas las piezas del equipo en cuatro columnas por estado (borrador, cambios pedidos, en revisión, aprobado), con filtro por cliente, por tipo y "Solo lo que me toca". Solo sirve para ver; cada pieza se abre en Textos o en su ficha de la Galería. Es la vista habitual de herramientas de revisión como Frame.io o Filestage (I30).
 - **Simplificaciones.** Sin avisos por correo ni menciones, sin fechas límite, una sola etapa de revisión, comentarios sobre la pieza entera y sin kit de marca por cliente. El encargo del cliente se muestra pero no se añade al prompt de Claude, para no cambiar los resultados medidos en R5.
 
 ## Roles y permisos (R8)
