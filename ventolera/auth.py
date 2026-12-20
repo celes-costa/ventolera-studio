@@ -8,29 +8,12 @@ producción usaría Amazon Cognito con MFA (ver DECISIONES.md).
 
 import html
 
-import bcrypt
 import streamlit as st
 
 from ventolera import datos
-from ventolera.contrasenas import comprobar_contrasena
+from ventolera.acceso import autenticar
 from ventolera.permisos import ROLES
 from ventolera.ui import LOGO_CLARO, escapar_md, iniciales
-
-# Hash de una contraseña cualquiera. Si el usuario no existe comparo contra él
-# igualmente, para que la respuesta tarde lo mismo y no delate qué usuarios
-# existen.
-_HASH_FICTICIO = bcrypt.hashpw(b"no-existe", bcrypt.gensalt())
-
-
-def autenticar(usuario, contrasena):
-    """Devuelve los datos públicos del usuario si la contraseña es correcta."""
-    registro = datos.obtener_usuario(usuario)
-    if registro is None or not registro.get("activo", True):
-        comprobar_contrasena(contrasena, _HASH_FICTICIO.decode("utf-8"))
-        return None
-    if not comprobar_contrasena(contrasena, registro["hash"]):
-        return None
-    return {"usuario": registro["usuario"], "nombre": registro["nombre"], "rol": registro["rol"]}
 
 
 def usuario_actual():

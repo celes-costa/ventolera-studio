@@ -1,2 +1,4 @@
 -r requirements.txt
+-r api/requirements.txt
 pytest==9.2.0
+httpx==0.29.0  # cliente de pruebas de FastAPI
