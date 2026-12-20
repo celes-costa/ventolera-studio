@@ -13,7 +13,7 @@ import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo } from "../componentes/Revision.jsx";
-import { ir } from "../ruta.js";
+import { ir, marcarCambiosSinGuardar } from "../ruta.js";
 import { ESTADOS, fechaLocal, formatoSegundos, formatoUsd, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
@@ -207,6 +207,31 @@ function Editor({ pieza, alGuardar, setConflicto }) {
   // Si llega una versión nueva (guardada aquí o por otra persona), el editor la muestra.
   useEffect(() => setTexto(original), [original, v]);
 
+  // Avisar antes de salir si hay algo que se perdería: texto sin guardar o
+  // una propuesta de Claude sin aceptar (que ya se ha pagado).
+  useEffect(() => {
+    marcarCambiosSinGuardar(cambiado || Boolean(propuesta));
+  }, [cambiado, propuesta]);
+  useEffect(() => () => marcarCambiosSinGuardar(false), []);
+
+  // Copia del texto sin guardar en el navegador (I33): si la sesión caduca a
+  // mitad de trabajo, al volver a entrar se recupera.
+  const claveBorrador = `ventolera_borrador_${pieza.activo_id}`;
+  const [recuperado, setRecuperado] = useState(null);
+  useEffect(() => {
+    const guardado = JSON.parse(sessionStorage.getItem(claveBorrador) || "null");
+    if (guardado && guardado.texto.trim() !== original.trim()) {
+      setRecuperado(guardado);
+      if (guardado.version === v) setTexto(guardado.texto);
+    }
+    // Solo al abrir el texto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (cambiado) sessionStorage.setItem(claveBorrador, JSON.stringify({ texto, version: v }));
+    else sessionStorage.removeItem(claveBorrador);
+  }, [texto, cambiado, v, claveBorrador]);
+
   async function tratar(promesa, textoUsuario) {
     try {
       const r = await promesa;
@@ -274,7 +299,22 @@ function Editor({ pieza, alGuardar, setConflicto }) {
     : config.texto.modelo;
   const coste = config.texto.coste_min != null ? `entre ${formatoUsd(config.texto.coste_min)} y ${formatoUsd(config.texto.coste_max)}` : "unos céntimos";
 
+  const avisoRecuperado = recuperado && (
+    <Alert color="cielo" mb="sm" withCloseButton onClose={() => setRecuperado(null)} title="Hemos recuperado tu texto sin guardar">
+      {recuperado.version === v ? (
+        <>Lo escribiste sobre esta misma versión y ya está en el editor. Guárdalo o pulsa Deshacer para volver a la v{v}.</>
+      ) : (
+        <>
+          Lo escribiste sobre la v{recuperado.version}, pero ahora hay una v{v}. Cópialo si lo necesitas:
+          <Paper p="sm" mt="xs" withBorder style={{ whiteSpace: "pre-wrap" }}>{recuperado.texto}</Paper>
+        </>
+      )}
+    </Alert>
+  );
+
   return (
+    <>
+    {avisoRecuperado}
     <Card className="tarjeta-editor" padding="md">
       <div className="barra-claude">
         <Group justify="space-between" mb="xs" wrap="nowrap">
@@ -344,6 +384,7 @@ function Editor({ pieza, alGuardar, setConflicto }) {
         </Group>
       </Group>
     </Card>
+    </>
   );
 }
 

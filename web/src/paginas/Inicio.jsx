@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Accordion, Alert, Anchor, Button, Card, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
 import { BadgeCheck, ChevronDown, ImagePlus, ReceiptText } from "lucide-react";
-import { Cargando, useApp, useDatos } from "../contexto.jsx";
+import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza } from "../componentes/Pieza.jsx";
 import { COLOR_ESTADO } from "../tema.js";
 import { descargarTexto, ESTADOS, fechaLocal, formatoUsd, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
@@ -109,7 +109,8 @@ function Actividad({ eventos }) {
 
 export default function Inicio() {
   const { usuario, config } = useApp();
-  const { datos, error } = useDatos("api/inicio");
+  const { datos, error, recargar } = useDatos("api/inicio");
+  const renovar = useRenovarImagenes(recargar);
   const [verTodo, setVerTodo] = useState(false);
 
   if (error) return <Alert color="red">{error}</Alert>;
@@ -148,7 +149,7 @@ export default function Inicio() {
           <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="md">
             {imagenes.slice(0, 5).map((p) => (
               <a key={p.activo_id} href={`#/galeria/${p.activo_id}`} className="miniatura-enlace">
-                <Image src={p.url} alt={p.descripcion} radius="md" className="miniatura" />
+                <Image src={p.url} alt={p.descripcion} radius="md" className="miniatura" onError={renovar} />
                 <Text size="xs" c="dimmed" mt={4} truncate>{tituloCorto(p.descripcion, 30)}</Text>
               </a>
             ))}

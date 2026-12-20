@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Accordion, Alert, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
 import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
@@ -90,6 +90,20 @@ export default function Generar() {
       setUltima(null);
     } finally {
       setGenerando(false);
+    }
+  }
+
+  // Enlaces caducados (15 min): se pide la pieza otra vez con un enlace nuevo.
+  const renovadas = useRef({});
+  async function renovarImagen(id) {
+    if (Date.now() - (renovadas.current[id] || 0) < 30000) return;
+    renovadas.current[id] = Date.now();
+    try {
+      const { pieza } = await llamar(`api/piezas/${id}`);
+      setUltima((u) => (u?.activo_id === id ? pieza : u));
+      setHistorial((h) => h.map((x) => (x.activo_id === id ? pieza : x)));
+    } catch {
+      // Si falla, se queda el hueco de la imagen; no hace falta avisar.
     }
   }
 
@@ -244,7 +258,7 @@ export default function Generar() {
               </Stack>
             ) : ultima ? (
               <Stack gap="sm">
-                <Image src={ultima.url} alt={ultima.descripcion} radius="md" />
+                <Image src={ultima.url} alt={ultima.descripcion} radius="md" onError={() => renovarImagen(ultima.activo_id)} />
                 <Text size="xs" c="dimmed">
                   {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
                 </Text>
@@ -289,7 +303,7 @@ export default function Generar() {
                 <Text size="sm" fw={600} mt="md" mb={6}>En esta sesión</Text>
                 <SimpleGrid cols={6} spacing="xs">
                   {historial.map((p) => (
-                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.url} alt={p.descripcion} radius="sm" className="miniatura" /></a>
+                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.url} alt={p.descripcion} radius="sm" className="miniatura" onError={() => renovarImagen(p.activo_id)} /></a>
                   ))}
                 </SimpleGrid>
               </>

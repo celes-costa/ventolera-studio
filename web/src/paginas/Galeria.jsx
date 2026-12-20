@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Accordion, Alert, Button, Card, Chip, Code, Grid, Group, Image, Modal, MultiSelect, Pagination, Popover, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Expand, Filter, Search } from "lucide-react";
-import { Cargando, useApp, useDatos } from "../contexto.jsx";
+import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador, EstadoBadge } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo } from "../componentes/Revision.jsx";
 import { ir } from "../ruta.js";
@@ -13,6 +13,7 @@ const POR_PAGINA = 12;
 function Ficha({ id, alCambiar }) {
   const { config } = useApp();
   const { datos, error, recargar } = useDatos(`api/piezas/${id}`);
+  const renovar = useRenovarImagenes(recargar);
   const cambiar = () => {
     recargar();
     alCambiar();
@@ -25,7 +26,7 @@ function Ficha({ id, alCambiar }) {
       <CabeceraPieza pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <Image src={p.url} alt={p.descripcion} radius="md" mah="65vh" fit="contain" bg="gray.1" />
+          <Image src={p.url} alt={p.descripcion} radius="md" mah="65vh" fit="contain" bg="gray.1" onError={renovar} />
           <Accordion variant="contained" mt="sm">
             <Accordion.Item value="datos">
               <Accordion.Control>Descripción y datos de generación</Accordion.Control>
@@ -59,6 +60,7 @@ function Ficha({ id, alCambiar }) {
 export default function Galeria({ abrir }) {
   const { config } = useApp();
   const { datos, error, recargar } = useDatos("api/piezas");
+  const renovar = useRenovarImagenes(recargar);
   const [busqueda, setBusqueda] = useState("");
   const [estados, setEstados] = useState([]);
   const [autores, setAutores] = useState([]);
@@ -119,7 +121,7 @@ export default function Galeria({ abrir }) {
               <Card key={i.activo_id} padding="xs" className="tarjeta-imagen">
                 <a href={`#/galeria/${i.activo_id}`} className="miniatura-enlace">
                   <div className="miniatura-con-estado">
-                    <Image src={i.url} alt={i.descripcion} radius="md" className="miniatura" />
+                    <Image src={i.url} alt={i.descripcion} radius="md" className="miniatura" onError={renovar} />
                     <span className="chip-estado"><EstadoBadge estado={i.estado} size="sm" /></span>
                   </div>
                 </a>

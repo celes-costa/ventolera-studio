@@ -38,7 +38,7 @@ export async function descargarParaPublicar(pieza) {
 }
 
 export function CabeceraPieza({ pieza, titulo, detalle, avisos = [], alCambiar }) {
-  const { usuario } = useApp();
+  const { usuario, refrescarPendientes } = useApp();
   const [error, setError] = useState(null);
   const [pidiendo, setPidiendo] = useState(false);
   const [comentario, setComentario] = useState("");
@@ -60,6 +60,7 @@ export function CabeceraPieza({ pieza, titulo, detalle, avisos = [], alCambiar }
       setPidiendo(false);
       setComentario("");
       alCambiar();
+      refrescarPendientes();
     } catch (e) {
       setError(e);
       if (e instanceof ErrorApi && e.estado === 409) {

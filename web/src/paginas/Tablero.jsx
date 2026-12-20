@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Alert, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
 import { FileText, Image as IconoImagen } from "lucide-react";
-import { Cargando, useDatos } from "../contexto.jsx";
+import { Cargando, useDatos, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador } from "../componentes/Pieza.jsx";
 import { ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
 
@@ -15,11 +15,11 @@ const COLUMNAS = [
 ];
 const TODOS = "Todos los clientes";
 
-function Mini({ pieza }) {
+function Mini({ pieza, renovar }) {
   const Icono = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
     <Paper p="sm" withBorder className="mini" component="a" href={rutaDePieza(pieza)}>
-      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.url} alt={pieza.descripcion} radius="sm" h={84} mb={8} />}
+      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.url} alt={pieza.descripcion} radius="sm" h={84} mb={8} onError={renovar} />}
       <Group gap={6} wrap="nowrap" align="flex-start">
         <Icono size={15} className="icono-suave" style={{ marginTop: 3, flexShrink: 0 }} />
         <Text size="sm" fw={600} lineClamp={2}>{tituloCorto(pieza.titulo, 52)}</Text>
@@ -35,7 +35,8 @@ function Mini({ pieza }) {
 }
 
 export default function Tablero() {
-  const { datos, error } = useDatos("api/piezas");
+  const { datos, error, recargar } = useDatos("api/piezas");
+  const renovar = useRenovarImagenes(recargar);
   const [cliente, setCliente] = useState(TODOS);
   const [tipo, setTipo] = useState("todo");
   const [soloMias, setSoloMias] = useState(false);
@@ -88,7 +89,7 @@ export default function Tablero() {
               </Group>
               <Stack gap="xs">
                 {!grupo.length && <Text size="xs" c="dimmed" px={4} pb={4}>Sin piezas</Text>}
-                {grupo.map((p) => <Mini key={p.activo_id} pieza={p} />)}
+                {grupo.map((p) => <Mini key={p.activo_id} pieza={p} renovar={renovar} />)}
               </Stack>
             </div>
           );

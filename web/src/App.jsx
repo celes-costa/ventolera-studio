@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { AppShell, Avatar, Burger, Group, NavLink, Stack, Text, UnstyledButton } from "@mantine/core";
+import { AppShell, Avatar, Badge, Burger, Button, Group, Modal, NavLink, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
 import { FileText, Home, Images, KanbanSquare, LogOut, ImagePlus } from "lucide-react";
 import { cuandoCaduque, salir, sesionGuardada } from "./api.js";
 import { ProveedorApp, useApp } from "./contexto.jsx";
-import { useRuta } from "./ruta.js";
+import { alIntentarSalir, hayCambiosSinGuardar, marcarCambiosSinGuardar, useRuta } from "./ruta.js";
 import { iniciales, ROLES } from "./util.js";
 import Login from "./paginas/Login.jsx";
 import Inicio from "./paginas/Inicio.jsx";
@@ -43,9 +43,36 @@ const MENU = [
 ];
 
 function Marco({ alSalir }) {
-  const { usuario, puede } = useApp();
+  const { usuario, puede, pendientes } = useApp();
   const { pagina, id } = useRuta();
   const [abierto, { toggle, close }] = useDisclosure();
+  // Destino al que se quería ir con cambios sin guardar ("salir" = cerrar sesión).
+  const [salidaPendiente, setSalidaPendiente] = useState(null);
+
+  useEffect(() => {
+    alIntentarSalir(setSalidaPendiente);
+    // Recargar o cerrar la pestaña: el navegador muestra su propio aviso.
+    const antesDeCerrar = (e) => {
+      if (hayCambiosSinGuardar()) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", antesDeCerrar);
+    return () => window.removeEventListener("beforeunload", antesDeCerrar);
+  }, []);
+
+  async function cerrarSesion() {
+    marcarCambiosSinGuardar(false);
+    await salir().catch(() => {});
+    window.location.hash = "";
+    alSalir();
+  }
+
+  function salirSinGuardar() {
+    const destino = salidaPendiente;
+    setSalidaPendiente(null);
+    marcarCambiosSinGuardar(false);
+    if (destino === "salir") cerrarSesion();
+    else window.location.hash = destino;
+  }
   const opciones = MENU.filter((m) => !m.permiso || puede(m.permiso));
   const actual = opciones.some((m) => m.pagina === pagina) ? pagina : "inicio";
 
@@ -80,6 +107,9 @@ function Marco({ alSalir }) {
                 label={m.nombre}
                 leftSection={<m.icono size={18} strokeWidth={1.8} />}
                 active={actual === m.pagina}
+                rightSection={m.pagina === "inicio" && pendientes > 0 ? (
+                  <Badge size="sm" color="cielo.3" variant="filled" c="noche.9" title={`${pendientes} piezas esperan algo de ti`}>{pendientes}</Badge>
+                ) : null}
                 className="lateral-enlace"
               />
             </div>
@@ -97,11 +127,7 @@ function Marco({ alSalir }) {
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
             className="lateral-salir"
-            onClick={async () => {
-              await salir().catch(() => {});
-              window.location.hash = "";
-              alSalir();
-            }}
+            onClick={() => (hayCambiosSinGuardar() ? setSalidaPendiente("salir") : cerrarSesion())}
           >
             <LogOut size={18} />
           </UnstyledButton>
@@ -115,6 +141,14 @@ function Marco({ alSalir }) {
         </Group>
         <div className="contenido">{contenido}</div>
       </AppShell.Main>
+
+      <Modal opened={salidaPendiente !== null} onClose={() => setSalidaPendiente(null)} title="Tienes cambios sin guardar" centered>
+        <Text size="sm">Si sales ahora, pierdes lo que has escrito desde la última versión guardada.</Text>
+        <Group justify="flex-end" mt="lg" gap="xs">
+          <Button variant="default" onClick={() => setSalidaPendiente(null)} data-autofocus>Seguir editando</Button>
+          <Button color="red" onClick={salirSinGuardar}>Salir sin guardar</Button>
+        </Group>
+      </Modal>
     </AppShell>
   );
 }
