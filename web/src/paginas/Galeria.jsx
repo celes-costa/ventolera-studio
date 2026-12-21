@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Accordion, Alert, Button, Card, Chip, Code, Grid, Group, Image, Modal, MultiSelect, Pagination, Popover, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
+import { Accordion, Alert, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, MultiSelect, Pagination, Popover, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Expand, Filter, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
@@ -9,6 +9,31 @@ import { ir } from "../ruta.js";
 import { ESTADOS, fechaLocal, formatoUsd, nombrePila } from "../util.js";
 
 const POR_PAGINA = 12;
+
+// La imagen ocupa su sitio desde el principio (con su proporción) y avisa mientras
+// carga: el aprobador no debe ver la ficha vacía ni decidir sin la imagen (I38).
+function ImagenFicha({ pieza, alFallar }) {
+  const [estado, setEstado] = useState("cargando");
+  const [an, al] = (pieza.aspecto || "1:1").split(":").map(Number);
+  return (
+    <div className="imagen-ficha" style={{ aspectRatio: `${an} / ${al}` }}>
+      {estado !== "lista" && (
+        <Stack align="center" justify="center" gap={6} className="imagen-ficha-aviso">
+          {estado === "cargando" ? <Loader size="sm" /> : null}
+          <Text size="sm" c="dimmed">{estado === "cargando" ? "Cargando la imagen..." : "No se ha podido cargar la imagen. Lo intento de nuevo..."}</Text>
+        </Stack>
+      )}
+      <img
+        key={pieza.url}
+        src={pieza.url}
+        alt={pieza.descripcion}
+        onLoad={() => setEstado("lista")}
+        onError={() => { setEstado("error"); alFallar(); }}
+        style={{ opacity: estado === "lista" ? 1 : 0 }}
+      />
+    </div>
+  );
+}
 
 function Ficha({ id, alCambiar, alBorrar }) {
   const { config } = useApp();
@@ -26,7 +51,7 @@ function Ficha({ id, alCambiar, alBorrar }) {
       <CabeceraPieza pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} alBorrar={alBorrar} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 6 }}>
-          <Image src={p.url} alt={p.descripcion} radius="md" mah="65vh" fit="contain" bg="gray.1" onError={renovar} />
+          <ImagenFicha pieza={p} alFallar={renovar} />
           <Accordion variant="contained" mt="sm">
             <Accordion.Item value="datos">
               <Accordion.Control>Descripción y datos de generación</Accordion.Control>

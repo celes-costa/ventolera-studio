@@ -80,10 +80,16 @@ export function FilaPieza({ pieza, mostrarTipo = false }) {
   const IconoTipo = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
     <a className={`fila${pieza.me_toca ? " fila-mia" : ""}`} href={rutaDePieza(pieza)}>
-      {mostrarTipo && <IconoTipo size={16} className="icono-suave fila-icono" />}
+      {mostrarTipo && (
+        // Miniatura para las imágenes y un recuadro con icono para los textos (I38).
+        <div className="fila-icono fila-tipo">
+          {pieza.tipo === "imagen" && pieza.url ? <img src={pieza.url} alt="" loading="lazy" /> : <IconoTipo size={18} className="icono-suave" />}
+        </div>
+      )}
       <div className="fila-texto">
         <Text fw={600} size="sm" truncate>{tituloCorto(pieza.titulo)}</Text>
         <Text size="xs" c="dimmed" className="detalle">
+          {mostrarTipo && <span className="fila-tipo-nombre">{pieza.tipo === "texto" ? "Texto" : "Imagen"} ·</span>}
           <ClienteTexto cliente={pieza.cliente} />
           {pieza.version_actual ? <span>· v{pieza.version_actual}</span> : null}
           <span className="fila-fecha">· {fechaLocal(pieza.actualizado || pieza.fecha, { soloDia: true })}</span>
