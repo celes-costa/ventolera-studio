@@ -9,6 +9,15 @@ import { BotonBorrar, descargarParaPublicar } from "../componentes/Revision.jsx"
 import { formatoSegundos, formatoUsd } from "../util.js";
 
 // Los seis formatos que más usa la agencia (I12).
+// Rectángulo pequeño con la proporción del formato, para verla sin leer los números.
+function Forma({ aspecto }) {
+  const [an, al] = aspecto.split(":").map(Number);
+  const lado = 14;
+  const ancho = an >= al ? lado : Math.round((lado * an) / al);
+  const alto = al >= an ? lado : Math.round((lado * al) / an);
+  return <span className="forma" style={{ width: ancho, height: alto }} aria-hidden="true" />;
+}
+
 const FORMATOS = { "1:1": "Post 1:1", "4:5": "Feed 4:5", "9:16": "Stories 9:16", "16:9": "Banner 16:9", "2:3": "Cartel 2:3", "21:9": "Web 21:9" };
 
 const EJEMPLOS = {
@@ -137,7 +146,7 @@ export default function Generar() {
 
       <Grid gutter="xl">
         <Grid.Col span={{ base: 12, md: 5 }}>
-          <Card>
+          <Card className="tarjeta-formulario">
             <Stack gap="md">
               <div>
                 <Text size="sm" fw={500} mb={6}>Ejemplos</Text>
@@ -159,13 +168,19 @@ export default function Generar() {
               <div>
                 <Text size="sm" fw={500} mb={6}>2. Estilo</Text>
                 <Chip.Group value={form.estilo} onChange={cambiar("estilo")}>
-                  <Group gap="xs">{Object.entries(cfg.estilos).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}</Group>
+                  <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
+                    {Object.entries(cfg.estilos).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}
+                  </SimpleGrid>
                 </Chip.Group>
               </div>
               <div>
                 <Text size="sm" fw={500} mb={6}>3. Formato</Text>
                 <Chip.Group value={form.aspecto} onChange={cambiar("aspecto")}>
-                  <Group gap="xs">{Object.entries(FORMATOS).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}</Group>
+                  <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
+                    {Object.entries(FORMATOS).map(([id, nombre]) => (
+                      <Chip key={id} value={id} size="sm"><Forma aspecto={id} />{nombre}</Chip>
+                    ))}
+                  </SimpleGrid>
                 </Chip.Group>
               </div>
               <TextInput label="4. Cliente (opcional)" placeholder="Nombre del cliente; también puedes ponerlo luego" maxLength={60} value={form.cliente} onChange={cambiar("cliente")} />
@@ -234,11 +249,20 @@ export default function Generar() {
                   </Accordion.Panel>
                 </Accordion.Item>
               </Accordion>
-              <Button size="md" className="boton-generar" loading={generando} disabled={sinCupo} onClick={() => generar()}>
-                Generar imagen
-              </Button>
-              <Text size="xs" c="dimmed">{precio} por imagen · de 10 a 45 s · la imagen lleva la marca "Generado con IA"</Text>
             </Stack>
+            {/* Barra fija: el botón principal se ve siempre, aunque el formulario sea largo (I37). */}
+            <div className="pie-generar">
+              <Group justify="space-between" gap="sm" wrap="nowrap">
+                <Text size="xs" c="dimmed">
+                  {precio} por imagen, tarda de 10 a 45 s
+                  {cuota && !config.simulado && <><br />Hoy te quedan {cuota.quedan} de {cuota.limite}</>}
+                </Text>
+                <Button size="md" className="boton-generar" style={{ flexShrink: 0 }} loading={generando} disabled={sinCupo} onClick={() => generar()}>
+                  Generar imagen
+                </Button>
+              </Group>
+              <Text size="xs" c="dimmed" mt={4}>La imagen lleva la marca "Generado con IA".</Text>
+            </div>
           </Card>
         </Grid.Col>
 
