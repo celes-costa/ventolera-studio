@@ -33,10 +33,13 @@ function Cabecera() {
   );
 }
 
-function cifraDelRol(datos, config, puede) {
-  if (datos.cuota) return { titulo: "Tus imágenes hoy", valor: `${datos.cuota.usadas} de ${datos.cuota.limite}`, ayuda: "Límite diario por usuario para proteger el presupuesto. Las imágenes simuladas no cuentan." };
-  if (puede("ver_costes")) return { titulo: "Gasto en IA hoy", valor: formatoUsd(datos.gasto_hoy), ayuda: `Suma de las llamadas a Bedrock de hoy, con los precios del ${config.fecha_precios}.` };
-  return null;
+// Cifras de la cabecera según el rol. El admin ve las dos: genera imágenes y
+// también controla el gasto (antes solo veía su cupo, I40).
+function cifrasDelRol(datos, config, puede) {
+  const cifras = [];
+  if (puede("ver_costes")) cifras.push({ titulo: "Gasto en IA hoy", valor: formatoUsd(datos.gasto_hoy), ayuda: `Suma de las llamadas a Bedrock de hoy, con los precios del ${config.fecha_precios}.` });
+  if (datos.cuota) cifras.push({ titulo: "Tus imágenes hoy", valor: `${datos.cuota.usadas} de ${datos.cuota.limite}`, ayuda: "Límite diario por usuario para proteger el presupuesto. Las imágenes simuladas no cuentan." });
+  return cifras;
 }
 
 function ComoVa({ datos }) {
@@ -44,16 +47,18 @@ function ComoVa({ datos }) {
   const piezas = datos.piezas;
   const cuenta = Object.fromEntries(ORDEN_ESTADOS.map((e) => [e, piezas.filter((p) => p.estado === e).length]));
   const total = piezas.length;
-  const cifra = cifraDelRol(datos, config, puede);
+  const cifras = cifrasDelRol(datos, config, puede);
   return (
     <Card padding="md">
       <Group justify="space-between" mb="sm">
         <Text fw={600} size="sm">Estado del trabajo <Text span c="dimmed" fw={400}>· {total} piezas</Text></Text>
-        {cifra && (
-          <Tooltip label={cifra.ayuda}>
-            <Text size="sm" c="dimmed">{cifra.titulo}: <b className="oscuro">{cifra.valor}</b></Text>
-          </Tooltip>
-        )}
+        <Group gap="lg">
+          {cifras.map((c) => (
+            <Tooltip key={c.titulo} label={c.ayuda}>
+              <Text size="sm" c="dimmed">{c.titulo}: <b className="oscuro">{c.valor}</b></Text>
+            </Tooltip>
+          ))}
+        </Group>
       </Group>
       <Progress.Root size={8}>
         {ORDEN_ESTADOS.filter((e) => cuenta[e]).map((e) => (

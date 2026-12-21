@@ -4,7 +4,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { Expand, Filter, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador, EstadoBadge } from "../componentes/Pieza.jsx";
-import { CabeceraPieza, Comentarios, Encargo } from "../componentes/Revision.jsx";
+import { CabeceraPieza, Comentarios, Encargo, PeticionCambios } from "../componentes/Revision.jsx";
 import { ir } from "../ruta.js";
 import { ESTADOS, fechaLocal, formatoUsd, nombrePila } from "../util.js";
 
@@ -74,6 +74,7 @@ function Ficha({ id, alCambiar, alBorrar }) {
           </Accordion>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
+          <PeticionCambios pieza={p} hilo={datos.comentarios} alCambiar={cambiar} />
           <Encargo key={`${p.cliente}|${p.briefing}`} pieza={p} alCambiar={cambiar} />
           <Comentarios pieza={p} hilo={datos.comentarios} alCambiar={cambiar} />
         </Grid.Col>

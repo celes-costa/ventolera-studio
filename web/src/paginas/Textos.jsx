@@ -12,7 +12,7 @@ import {
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
-import { CabeceraPieza, Comentarios, Encargo } from "../componentes/Revision.jsx";
+import { CabeceraPieza, Comentarios, Encargo, PeticionCambios } from "../componentes/Revision.jsx";
 import { ir, marcarCambiosSinGuardar } from "../ruta.js";
 import { ESTADOS, fechaLocal, formatoSegundos, formatoUsd, ordenPendientes } from "../util.js";
 
@@ -532,6 +532,7 @@ function TextoAbierto({ id }) {
               )}
             </Alert>
           )}
+          <PeticionCambios pieza={p} hilo={datos.comentarios} alCambiar={recargar} />
           <Tabs value={pestana} onChange={setPestana}>
             <Tabs.List mb="md">
               <Tabs.Tab value="texto" leftSection={editable ? <PenLine size={16} /> : <FileText size={16} />}>{editable ? "Editar" : "Texto"}</Tabs.Tab>

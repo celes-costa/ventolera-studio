@@ -441,3 +441,12 @@ body {
   position: absolute;
   inset: 0;
 }
+
+/* Petición de cambios junto al contenido (I39) */
+.peticion { border-left: 3px solid #f59f00 !important; }
+.peticion-cita {
+  white-space: pre-wrap;
+  border-left: 2px solid #d0d5dc;
+  padding-left: 10px;
+  color: #1f2937;
+}

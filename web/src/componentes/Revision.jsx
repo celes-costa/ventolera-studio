@@ -2,14 +2,14 @@
 // cliente y comentarios. La usan la ficha de la Galería y los Textos.
 // Las reglas vienen calculadas por la API (acciones, turno, falta_para_enviar)
 // y la API las vuelve a comprobar al actuar.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Accordion, Alert, Badge, Button, Card, Group, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
 import { Check, ClipboardList, Download, History, MessageSquarePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { marcarCambiosSinGuardar } from "../ruta.js";
 import { descargarTexto, fechaLocal, ROLES } from "../util.js";
-import { ClienteTexto, Pasos } from "./Pieza.jsx";
+import { ClienteTexto, Pasos, Trozos } from "./Pieza.jsx";
 
 const AVISOS = {
   enviar: "Pieza enviada a revisión",
@@ -24,7 +24,7 @@ function lineaEstado(p) {
   if (p.estado === "aprobado")
     return `${p.aprobado_por_nombre || ""} aprobó ${p.version_aprobada ? `la v${p.version_aprobada}` : "la imagen"} el ${fechaLocal(p.aprobado_fecha)}.`;
   if (p.estado === "rechazado") {
-    let texto = `${p.estado_por_nombre || ""} pidió cambios el ${fechaLocal(p.estado_fecha)}. Los tienes en Comentarios.`;
+    let texto = `${p.estado_por_nombre || ""} pidió cambios el ${fechaLocal(p.estado_fecha)}. Abajo tienes lo que pidió.`;
     if (p.tipo === "imagen") texto += " Las imágenes no tienen versiones: genera otra con los cambios y envíala como pieza nueva.";
     return texto;
   }
@@ -382,5 +382,95 @@ export function Comentarios({ pieza, hilo, alCambiar }) {
         </Tabs.Panel>
       </Tabs>
     </Card>
+  );
+}
+
+// Última petición de cambios del hilo: la entrada de actividad "pidió cambios"
+// y el comentario que la acompaña (se guardan seguidos, ver datos.cambiar_estado).
+export function ultimaPeticion(hilo = []) {
+  for (let i = hilo.length - 1; i >= 0; i--) {
+    const e = hilo[i];
+    // Una aprobación posterior cierra la ronda: esa petición ya no viene al caso.
+    if (e.tipo === "evento" && e.accion === "aprobar") return null;
+    if (e.tipo === "evento" && e.accion === "pedir_cambios") {
+      const comentario = hilo.slice(i + 1).find((c) => c.tipo === "comentario" && c.autor === e.autor);
+      return comentario ? { evento: e, comentario } : null;
+    }
+  }
+  return null;
+}
+
+// Petición de cambios junto al contenido (I39).
+// - Al autor, mientras no la resuelve: qué le pidieron y el botón para resolverla.
+// - En la segunda revisión: qué se pidió, si se resolvió y, en textos, qué ha
+//   cambiado desde la versión revisada, sin pasar por el Historial.
+export function PeticionCambios({ pieza, hilo, alCambiar }) {
+  const { usuario } = useApp();
+  const peticion = ultimaPeticion(hilo);
+  const [comparacion, setComparacion] = useState(null);
+  const [ocupado, setOcupado] = useState(false);
+  const vRevisada = peticion?.evento.version;
+  const segundaRevision = Boolean(peticion) && pieza.estado === "en_revision";
+  const esTexto = pieza.tipo === "texto";
+
+  useEffect(() => {
+    setComparacion(null);
+    if (!segundaRevision || !esTexto || !vRevisada || vRevisada >= pieza.version_actual) return;
+    llamar(`api/textos/${pieza.activo_id}/comparar?antes=${vRevisada}&despues=${pieza.version_actual}`)
+      .then(setComparacion)
+      .catch(() => setComparacion(null));
+  }, [segundaRevision, esTexto, vRevisada, pieza.activo_id, pieza.version_actual]);
+
+  if (!peticion) return null;
+  const { evento, comentario } = peticion;
+  const quien = evento.autor === usuario.usuario ? "Pediste" : `${evento.autor_nombre} pidió`;
+  const enVersion = vRevisada ? ` en la v${vRevisada}` : "";
+
+  async function resolver() {
+    setOcupado(true);
+    try {
+      await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: comentario.fecha_id, resuelto: true } });
+      avisar("Petición marcada como resuelta");
+      alCambiar();
+    } catch (e) {
+      avisar(e.message, "error");
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (segundaRevision) {
+    return (
+      <Paper withBorder p="md" mb="md" className="peticion">
+        <Text size="sm" fw={600}>{quien} cambios{enVersion}</Text>
+        <Text size="sm" mt={4} className="peticion-cita">{comentario.texto}</Text>
+        <Text size="xs" c={comentario.resuelto ? "green.8" : "orange.8"} mt={6}>
+          {comentario.resuelto ? "El autor lo marcó como resuelto." : "El autor no lo ha marcado como resuelto."}
+        </Text>
+        {esTexto && vRevisada && (
+          vRevisada >= pieza.version_actual ? (
+            <Text size="xs" c="dimmed" mt="sm">El texto no ha cambiado desde la v{vRevisada}.</Text>
+          ) : comparacion ? (
+            <>
+              <Text size="sm" fw={600} mt="md" mb={6}>Qué ha cambiado desde la v{vRevisada} hasta la v{pieza.version_actual}</Text>
+              <Paper p="sm" bg="gray.0" withBorder><Trozos trozos={comparacion.trozos} /></Paper>
+              <Text size="xs" c="dimmed" mt={4}>En rojo tachado, lo que se ha quitado; en verde, lo que se ha añadido.</Text>
+            </>
+          ) : null
+        )}
+      </Paper>
+    );
+  }
+
+  // Autor (o admin) con la pieza devuelta: la petición se ve hasta resolverla.
+  if (!["rechazado", "borrador"].includes(pieza.estado) || comentario.resuelto || !comentario.puede_resolver) return null;
+  return (
+    <Alert color="red" variant="light" mb="md" icon={<TriangleAlert size={18} />} title={`${quien} cambios${enVersion}`}>
+      <Text size="sm" className="peticion-cita">{comentario.texto}</Text>
+      <Group gap="sm" mt="sm">
+        <Button size="compact-sm" variant="default" leftSection={<Check size={14} />} loading={ocupado} onClick={resolver}>Marcar como resuelto</Button>
+        <Text size="xs" c="dimmed">Cuando lo tengas, guarda y vuelve a enviarlo a revisión.</Text>
+      </Group>
+    </Alert>
   );
 }
