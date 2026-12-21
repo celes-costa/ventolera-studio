@@ -469,7 +469,7 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
       <Text size="sm" className="peticion-cita">{comentario.texto}</Text>
       <Group gap="sm" mt="sm">
         <Button size="compact-sm" variant="default" leftSection={<Check size={14} />} loading={ocupado} onClick={resolver}>Marcar como resuelto</Button>
-        <Text size="xs" c="dimmed">Cuando lo tengas, guarda y vuelve a enviarlo a revisión.</Text>
+        <Text size="xs" c="dimmed">O corrige el texto y pulsa "Guardar y reenviar a revisión": la marca como resuelta a la vez.</Text>
       </Group>
     </Alert>
   );

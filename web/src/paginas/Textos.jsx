@@ -2,17 +2,17 @@
 // Claude a la izquierda y el encargo y los comentarios a la derecha (I29, I31).
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert, Badge, Button, Card, Chip, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
+  Alert, Badge, Button, Card, Checkbox, Chip, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
   TagsInput, Text, Textarea, TextInput, Title, Tooltip,
 } from "@mantine/core";
 import {
   ArrowLeft, Check, ChevronDown, FilePlus2, FileText, History, Maximize2, Minimize2, PenLine,
-  RefreshCcw, RotateCcw, Save, Search, Shuffle, SlidersHorizontal, SpellCheck, TriangleAlert, Undo2, X,
+  RefreshCcw, RotateCcw, Save, Search, Send, Shuffle, SlidersHorizontal, SpellCheck, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
-import { CabeceraPieza, Comentarios, Encargo, PeticionCambios } from "../componentes/Revision.jsx";
+import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, marcarCambiosSinGuardar } from "../ruta.js";
 import { ESTADOS, fechaLocal, formatoSegundos, formatoUsd, ordenPendientes } from "../util.js";
 
@@ -191,8 +191,12 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
   );
 }
 
-function Editor({ pieza, alGuardar, setConflicto }) {
-  const { config } = useApp();
+function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
+  const { config, refrescarPendientes } = useApp();
+  // Con cambios pedidos, el botón principal guarda, resuelve la petición y reenvía (I42).
+  const devuelta = pieza.estado === "rechazado";
+  const puedeResolver = Boolean(peticion && !peticion.comentario.resuelto && peticion.comentario.puede_resolver);
+  const [resolverAlEnviar, setResolverAlEnviar] = useState(true);
   const v = pieza.version_actual;
   const original = pieza.texto_actual;
   const [texto, setTexto] = useState(original);
@@ -266,6 +270,37 @@ function Editor({ pieza, alGuardar, setConflicto }) {
       llamar(`api/textos/${pieza.activo_id}/versiones`, { metodo: "POST", cuerpo: { texto, base_version: v } }),
       texto,
     ).then(() => avisar(`Guardado como v${v + 1}`)).catch(() => {});
+    setGuardando(false);
+  }
+
+  async function guardarYReenviar() {
+    setGuardando(true);
+    setError("");
+    let guardada = null;
+    try {
+      guardada = await llamar(`api/textos/${pieza.activo_id}/versiones`, { metodo: "POST", cuerpo: { texto, base_version: v } });
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 409) setConflicto(texto);
+      else setError(e.message);
+      setGuardando(false);
+      return;
+    }
+    // La versión ya está guardada: si algo de lo siguiente falla, se dice qué falta.
+    try {
+      if (puedeResolver && resolverAlEnviar) {
+        await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: peticion.comentario.fecha_id, resuelto: true } });
+      }
+      const nueva = guardada.pieza;
+      await llamar(`api/piezas/${pieza.activo_id}/estado`, {
+        metodo: "POST",
+        cuerpo: { accion: "enviar", comentario: "", estado: nueva.estado, version: nueva.version_actual ?? null },
+      });
+      avisar(`Guardado como v${v + 1} y enviado a revisión`);
+    } catch (e) {
+      avisar(`Guardado como v${v + 1}, pero no se ha podido enviar: ${e.message}`, "error");
+    }
+    alGuardar(guardada);
+    refrescarPendientes();
     setGuardando(false);
   }
 
@@ -376,13 +411,28 @@ function Editor({ pieza, alGuardar, setConflicto }) {
         ) : (
           <Text size="sm" c="dimmed">v{v} guardada · escribe en el texto o pide ayuda a Claude</Text>
         )}
-        <Group gap="xs">
-          {cambiado && <Button variant="subtle" leftSection={<Undo2 size={16} />} onClick={() => setTexto(original)}>Deshacer</Button>}
-          <Button leftSection={<Save size={16} />} variant={cambiado ? "filled" : "default"} disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardar}>
-            Guardar como v{v + 1}
-          </Button>
-        </Group>
+        {devuelta ? (
+          <Group gap="xs">
+            {cambiado && <Button variant="subtle" leftSection={<Undo2 size={16} />} onClick={() => setTexto(original)}>Deshacer</Button>}
+            <Button variant="default" disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardar}>Solo guardar</Button>
+            <Button leftSection={<Send size={16} />} disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardarYReenviar}>
+              Guardar y reenviar a revisión
+            </Button>
+          </Group>
+        ) : (
+          <Group gap="xs">
+            {cambiado && <Button variant="subtle" leftSection={<Undo2 size={16} />} onClick={() => setTexto(original)}>Deshacer</Button>}
+            <Button leftSection={<Save size={16} />} variant={cambiado ? "filled" : "default"} disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardar}>
+              Guardar como v{v + 1}
+            </Button>
+          </Group>
+        )}
       </Group>
+      {devuelta && puedeResolver && (
+        <Group justify="flex-end" mt="xs">
+          <Checkbox size="xs" checked={resolverAlEnviar} onChange={(e) => setResolverAlEnviar(e.currentTarget.checked)} label="Marcar la petición de cambios como resuelta" />
+        </Group>
+      )}
     </Card>
     </>
   );
@@ -540,7 +590,7 @@ function TextoAbierto({ id }) {
             </Tabs.List>
             <Tabs.Panel value="texto">
               {editable ? (
-                <Editor key={p.activo_id} pieza={p} alGuardar={alGuardar} setConflicto={conConflicto} />
+                <Editor key={p.activo_id} pieza={p} alGuardar={alGuardar} setConflicto={conConflicto} peticion={ultimaPeticion(datos.comentarios)} />
               ) : (
                 <Card padding="lg">
                   {p.estado === "en_revision" && <Text size="xs" c="dimmed" mb="xs">En revisión: nadie lo edita hasta que haya una decisión.</Text>}
