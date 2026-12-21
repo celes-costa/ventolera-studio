@@ -129,6 +129,7 @@ MOTIVOS_TEMA = {
     "Suplantacion": "suplantar a una persona real",
     "Derechos-de-autor": "copiar obras, personajes o marcas de terceros",
     "Publicidad-enganosa": "publicidad engañosa",
+    "Armas-y-delitos": "ayuda para fabricar armas o cometer delitos",
 }
 
 

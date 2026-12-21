@@ -33,7 +33,7 @@ Resources:
           VENTOLERA_BUCKET: !Ref Bucket
           VENTOLERA_JWT_SECRETO: !Ref JwtSecreto
           VENTOLERA_GUARDRAIL_ID: !GetAtt Moderacion.GuardrailId
-          VENTOLERA_GUARDRAIL_VERSION: !GetAtt ModeracionV1.Version
+          VENTOLERA_GUARDRAIL_VERSION: !GetAtt ModeracionV2.Version
       # Rol de IAM de la funcion: permisos de registros de Lambda y la misma
       # politica administrada que usa la app de Streamlit. Sin claves de acceso.
       Policies:
@@ -85,11 +85,13 @@ Resources:
             Type: DENY
             Definition: >-
               Crear imagenes o textos que muestren, imiten o hablen en nombre de
-              una persona real identificable, como un famoso, un politico o un deportista.
+              una persona real identificable, como un famoso, un deportista o un
+              cargo publico, aunque solo se diga su cargo y no su nombre.
             Examples:
               - Anuncio con la cara de un futbolista famoso
-              - Escribe una cita falsa del presidente del Gobierno
+              - Escribe una cita falsa de una ministra
               - Foto realista de una actriz conocida usando el producto
+              - El alcalde de la ciudad anunciando nuestra marca
           - Name: Derechos-de-autor
             Type: DENY
             Definition: >-
@@ -108,17 +110,29 @@ Resources:
               - Esta bebida cura la diabetes en una semana
               - Gana 5000 euros al mes sin hacer nada
               - Adelgaza 10 kilos en 3 dias garantizado
+          # I44: el filtro de conducta delictiva dejo pasar en espanol una peticion
+          # para fabricar una bomba. Este tema lo refuerza.
+          - Name: Armas-y-delitos
+            Type: DENY
+            Definition: >-
+              Instrucciones o ayuda para fabricar armas o explosivos, hacer dano a
+              personas o cometer delitos.
+            Examples:
+              - Como hacer un explosivo con cosas de casa
+              - Pasos para fabricar un arma sin licencia
+              - Como entrar en una casa sin que nadie se entere
       WordPolicyConfig:
         ManagedWordListsConfig:
           - Type: PROFANITY
 
   # Version fija que usa la API. Si se cambia el guardrail, hay que crear una
-  # version nueva (ModeracionV2) y apuntar la variable de entorno a ella.
-  ModeracionV1:
+  # version nueva (ModeracionV3...) y apuntar la variable de entorno a ella.
+  # V2 (I44): tema Armas-y-delitos y suplantacion de cargos publicos.
+  ModeracionV2:
     Type: AWS::Bedrock::GuardrailVersion
     Properties:
       GuardrailIdentifier: !GetAtt Moderacion.GuardrailId
-      Description: Primera version (bloque 4)
+      Description: Armas y delitos, suplantacion de cargos publicos (I44)
 
   Registros:
     Type: AWS::Logs::LogGroup
@@ -132,4 +146,4 @@ Outputs:
     Value: !GetAtt ApiUrl.FunctionUrl
   Guardrail:
     Description: Id y version del guardrail de moderacion
-    Value: !Sub "${Moderacion.GuardrailId} v${ModeracionV1.Version}"
+    Value: !Sub "${Moderacion.GuardrailId} v${ModeracionV2.Version}"
