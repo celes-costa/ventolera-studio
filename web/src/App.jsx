@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppShell, Avatar, Badge, Burger, Button, Group, Modal, NavLink, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { FileText, Home, Images, KanbanSquare, LogOut, ImagePlus } from "lucide-react";
+import { FileText, Home, Images, KanbanSquare, LogOut, ImagePlus, ShieldCheck } from "lucide-react";
 import { cuandoCaduque, salir, sesionGuardada } from "./api.js";
 import { ProveedorApp, useApp } from "./contexto.jsx";
 import { alIntentarSalir, hayCambiosSinGuardar, marcarCambiosSinGuardar, useRuta } from "./ruta.js";
@@ -12,6 +12,7 @@ import Generar from "./paginas/Generar.jsx";
 import Galeria from "./paginas/Galeria.jsx";
 import Textos from "./paginas/Textos.jsx";
 import Tablero from "./paginas/Tablero.jsx";
+import UsoResponsable from "./paginas/UsoResponsable.jsx";
 
 export default function App() {
   const [sesion, setSesion] = useState(sesionGuardada);
@@ -40,6 +41,7 @@ const MENU = [
   { pagina: "generar", nombre: "Generar imagen", icono: ImagePlus, seccion: "Estudio", permiso: "generar_imagen" },
   { pagina: "textos", nombre: "Textos", icono: FileText, seccion: "Estudio", permiso: "ver_textos" },
   { pagina: "galeria", nombre: "Galería", icono: Images, seccion: "Biblioteca", permiso: "ver_galeria" },
+  { pagina: "uso", nombre: "Uso responsable", icono: ShieldCheck, seccion: "Ayuda" },
 ];
 
 function Marco({ alSalir }) {
@@ -83,6 +85,7 @@ function Marco({ alSalir }) {
   else if (actual === "galeria") contenido = <Galeria abrir={id} />;
   else if (actual === "textos") contenido = <Textos abierto={id} />;
   else if (actual === "tablero") contenido = <Tablero />;
+  else if (actual === "uso") contenido = <UsoResponsable />;
   else contenido = <Inicio />;
 
   return (

@@ -22,9 +22,9 @@ Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`.
 | `GET /api/inicio` | Piezas, cupo de imágenes del día y, para admin y aprobador, gasto y actividad de hoy | R9, R13 |
 | `GET /api/piezas`, `GET /api/piezas/{id}` | Listas (Tablero, Galería, Textos) y ficha con comentarios y versiones | R3, R6, R9 |
 | `GET /api/piezas/{id}/descarga` | Descarga para publicar, solo si está aprobada | R11 |
-| `POST /api/imagenes` | Genera con Stability (Control Structure, o Style Guide si llega referencia), marca "Generado con IA" y guarda en S3 | R1, R2, R11, R15 |
+| `POST /api/imagenes` | Pasa la descripción (y la referencia) por el filtro propio y el guardrail, genera con Stability (Control Structure, o Style Guide si llega referencia), revisa la imagen con el guardrail, marca "Generado con IA" y guarda en S3. Un bloqueo es 422 con `bloqueo: true` | R1, R2, R11, R12, R15 |
 | `POST /api/textos` | Crea un texto con su v1 | R4 |
-| `POST /api/textos/{id}/claude` | Propuesta de Claude con avisos de R5 y comparación; no guarda nada | R4, R5 |
+| `POST /api/textos/{id}/claude` | Propuesta de Claude con avisos de R5 y comparación; el guardrail revisa el texto enviado y la propuesta (422 si bloquea); no guarda nada | R4, R5, R12 |
 | `POST /api/textos/{id}/aceptar` | Guarda la propuesta (llega firmada, no se puede alterar) | R6 |
 | `POST /api/textos/{id}/versiones`, `.../revertir`, `.../descartar` | Edición manual, reversión y registro del descarte | R6, R7 |
 | `GET /api/textos/{id}/comparar?antes=&despues=` | Comparación palabra a palabra de dos versiones | R6 |

@@ -83,6 +83,15 @@ function ComoVa({ datos }) {
 const ACCION_ESTADO = { enviar: "envió a revisión", retirar: "retiró de revisión", aprobar: "aprobó", pedir_cambios: "pidió cambios" };
 const OPERACION = { resumir: "resumir", expandir: "expandir", corregir: "corregir", variaciones: "variaciones" };
 
+// Dónde paró la moderación una petición (bloque 4).
+const BLOQUEO = {
+  descripcion: "descripción bloqueada",
+  referencia: "imagen de referencia bloqueada",
+  imagen: "imagen generada descartada",
+  texto: "texto bloqueado antes de Claude",
+  propuesta: "propuesta de Claude descartada",
+};
+
 function fraseEvento(e) {
   const v = e.version ? ` la v${e.version}` : "";
   switch (e.tipo) {
@@ -91,7 +100,8 @@ function fraseEvento(e) {
     case "logout": return "salió de la app";
     case "texto_creado": return "creó el texto";
     case "imagen_generada": return "generó la imagen";
-    case "imagen_filtrada": return "imagen bloqueada por el filtro de contenido";
+    case "imagen_filtrada": return "imagen bloqueada por el filtro de Stability";
+    case "contenido_bloqueado": return `${BLOQUEO[e.donde] || "contenido bloqueado"} (${e.motivo})`;
     case "limite_alcanzado": return "llegó al límite diario de imágenes";
     case "error_bedrock": return "error al llamar a Bedrock";
     case "edicion_propuesta": return `pidió a Claude: ${OPERACION[e.operacion] || e.operacion}`;
@@ -108,6 +118,10 @@ function fraseEvento(e) {
   }
 }
 
+function costeEvento(e) {
+  return Number(e.coste_usd || 0) + Number(e.coste_moderacion_usd || 0);
+}
+
 function Actividad({ eventos, piezas, nombresUsuarios = {} }) {
   const titulos = Object.fromEntries(piezas.map((p) => [p.activo_id, p.titulo]));
   const nombres = { ...Object.fromEntries(piezas.map((p) => [p.autor, p.autor_nombre])), ...nombresUsuarios };
@@ -116,7 +130,8 @@ function Actividad({ eventos, piezas, nombresUsuarios = {} }) {
     Quién: nombres[e.usuario] || e.usuario,
     "Qué hizo": fraseEvento(e),
     Pieza: e.activo_id ? (titulos[e.activo_id] ? tituloCorto(titulos[e.activo_id]) : "(pieza borrada)") : "",
-    Coste: e.coste_usd ? formatoUsd(e.coste_usd) : "",
+    // Incluye lo que cobra el guardrail por revisar (bloque 4).
+    Coste: costeEvento(e) ? formatoUsd(costeEvento(e)) : "",
   }));
   // Datos crudos para la auditoría (R9, R13): lo mismo que guarda DynamoDB.
   const crudas = eventos.map((e) => ({
@@ -124,7 +139,7 @@ function Actividad({ eventos, piezas, nombresUsuarios = {} }) {
     usuario: e.usuario,
     evento: e.tipo,
     pieza: e.activo_id || "",
-    detalle: ["accion", "desde", "hacia", "version", "operacion", "modelo", "coste_usd"].filter((k) => k in e).map((k) => `${k}=${e[k]}`).join(" · "),
+    detalle: ["accion", "desde", "hacia", "version", "operacion", "modelo", "coste_usd", "coste_moderacion_usd", "donde", "capa", "motivo"].filter((k) => k in e).map((k) => `${k}=${e[k]}`).join(" · "),
   }));
   function csv() {
     const cabecera = Object.keys(crudas[0]);

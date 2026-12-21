@@ -450,3 +450,7 @@ body {
   padding-left: 10px;
   color: #1f2937;
 }
+
+/* Uso responsable (bloque 4) */
+.politica h3 { font-size: 1rem; margin-bottom: 4px; }
+.politica p, .politica li { font-size: 0.925rem; line-height: 1.55; }

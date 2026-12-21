@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Alert, Button, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { Alert, Anchor, Button, Modal, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { CircleAlert, Info } from "lucide-react";
 import { entrar } from "../api.js";
+import { TextoPolitica } from "./UsoResponsable.jsx";
 
 export default function Login({ alEntrar, aviso }) {
   const [usuario, setUsuario] = useState("");
   const [contrasena, setContrasena] = useState("");
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [politica, setPolitica] = useState(false);
 
   async function enviar(evento) {
     evento.preventDefault();
@@ -68,10 +70,16 @@ export default function Login({ alEntrar, aviso }) {
             />
             {error && <Alert color="red" icon={<CircleAlert size={18} />} role="alert">{error}</Alert>}
             <Button type="submit" size="md" fullWidth loading={enviando}>Entrar</Button>
-            <Text c="dimmed" size="xs">Al cerrar la pestaña hay que volver a entrar.</Text>
+            <Text c="dimmed" size="xs">
+              Al cerrar la pestaña hay que volver a entrar. Antes de usarla, lee las{" "}
+              <Anchor component="button" type="button" size="xs" onClick={() => setPolitica(true)}>pautas de uso responsable</Anchor>.
+            </Text>
           </Stack>
         </form>
       </section>
+      <Modal opened={politica} onClose={() => setPolitica(false)} title="Uso responsable" size="lg">
+        <TextoPolitica />
+      </Modal>
     </div>
   );
 }

@@ -110,8 +110,12 @@ def eventos_del_dia(dia=None):
 
 
 def gasto_del_dia(eventos):
-    """Suma el coste de todas las llamadas a Bedrock de una lista de eventos."""
-    return sum(float(e.get("coste_usd", 0)) for e in eventos)
+    """Suma el coste de todas las llamadas a Bedrock de una lista de eventos.
+
+    Incluye lo que cobra el guardrail por revisar cada texto o imagen (bloque 4).
+    """
+    return sum(float(e.get("coste_usd", 0)) + float(e.get("coste_moderacion_usd", 0))
+               for e in eventos)
 
 
 def imagenes_generadas_hoy(usuario):
@@ -127,7 +131,7 @@ def imagenes_generadas_hoy(usuario):
 
 
 def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_nombre,
-                   semilla_aleatoria=False, cliente="", briefing=""):
+                   semilla_aleatoria=False, cliente="", briefing="", coste_moderacion_usd=0):
     """Sube el PNG a S3, crea el activo en DynamoDB y registra el coste.
 
     Devuelve el activo guardado. Comprueba el permiso otra vez aquí, en el
@@ -176,6 +180,7 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         usuario["usuario"], "imagen_generada",
         activo_id=activo_id, modelo=resultado.model_id,
         coste_usd=resultado.coste_usd, segundos=resultado.segundos,
+        coste_moderacion_usd=coste_moderacion_usd or None,
     )
     return activo
 

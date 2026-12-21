@@ -62,3 +62,9 @@ ZONA_HORARIA = ZoneInfo("Europe/Madrid")
 def tabla(nombre):
     """Nombre completo de una tabla de DynamoDB, por ejemplo ventolera_usuarios."""
     return f"{PREFIJO_TABLAS}{nombre}"
+
+# Guardrail de Bedrock para moderar textos e imágenes (bloque 4, R12). Lo crea
+# api/template.yaml y la plantilla pasa su id y su versión a la Lambda. Sin id
+# (Streamlit, pruebas locales) la moderación con Bedrock se salta.
+GUARDRAIL_ID = os.getenv("VENTOLERA_GUARDRAIL_ID", "")
+GUARDRAIL_VERSION = os.getenv("VENTOLERA_GUARDRAIL_VERSION", "DRAFT")

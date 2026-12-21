@@ -236,3 +236,41 @@ def test_puede_borrar():
         assert revision.puede_borrar(p, autor) is esperado
         assert revision.puede_borrar(p, admin) is esperado
         assert revision.puede_borrar(p, otro) is False
+
+
+def test_filtro_propio_bloquea_antes_de_generar(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+    llamadas = []
+    monkeypatch.setattr(main.imagenes, "generar", lambda *a: llamadas.append(a))
+    r = cliente.post("/api/imagenes", json={"descripcion": "Zapatillas al estilo de Pixar"},
+                     headers=_token(cliente, DISENADORA))
+    assert r.status_code == 422 and r.json()["bloqueo"] is True
+    assert "No cuenta para tu límite diario" in r.json()["detail"]
+    assert cliente.eventos[-1] == ("disenador", "contenido_bloqueado")
+    assert llamadas == []   # no se paga ninguna imagen
+
+
+def test_guardrail_bloquea_la_propuesta_de_claude(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+    monkeypatch.setattr(main.textos.config, "SIMULAR_BEDROCK", True)
+    bloqueo = main.moderacion.Revision(bloqueado=True, motivos=["insultos"], capa="guardrail")
+    monkeypatch.setattr(main.moderacion, "revisar_texto",
+                        lambda texto, fuente="INPUT": bloqueo if fuente == "OUTPUT"
+                        else main.moderacion.Revision())
+    r = cliente.post("/api/textos/t1/claude", headers=_token(cliente, REDACTORA), json={
+        "texto": "tambien vendemos horchata", "operacion": "corregir", "base_version": 1})
+    assert r.status_code == 422
+    assert r.json()["detail"].startswith("Se ha descartado la propuesta de Claude")
+    assert cliente.eventos[-1] == ("redactor", "contenido_bloqueado")
+
+
+def test_si_el_guardrail_falla_no_se_genera(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+
+    def falla(*a, **k):
+        raise main.moderacion.ErrorModeracion("No se ha podido revisar el contenido.")
+
+    monkeypatch.setattr(main.moderacion, "revisar_texto", falla)
+    r = cliente.post("/api/imagenes", json={"descripcion": "una botella"},
+                     headers=_token(cliente, DISENADORA))
+    assert r.status_code == 502

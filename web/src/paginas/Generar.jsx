@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Accordion, Alert, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Anchor, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
 import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
 import { llamar } from "../api.js";
@@ -61,6 +61,7 @@ export default function Generar() {
   const [cuota, setCuota] = useState(null);
   const [generando, setGenerando] = useState(false);
   const [error, setError] = useState("");
+  const [bloqueo, setBloqueo] = useState(false);   // 422: lo ha parado la moderación
   const [ultima, setUltima] = useState(null);
   const [historial, setHistorial] = useState([]);
   const [completar, setCompletar] = useState(false);
@@ -86,6 +87,7 @@ export default function Generar() {
     }
     setGenerando(true);
     setError("");
+    setBloqueo(false);
     try {
       const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0 };
       if (referencia) cuerpo.referencia = await leerBase64(referencia);
@@ -96,6 +98,7 @@ export default function Generar() {
       avisar("Imagen guardada en la galería como borrador");
     } catch (e) {
       setError(e.message);
+      setBloqueo(e.estado === 422);
       setUltima(null);
     } finally {
       setGenerando(false);
@@ -261,7 +264,9 @@ export default function Generar() {
                   Generar imagen
                 </Button>
               </Group>
-              <Text size="xs" c="dimmed" mt={4}>La imagen lleva la marca "Generado con IA".</Text>
+              <Text size="xs" c="dimmed" mt={4}>
+                La imagen lleva la marca "Generado con IA". Revisa las <Anchor href="#/uso" size="xs">pautas de uso</Anchor> antes de generar.
+              </Text>
             </div>
           </Card>
         </Grid.Col>
@@ -277,8 +282,11 @@ export default function Generar() {
               </Stack>
             ) : error ? (
               <Stack justify="center" mih={430}>
-                <Alert color="red" icon={<TriangleAlert size={18} />} title="No se ha podido generar la imagen">{error}</Alert>
-                <Text size="sm" c="dimmed">Corrige lo que dice el aviso y vuelve a pulsar Generar imagen. Tus imágenes anteriores siguen en la galería.</Text>
+                <Alert color="red" icon={<TriangleAlert size={18} />} title={bloqueo ? "Bloqueada por la política de uso" : "No se ha podido generar la imagen"}>{error}</Alert>
+                <Text size="sm" c="dimmed">
+                  Corrige lo que dice el aviso y vuelve a pulsar Generar imagen. Tus imágenes anteriores siguen en la galería.
+                  {bloqueo && <> Si crees que es un error, revisa las <Anchor href="#/uso" size="sm">pautas de uso responsable</Anchor>.</>}
+                </Text>
               </Stack>
             ) : ultima ? (
               <Stack gap="sm">

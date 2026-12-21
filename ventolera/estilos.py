@@ -58,11 +58,20 @@ ESTILOS = {
 ESTILO_DEFECTO = "realismo"
 
 
-def prompt_final(descripcion, estilo_id):
-    """Descripción del usuario + sufijo del estilo."""
-    sufijo = ESTILOS[estilo_id]["sufijo"]
-    descripcion = descripcion.strip()
-    return f"{descripcion}, {sufijo}" if sufijo else descripcion
+# Mitigación de sesgos (bloque 4, R11): indicación que se añade al prompt
+# cuando se quiere que las personas no salgan siempre con el mismo perfil. La
+# prueba de sesgo (scripts/prueba_sesgo.py) compara el resultado con y sin ella.
+MITIGACION_DIVERSIDAD = "inclusive casting, varied gender, age and ethnicity"
+
+
+def prompt_final(descripcion, estilo_id, diversidad=False):
+    """Descripción del usuario + sufijo del estilo (+ indicación de diversidad)."""
+    partes = [descripcion.strip()]
+    if diversidad:
+        partes.append(MITIGACION_DIVERSIDAD)
+    if ESTILOS[estilo_id]["sufijo"]:
+        partes.append(ESTILOS[estilo_id]["sufijo"])
+    return ", ".join(partes)
 
 
 # Siempre se añade: los modelos escriben mal las letras ("Horclata" en la

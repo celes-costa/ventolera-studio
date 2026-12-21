@@ -19,7 +19,8 @@ from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from api import tokens, vista
-from ventolera import acceso, config, costes, datos, estilos, imagenes, revision, textos
+from ventolera import (acceso, config, costes, datos, estilos, imagenes, moderacion, revision,
+                       textos)
 from ventolera.permisos import MATRIZ, ROLES, PermisoDenegado, exigir, puede
 
 registro = logging.getLogger("ventolera.api")
@@ -48,6 +49,30 @@ def _permiso_denegado(request: Request, error: PermisoDenegado):
 @app.exception_handler(revision.ErrorRevision)
 def _error_revision(request: Request, error: revision.ErrorRevision):
     return _error(422, str(error))
+
+
+@app.exception_handler(moderacion.ErrorModeracion)
+def _error_moderacion(request: Request, error: moderacion.ErrorModeracion):
+    return _error(502, str(error))
+
+
+class ContenidoBloqueado(Exception):
+    """La moderación ha parado una petición (bloque 4). Ya está registrado."""
+
+
+@app.exception_handler(ContenidoBloqueado)
+def _contenido_bloqueado(request: Request, error: ContenidoBloqueado):
+    return JSONResponse(status_code=422, content={"detail": str(error), "bloqueo": True})
+
+
+def _bloquear(usuario, revision_, donde, *, coste_previo=0.0, coste_usd=0.0, **detalles):
+    """Registra el bloqueo con su motivo y su coste y corta la petición."""
+    datos.registrar_evento(
+        usuario["usuario"], "contenido_bloqueado", donde=donde, capa=revision_.capa,
+        motivo=revision_.motivo, coste_usd=coste_usd or None,
+        coste_moderacion_usd=round(coste_previo + revision_.coste_usd, 6) or None,
+        origen="api", **detalles)
+    raise ContenidoBloqueado(moderacion.mensaje(revision_, donde))
 
 
 @app.exception_handler(datos.Conflicto)
@@ -283,6 +308,23 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
 
     modelo = next(k for k, v in costes.MODELOS_IMAGEN.items()
                   if v["necesita_referencia"] == bool(referencia))
+
+    # Bloque 4: filtro propio y guardrail sobre la descripción antes de pagar la imagen.
+    resumen = peticion.descripcion[:300]
+    propio = moderacion.filtro_propio(peticion.descripcion, peticion.cliente)
+    if propio.bloqueado:
+        _bloquear(usuario, propio, "descripcion", descripcion=resumen)
+    # El prompt negativo no se revisa: dice lo que NO se quiere ("sin sangre") y
+    # daría falsos positivos.
+    entrada = moderacion.revisar_texto(peticion.descripcion, "INPUT")
+    if entrada.bloqueado:
+        _bloquear(usuario, entrada, "descripcion", descripcion=resumen)
+    if referencia:
+        ref = moderacion.revisar_imagen(crudo, "INPUT")
+        entrada.coste_usd += ref.coste_usd
+        if ref.bloqueado:
+            _bloquear(usuario, ref, "referencia", coste_previo=entrada.coste_usd - ref.coste_usd,
+                      descripcion=resumen)
     try:
         cuerpo = imagenes.construir_peticion(
             peticion.descripcion, peticion.estilo, peticion.aspecto, peticion.semilla,
@@ -307,6 +349,13 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
                                motivo=str(error))
         raise HTTPException(status_code=502, detail=str(error))
 
+    # La imagen ya está pagada; si el guardrail la rechaza, no se guarda ni cuenta
+    # para el límite diario, pero su coste queda en el registro.
+    salida = moderacion.revisar_imagen(resultado.png)
+    if salida.bloqueado:
+        _bloquear(usuario, salida, "imagen", coste_previo=entrada.coste_usd,
+                  coste_usd=resultado.coste_usd, modelo=modelo, descripcion=resumen)
+
     if resultado.model_id == costes.MODELO_SIMULADO:
         nombre_modelo = "imagen simulada"
     resultado.png = imagenes.marcar_como_ia(resultado.png, nombre_modelo)
@@ -314,7 +363,8 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
         usuario, resultado, descripcion=peticion.descripcion, estilo=peticion.estilo,
         aspecto=peticion.aspecto, modelo_nombre=nombre_modelo,
         semilla_aleatoria=peticion.semilla == 0, cliente=peticion.cliente,
-        briefing=peticion.encargo)
+        briefing=peticion.encargo,
+        coste_moderacion_usd=round(entrada.coste_usd + salida.coste_usd, 6))
     return {"pieza": vista.pieza(activo, usuario), "cuota": _cuota(usuario)}
 
 
@@ -379,17 +429,29 @@ def mejorar_con_claude(activo_id: str, peticion: PeticionClaude, usuario=Usuario
     p = _texto(activo_id, usuario)
     if peticion.operacion not in textos.OPERACIONES:
         raise HTTPException(status_code=400, detail="Operación desconocida.")
+    # Bloque 4: el guardrail revisa lo que se manda a Claude (y el tono pedido).
+    entrada = moderacion.revisar_texto(f"{peticion.texto}\n{peticion.tono}".strip(), "INPUT")
+    if entrada.bloqueado:
+        _bloquear(usuario, entrada, "texto", activo_id=activo_id,
+                  operacion=peticion.operacion)
     try:
         propuesta = textos.editar(peticion.texto, peticion.operacion, peticion.tono,
                                   _marcas(p))
     except (textos.ErrorEdicion, ValueError) as error:
         raise HTTPException(status_code=502, detail=str(error))
+    # ...y lo que devuelve Claude, antes de enseñarlo.
+    salida = moderacion.revisar_texto("\n\n".join(propuesta.textos), "OUTPUT")
+    if salida.bloqueado:
+        _bloquear(usuario, salida, "propuesta", coste_previo=entrada.coste_usd,
+                  coste_usd=propuesta.coste_usd, activo_id=activo_id,
+                  operacion=peticion.operacion, modelo=propuesta.model_id)
     # Bedrock cobra la propuesta aunque luego se descarte: la apunto ya (R13).
     datos.registrar_evento(
         usuario["usuario"], "edicion_propuesta", activo_id=activo_id,
         operacion=peticion.operacion, modelo=propuesta.model_id, esfuerzo=propuesta.esfuerzo,
         tokens_entrada=propuesta.tokens_entrada, tokens_salida=propuesta.tokens_salida,
-        coste_usd=propuesta.coste_usd, segundos=propuesta.segundos, origen="api")
+        coste_usd=propuesta.coste_usd, segundos=propuesta.segundos, origen="api",
+        coste_moderacion_usd=round(entrada.coste_usd + salida.coste_usd, 6) or None)
 
     variaciones = peticion.operacion == "variaciones"
     opciones = []

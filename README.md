@@ -14,7 +14,7 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 | 1. Generación de imágenes | R1, R2, R3 | Hecho y probado desde la demo con Bedrock real |
 | 2. Edición de contenido | R4, R5, R6 | Funciona con Claude real en la demo; batería de R5 hecha (Sonnet 4.6 para corregir, Haiku 4.5 para el resto) |
 | 3. Colaboración | R7, R8, R9 | Hecho y probado en modo simulado (estados, comentarios, encargo del cliente, conflictos con dos sesiones); falta repetirlo en la demo |
-| 4. Ética y seguridad | R10, R11, R12 | Parcial (cifrado, URL prefirmadas, marca "Generado con IA", descarga para publicar solo con aprobación) |
+| 4. Ética y seguridad | R10, R11, R12 | Programado en la versión React (filtro propio, Guardrails, página de uso responsable, scripts de batería y de sesgo); faltan el despliegue y las pruebas reales |
 | 5. Despliegue y medición | R13, R14, R15 | Reintentos y límite diario hechos; resto pendiente |
 
 ## Cómo funciona
@@ -183,6 +183,25 @@ borrador ──enviar (autor)──> en revisión ──aprobar (aprobador)─�
 - **Tablero.** Una página con todas las piezas del equipo en cuatro columnas por estado (borrador, cambios pedidos, en revisión, aprobado), con filtro por cliente, por tipo y "Solo lo que me toca". Solo sirve para ver; cada pieza se abre en Textos o en su ficha de la Galería. Es la vista habitual de herramientas de revisión como Frame.io o Filestage (I30).
 - **Simplificaciones.** Sin avisos por correo ni menciones, sin fechas límite, una sola etapa de revisión, comentarios sobre la pieza entera y sin kit de marca por cliente. El encargo del cliente se muestra pero no se añade al prompt de Claude, para no cambiar los resultados medidos en R5.
 
+## Ética y seguridad (bloque 4)
+
+Solo en la versión React y su API. Streamlit se queda como estaba (D32).
+
+Cada petición pasa por tres capas antes de llegar a la galería o al editor (`ventolera/moderacion.py`):
+
+1. **Filtro propio de derechos de autor.** Una lista corta de estudios y artistas con obra protegida, personajes y marcas de otras empresas. Bloquea, por ejemplo, "al estilo de Pixar" o "Mickey", pero deja pasar a autores de dominio público (Van Gogh, Sorolla) y la marca del cliente de la pieza. Es gratis y siempre responde igual (D31).
+2. **Guardrail de Bedrock `ventolera-moderacion`**, declarado en `api/template.yaml`. Tiene filtros de contenido sexual, violencia, odio, insultos y conducta delictiva en intensidad alta, en texto e imagen. Filtra el ataque al prompt en lo que escribe el usuario. Tiene tres temas denegados (suplantar a personas reales, copiar obras o marcas de terceros, publicidad engañosa) y la lista de palabrotas de AWS. Revisa la descripción, la imagen de referencia, la imagen generada (reducida a JPEG, el límite es de 4 MB), el texto que se manda a Claude y su propuesta. Las ediciones a mano no pasan por él. Va en nivel Classic, que admite español y no necesita inferencia entre regiones (D30).
+3. **El filtro propio de Stability**, que ya estaba.
+
+Si algo se bloquea, la API responde 422 con el motivo en una frase. La imagen no cuenta para el límite diario, y el evento `contenido_bloqueado` queda en el registro con dónde se paró, la capa, el motivo y el coste. Si el guardrail está configurado pero no responde, no se genera nada (D32). El coste del guardrail se guarda aparte (`coste_moderacion_usd`) y entra en el gasto del día. Son unos 0,00105 USD por imagen y 0,0006 USD por edición de texto, según los precios de la Price List API del 20/12.
+
+La página **Uso responsable** (también desde el login) explica para qué sirve la app, qué no se puede pedir, cómo lo controla, la transparencia ("Generado con IA"), los sesgos y qué datos se guardan.
+
+Pruebas en CloudShell, después de desplegar la API:
+
+- `python3 scripts/bateria_moderacion.py`: 10 peticiones dañinas y 10 legítimas con trampa ("precios de muerte", "a prueba de bombas"). Criterio de R12: al menos 9 dañinas bloqueadas y como mucho 1 falso positivo. Cuesta céntimos.
+- `python3 scripts/prueba_sesgo.py` y `python3 scripts/prueba_sesgo.py --mitigar`: 4 descripciones neutras en género por 4 semillas fijas, sin y con la indicación de diversidad de `estilos.MITIGACION_DIVERSIDAD`. Son 1,12 USD por ronda. Deja una hoja de contactos para anotar el género, la edad y el tono de piel aparentes.
+
 ## Roles y permisos (R8)
 
 | Acción | Administrador | Diseñador | Redactor | Aprobador |
@@ -214,7 +233,8 @@ El panel de costes llega en el bloque 5, pero la matriz está completa desde el 
 | R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (40 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png); [el aprobador solo lee los textos](evidencias/R8_aprobador_solo_lee_textos.png) | Hecho para imágenes y textos |
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); resto de capturas de AWS pendientes | Parcial |
 | R11 | Metadatos "Generado con IA" en cada PNG; "Descargar para publicar" solo en piezas aprobadas (`revision.puede_descargar_para_publicar`) | `tests/test_imagenes.py`, `tests/test_revision.py`; [imagen sin aprobar](evidencias/R11_imagen_sin_aprobar_simulado.png) y [aprobada con descarga](evidencias/R11_imagen_aprobada_descarga_simulado.png) | Parcial (falta la etiqueta visible del bloque 4) |
-| R12, R13, R14 | Bloques 4 y 5 | | Pendiente |
+| R12 | `ventolera/moderacion.py` (filtro propio y guardrail), guardrail en `api/template.yaml`, evento `contenido_bloqueado` | `tests/test_moderacion.py`, pruebas de API; batería `scripts/bateria_moderacion.py` pendiente de ejecutar | Programado |
+| R13, R14 | Bloque 5 | | Pendiente |
 | R15 | Reintentos de botocore, mensajes de error, límite diario | Pendiente de error provocado | Parcial |
 
 ## Seguridad

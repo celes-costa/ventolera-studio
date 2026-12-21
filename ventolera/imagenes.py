@@ -117,7 +117,7 @@ def preparar_referencia(datos):
 
 def construir_peticion(descripcion, estilo_id, aspecto, semilla, negativo_usuario="",
                        modelo=costes.MODELO_IMAGEN_DEFECTO, referencia=None,
-                       fidelidad=FIDELIDAD_DEFECTO):
+                       fidelidad=FIDELIDAD_DEFECTO, diversidad=False):
     """Comprueba los datos del formulario y monta el cuerpo de la petición.
 
     referencia es el resultado de preparar_referencia() y solo hace falta con
@@ -138,7 +138,7 @@ def construir_peticion(descripcion, estilo_id, aspecto, semilla, negativo_usuari
         raise ValueError(f"Modelo no permitido: {modelo}")
 
     cuerpo = {
-        "prompt": estilos.prompt_final(descripcion, estilo_id),
+        "prompt": estilos.prompt_final(descripcion, estilo_id, diversidad),
         "seed": int(semilla),  # 0 = el modelo elige una al azar
         "output_format": "png",
     }
