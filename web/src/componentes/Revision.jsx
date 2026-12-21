@@ -408,7 +408,6 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
   const { usuario } = useApp();
   const peticion = ultimaPeticion(hilo);
   const [comparacion, setComparacion] = useState(null);
-  const [ocupado, setOcupado] = useState(false);
   const vRevisada = peticion?.evento.version;
   const segundaRevision = Boolean(peticion) && pieza.estado === "en_revision";
   const esTexto = pieza.tipo === "texto";
@@ -425,19 +424,6 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
   const { evento, comentario } = peticion;
   const quien = evento.autor === usuario.usuario ? "Pediste" : `${evento.autor_nombre} pidió`;
   const enVersion = vRevisada ? ` en la v${vRevisada}` : "";
-
-  async function resolver() {
-    setOcupado(true);
-    try {
-      await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: comentario.fecha_id, resuelto: true } });
-      avisar("Petición marcada como resuelta");
-      alCambiar();
-    } catch (e) {
-      avisar(e.message, "error");
-    } finally {
-      setOcupado(false);
-    }
-  }
 
   if (segundaRevision) {
     return (
@@ -467,10 +453,9 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
   return (
     <Alert color="red" variant="light" mb="md" icon={<TriangleAlert size={18} />} title={`${quien} cambios${enVersion}`}>
       <Text size="sm" className="peticion-cita">{comentario.texto}</Text>
-      <Group gap="sm" mt="sm">
-        <Button size="compact-sm" variant="default" leftSection={<Check size={14} />} loading={ocupado} onClick={resolver}>Marcar como resuelto</Button>
-        <Text size="xs" c="dimmed">O corrige el texto y pulsa "Guardar y reenviar a revisión": la marca como resuelta a la vez.</Text>
-      </Group>
+      {esTexto && (
+        <Text size="xs" c="dimmed" mt="sm">Corrige el texto y pulsa "Guardar y reenviar a revisión": se marca como resuelta al enviarlo.</Text>
+      )}
     </Alert>
   );
 }

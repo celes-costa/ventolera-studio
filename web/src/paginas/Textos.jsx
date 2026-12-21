@@ -2,7 +2,7 @@
 // Claude a la izquierda y el encargo y los comentarios a la derecha (I29, I31).
 import { useEffect, useMemo, useState } from "react";
 import {
-  Alert, Badge, Button, Card, Checkbox, Chip, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
+  ActionIcon, Alert, Badge, Button, Card, Checkbox, Chip, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
   TagsInput, Text, Textarea, TextInput, Title, Tooltip,
 } from "@mantine/core";
 import {
@@ -405,22 +405,26 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
         my="sm"
       />
       {error && <Alert color="red" mb="sm">{error}</Alert>}
-      <Group justify="space-between" wrap="wrap" gap="xs">
+      <Group justify="space-between" wrap="nowrap" gap="xs">
         {cambiado ? (
-          <Text size="sm" c="orange.8"><Group gap={6} component="span"><PenLine size={14} />Cambios sin guardar</Group></Text>
+          <Text size="sm" c="orange.8" style={{ whiteSpace: "nowrap" }}><Group gap={6} component="span" wrap="nowrap"><PenLine size={14} />{devuelta ? "Sin guardar" : "Cambios sin guardar"}</Group></Text>
         ) : (
           <Text size="sm" c="dimmed">v{v} guardada · escribe en el texto o pide ayuda a Claude</Text>
         )}
         {devuelta ? (
-          <Group gap="xs">
-            {cambiado && <Button variant="subtle" leftSection={<Undo2 size={16} />} onClick={() => setTexto(original)}>Deshacer</Button>}
+          <Group gap="xs" wrap="nowrap">
+            {cambiado && (
+              <Tooltip label="Deshacer los cambios">
+                <ActionIcon variant="subtle" color="gray" size="lg" aria-label="Deshacer" onClick={() => setTexto(original)}><Undo2 size={16} /></ActionIcon>
+              </Tooltip>
+            )}
             <Button variant="default" disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardar}>Solo guardar</Button>
             <Button leftSection={<Send size={16} />} disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardarYReenviar}>
               Guardar y reenviar a revisión
             </Button>
           </Group>
         ) : (
-          <Group gap="xs">
+          <Group gap="xs" wrap="nowrap">
             {cambiado && <Button variant="subtle" leftSection={<Undo2 size={16} />} onClick={() => setTexto(original)}>Deshacer</Button>}
             <Button leftSection={<Save size={16} />} variant={cambiado ? "filled" : "default"} disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardar}>
               Guardar como v{v + 1}
