@@ -28,6 +28,7 @@ def pieza(p, usuario):
         falta_para_enviar=revision.falta_para_enviar(p),
         puede_descargar=revision.puede_descargar_para_publicar(p, usuario),
         puede_editar_encargo=revision.es_autor_o_admin(p, usuario),
+        puede_borrar=revision.puede_borrar(p, usuario),
     )
     if p["tipo"] == "imagen" and p.get("s3_key"):
         # URL prefirmada de 15 minutos para verla (R3). Firmar es un cálculo

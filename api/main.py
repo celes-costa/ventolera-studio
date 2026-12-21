@@ -512,6 +512,22 @@ def cambiar_estado(activo_id: str, cambio: CambioEstado, usuario=Usuario):
     return {"pieza": vista.pieza(datos.obtener_activo(activo_id), usuario)}
 
 
+class Borrado(BaseModel):
+    # Lo que el usuario tenía delante, como en CambioEstado (R7).
+    estado: str
+    version: int | None = None
+
+
+@app.post("/api/piezas/{activo_id}/borrar")
+def borrar(activo_id: str, cuerpo: Borrado, usuario=Usuario):
+    """Borra una pieza en borrador o con cambios pedidos (I35)."""
+    p = _cargar(activo_id, usuario)
+    if cuerpo.estado != p["estado"] or cuerpo.version != p.get("version_actual"):
+        raise datos.Conflicto("La pieza ha cambiado mientras la mirabas.")
+    datos.borrar_pieza(usuario, p)
+    return {"ok": True}
+
+
 @app.post("/api/piezas/{activo_id}/comentarios")
 def comentar(activo_id: str, cuerpo: NuevoComentario, usuario=Usuario):
     p = _cargar(activo_id, usuario)

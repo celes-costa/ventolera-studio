@@ -518,7 +518,7 @@ function TextoAbierto({ id }) {
   return (
     <>
       <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href="#/textos" mb="sm" px={6}>Volver a la lista</Button>
-      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} />
+      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir("#/textos")} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 7 }}>
           {conflicto !== null && (

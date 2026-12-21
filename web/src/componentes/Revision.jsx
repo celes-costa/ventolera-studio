@@ -3,10 +3,11 @@
 // Las reglas vienen calculadas por la API (acciones, turno, falta_para_enviar)
 // y la API las vuelve a comprobar al actuar.
 import { useState } from "react";
-import { Accordion, Alert, Badge, Button, Card, Group, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
-import { Check, ClipboardList, Download, History, MessageSquarePlus, Pencil, Plus, RefreshCcw, Send, TriangleAlert, Undo2 } from "lucide-react";
+import { Accordion, Alert, Badge, Button, Card, Group, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
+import { Check, ClipboardList, Download, History, MessageSquarePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
+import { marcarCambiosSinGuardar } from "../ruta.js";
 import { descargarTexto, fechaLocal, ROLES } from "../util.js";
 import { ClienteTexto, Pasos } from "./Pieza.jsx";
 
@@ -37,7 +38,55 @@ export async function descargarParaPublicar(pieza) {
   else descargarTexto(d.nombre, d.texto);
 }
 
-export function CabeceraPieza({ pieza, titulo, detalle, avisos = [], alCambiar }) {
+// Borrar (I35): solo autor o admin, y solo en borrador o con cambios pedidos.
+// La API vuelve a comprobarlo y responde 409 si la pieza ha cambiado.
+export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
+  const { refrescarPendientes } = useApp();
+  const [abierto, setAbierto] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const [error, setError] = useState("");
+  if (!pieza.puede_borrar) return null;
+  const que = pieza.tipo === "texto" ? "el texto, todas sus versiones y sus comentarios" : "la imagen y sus comentarios";
+
+  async function borrar() {
+    setBorrando(true);
+    setError("");
+    try {
+      await llamar(`api/piezas/${pieza.activo_id}/borrar`, { metodo: "POST", cuerpo: { estado: pieza.estado, version: pieza.version_actual ?? null } });
+      marcarCambiosSinGuardar(false);
+      setAbierto(false);
+      avisar(pieza.tipo === "texto" ? "Texto borrado" : "Imagen borrada");
+      refrescarPendientes();
+      alBorrar();
+    } catch (e) {
+      if (e instanceof ErrorApi && e.estado === 409) {
+        setError("La pieza ha cambiado mientras la mirabas (alguien la ha enviado o editado), así que no la he borrado.");
+        alCambiar?.();
+      } else setError(e.message);
+    } finally {
+      setBorrando(false);
+    }
+  }
+
+  return (
+    <>
+      <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={() => { setError(""); setAbierto(true); }}>
+        Borrar
+      </Button>
+      <Modal opened={abierto} onClose={() => setAbierto(false)} title={pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"} centered>
+        <Text size="sm">Se borra {que}. No se puede deshacer.</Text>
+        <Text size="sm" c="dimmed" mt="xs">En el registro de actividad queda constancia de quién la borró y cuándo, y su coste sigue contando en el gasto.</Text>
+        {error && <Alert color="orange" mt="sm">{error}</Alert>}
+        <Group justify="flex-end" mt="lg" gap="xs">
+          <Button variant="default" onClick={() => setAbierto(false)} data-autofocus>Cancelar</Button>
+          <Button color="red" loading={borrando} onClick={borrar}>Borrar</Button>
+        </Group>
+      </Modal>
+    </>
+  );
+}
+
+export function CabeceraPieza({ pieza, titulo, detalle, avisos = [], alCambiar, alBorrar }) {
   const { usuario, refrescarPendientes } = useApp();
   const [error, setError] = useState(null);
   const [pidiendo, setPidiendo] = useState(false);
@@ -86,6 +135,7 @@ export function CabeceraPieza({ pieza, titulo, detalle, avisos = [], alCambiar }
         <Stack gap={8} align="flex-end" style={{ flex: "0 1 auto" }}>
           <Text size="sm" fw={600} c={pieza.turno.le_toca ? "orange.8" : "dimmed"} ta="right">{frase}</Text>
           <Group gap="xs" justify="flex-end">
+            {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
             {acciones.includes("retirar") && (
               <Button variant="default" leftSection={<Undo2 size={16} />} loading={ocupado === "retirar"} onClick={() => aplicar("retirar")}>
                 Retirar de revisión

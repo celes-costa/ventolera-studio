@@ -5,7 +5,7 @@ import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Setti
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
-import { descargarParaPublicar } from "../componentes/Revision.jsx";
+import { BotonBorrar, descargarParaPublicar } from "../componentes/Revision.jsx";
 import { formatoSegundos, formatoUsd } from "../util.js";
 
 // Los seis formatos que más usa la agencia (I12).
@@ -279,6 +279,13 @@ export default function Generar() {
                   <Tooltip label="Pone esta semilla en Opciones avanzadas para comparar estilos.">
                     <Button variant="subtle" leftSection={<Pin size={16} />} onClick={() => { cambiar("semilla")(ultima.semilla); avisar(`Semilla ${ultima.semilla} fijada`); }}>Fijar semilla</Button>
                   </Tooltip>
+                  <BotonBorrar
+                    pieza={ultima}
+                    alBorrar={() => {
+                      setHistorial((h) => h.filter((x) => x.activo_id !== ultima.activo_id));
+                      setUltima(null);
+                    }}
+                  />
                 </Group>
                 <Accordion variant="contained">
                   <Accordion.Item value="prompt">

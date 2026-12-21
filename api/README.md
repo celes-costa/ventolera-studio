@@ -28,6 +28,7 @@ Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`.
 | `POST /api/textos/{id}/aceptar` | Guarda la propuesta (llega firmada, no se puede alterar) | R6 |
 | `POST /api/textos/{id}/versiones`, `.../revertir`, `.../descartar` | Edición manual, reversión y registro del descarte | R6, R7 |
 | `GET /api/textos/{id}/comparar?antes=&despues=` | Comparación palabra a palabra de dos versiones | R6 |
+| `POST /api/piezas/{id}/borrar` {estado, version} | Borra una pieza en borrador o con cambios pedidos (autor o admin); 409 si ha cambiado | R7, R9 |
 | `POST /api/piezas/{id}/estado` | Enviar, retirar, aprobar o pedir cambios con la vista que tenía el usuario (409 si cambió) | R7, R9 |
 | `POST /api/piezas/{id}/comentarios`, `.../comentarios/resolver`, `PUT .../encargo` | Comentarios y encargo del cliente | R9 |
 

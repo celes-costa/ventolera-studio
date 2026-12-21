@@ -203,6 +203,42 @@ def url_firmada(s3_key, nombre_descarga=None):
 
 
 
+def borrar_pieza(usuario, pieza):
+    """Borra una pieza en borrador o con cambios pedidos (I35).
+
+    Como en cambiar_estado, solo se borra si sigue tal como la vio el usuario:
+    si otra persona la ha enviado o editado mientras tanto, lanza Conflicto.
+    Se borran la ficha, sus versiones, sus comentarios y, si es una imagen, el
+    PNG de S3. El evento queda en el registro con el título, para la auditoría.
+    """
+    revision.comprobar_borrar(pieza, usuario)
+    activo_id = pieza["activo_id"]
+    valores = {":e": pieza["estado"]}
+    condicion = "estado = :e"
+    if pieza.get("version_actual") is not None:
+        condicion += " AND version_actual = :v"
+        valores[":v"] = pieza["version_actual"]
+    dynamodb = aws.dynamodb()
+    try:
+        dynamodb.delete_item(
+            TableName=config.tabla("activos"), Key={"activo_id": {"S": activo_id}},
+            ConditionExpression=condicion, ExpressionAttributeValues=aws.a_dynamo(valores))
+    except dynamodb.exceptions.ConditionalCheckFailedException as error:
+        raise Conflicto("La pieza ha cambiado mientras la mirabas.") from error
+
+    for v in listar_versiones(activo_id):
+        dynamodb.delete_item(TableName=config.tabla("versiones"), Key=aws.a_dynamo(
+            {"activo_id": activo_id, "version": v["version"]}))
+    for c in listar_comentarios(activo_id):
+        dynamodb.delete_item(TableName=config.tabla("comentarios"), Key=aws.a_dynamo(
+            {"activo_id": activo_id, "fecha_id": c["fecha_id"]}))
+    if pieza.get("s3_key"):
+        aws.s3().delete_object(Bucket=config.BUCKET, Key=pieza["s3_key"])
+    registrar_evento(usuario["usuario"], "pieza_borrada", activo_id=activo_id,
+                     tipo_pieza=pieza["tipo"], estado=pieza["estado"],
+                     titulo=titulo_corto(pieza.get("titulo") or "", 60))
+
+
 # --- Textos (bloque 2) ---------------------------------------------------------
 
 

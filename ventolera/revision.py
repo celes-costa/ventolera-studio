@@ -97,6 +97,23 @@ def comprobar(pieza, usuario, accion, comentario=""):
         raise ErrorRevision(f"El comentario no puede pasar de {MAX_COMENTARIO} caracteres.")
 
 
+# Borrar (I35): solo lo que nadie ha revisado todavía o lo devuelto con cambios.
+# Lo que está en revisión o aprobado no se borra, para no perder la traza de
+# quién aprobó qué. El registro de eventos (y el gasto) se conserva siempre.
+ESTADOS_BORRABLES = ("borrador", "rechazado")
+
+
+def puede_borrar(pieza, usuario):
+    return pieza["estado"] in ESTADOS_BORRABLES and es_autor_o_admin(pieza, usuario)
+
+
+def comprobar_borrar(pieza, usuario):
+    if not es_autor_o_admin(pieza, usuario):
+        raise PermisoDenegado("Solo el autor de la pieza o el administrador pueden borrarla.")
+    if pieza["estado"] not in ESTADOS_BORRABLES:
+        raise ErrorRevision("Solo se pueden borrar piezas en borrador o con cambios pedidos.")
+
+
 def acciones_posibles(pieza, usuario):
     """Acciones que este usuario puede hacer ahora mismo sobre la pieza.
 

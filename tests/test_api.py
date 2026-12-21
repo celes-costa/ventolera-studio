@@ -208,3 +208,31 @@ def test_comparar_versiones(cliente, almacen, monkeypatch):
     assert ["anadido", "fresca"] in [[t, x.strip()] for t, x in r.json()["trozos"]]
     assert cliente.get("/api/textos/t1/comparar?antes=1&despues=9",
                        headers=cabecera).status_code == 404
+
+
+def test_borrar_solo_borradores_propios_y_lo_que_vio(cliente, almacen, monkeypatch):
+    borradas = []
+    monkeypatch.setattr(main.datos, "borrar_pieza",
+                        lambda u, p: main.revision.comprobar_borrar(p, u) or borradas.append(p["activo_id"]))
+    cab = _token(cliente, REDACTORA)
+    # Lo que vio no coincide con lo que hay: conflicto (R7).
+    assert cliente.post("/api/piezas/t1/borrar", headers=cab,
+                        json={"estado": "en_revision", "version": 1}).status_code == 409
+    # Una imagen aprobada no se borra, ni siquiera viéndola tal cual.
+    assert cliente.post("/api/piezas/i1/borrar", headers=cab,
+                        json={"estado": "aprobado"}).status_code == 403
+    r = cliente.post("/api/piezas/t1/borrar", headers=cab, json={"estado": "borrador", "version": 1})
+    assert r.status_code == 200 and borradas == ["t1"]
+
+
+def test_puede_borrar():
+    from ventolera import revision
+    autor = {"usuario": "redactor", "rol": "redactor"}
+    otro = {"usuario": "aprobador", "rol": "aprobador"}
+    admin = {"usuario": "admin", "rol": "administrador"}
+    for estado, esperado in [("borrador", True), ("rechazado", True),
+                             ("en_revision", False), ("aprobado", False)]:
+        p = {"autor": "redactor", "estado": estado}
+        assert revision.puede_borrar(p, autor) is esperado
+        assert revision.puede_borrar(p, admin) is esperado
+        assert revision.puede_borrar(p, otro) is False

@@ -10,7 +10,7 @@ import { ESTADOS, fechaLocal, formatoUsd, nombrePila } from "../util.js";
 
 const POR_PAGINA = 12;
 
-function Ficha({ id, alCambiar }) {
+function Ficha({ id, alCambiar, alBorrar }) {
   const { config } = useApp();
   const { datos, error, recargar } = useDatos(`api/piezas/${id}`);
   const renovar = useRenovarImagenes(recargar);
@@ -23,7 +23,7 @@ function Ficha({ id, alCambiar }) {
   const p = datos.pieza;
   return (
     <>
-      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} />
+      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} alBorrar={alBorrar} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 6 }}>
           <Image src={p.url} alt={p.descripcion} radius="md" mah="65vh" fit="contain" bg="gray.1" onError={renovar} />
@@ -140,7 +140,7 @@ export default function Galeria({ abrir }) {
         </>
       )}
       <Modal opened={Boolean(abrir)} onClose={() => ir("#/galeria")} size="90rem" fullScreen={movil} title="Ficha de la imagen" padding="lg">
-        {abrir && <Ficha id={abrir} alCambiar={recargar} />}
+        {abrir && <Ficha id={abrir} alCambiar={recargar} alBorrar={() => { ir("#/galeria"); recargar(); }} />}
       </Modal>
     </>
   );
