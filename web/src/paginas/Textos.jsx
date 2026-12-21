@@ -409,7 +409,7 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
         {cambiado ? (
           <Text size="sm" c="orange.8" style={{ whiteSpace: "nowrap" }}><Group gap={6} component="span" wrap="nowrap"><PenLine size={14} />{devuelta ? "Sin guardar" : "Cambios sin guardar"}</Group></Text>
         ) : (
-          <Text size="sm" c="dimmed">v{v} guardada · escribe en el texto o pide ayuda a Claude</Text>
+          <Text size="sm" c="dimmed">{devuelta ? `v${v} guardada · corrige el texto para reenviarlo` : `v${v} guardada · escribe en el texto o pide ayuda a Claude`}</Text>
         )}
         {devuelta ? (
           <Group gap="xs" wrap="nowrap">
