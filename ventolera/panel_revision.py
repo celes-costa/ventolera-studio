@@ -203,7 +203,7 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
     """
     briefing = (pieza.get("briefing") or "").strip()
     cliente_actual = (pieza.get("cliente") or "").strip()
-    editable = revision.es_autor_o_admin(pieza, usuario)
+    editable = revision.puede_editar_encargo(pieza, usuario)
     clave_edicion = f"editar_briefing_{pieza['activo_id']}"
     incompleta = (bool(revision.falta_para_enviar(pieza))
                   and pieza["estado"] in ("borrador", "rechazado"))
@@ -229,7 +229,7 @@ def franja_briefing(pieza, usuario, *, ambito="app"):
             if guardar:
                 try:
                     datos.guardar_briefing(usuario, pieza, nueva, cliente)
-                except (revision.ErrorRevision, PermisoDenegado) as error:
+                except (revision.ErrorRevision, PermisoDenegado, datos.Conflicto) as error:
                     st.error(str(error))
                 else:
                     st.session_state[clave_edicion] = False

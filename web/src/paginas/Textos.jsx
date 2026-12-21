@@ -1,6 +1,6 @@
 // Textos (bloques 2 y 3): la lista de textos y, al abrir uno, el editor con
 // Claude a la izquierda y el encargo y los comentarios a la derecha (I29, I31).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActionIcon, Alert, Badge, Button, Card, Checkbox, Chip, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
   TagsInput, Text, Textarea, TextInput, Title, Tooltip,
@@ -191,7 +191,7 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
   );
 }
 
-function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
+function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, alCambiarBorrador, alPerder, acciones }) {
   const { config, refrescarPendientes } = useApp();
   // Con cambios pedidos, el botón principal guarda, resuelve la petición y reenvía (I42).
   const devuelta = pieza.estado === "rechazado";
@@ -208,8 +208,32 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
   const cambiado = texto.trim() !== original.trim();
   const operaciones = config.texto.operaciones;
 
-  // Si llega una versión nueva (guardada aquí o por otra persona), el editor la muestra.
-  useEffect(() => setTexto(original), [original, v]);
+  // Si llega una versión nueva, el editor la muestra. Si es de otra persona y aquí
+  // había algo sin guardar, se aparta en el aviso de conflicto en vez de perderse (I46).
+  const base = useRef({ original, v });
+  const guardadoAqui = useRef(null);   // lo último que se ha guardado desde este editor
+  useEffect(() => {
+    const anterior = base.current;
+    base.current = { original, v };
+    if (anterior.original === original && anterior.v === v) return;
+    const mio = guardadoAqui.current !== null && guardadoAqui.current.texto.trim() === original.trim();
+    const enviado = guardadoAqui.current?.enviado;
+    guardadoAqui.current = null;
+    // Si se ha seguido escribiendo mientras se guardaba, eso se queda en el editor.
+    if (mio && texto !== enviado) return;
+    if (!mio && texto.trim() !== anterior.original.trim() && texto.trim() !== original.trim()) alPerder(texto);
+    setTexto(original);
+    // Solo al cambiar la versión: "texto" es lo que había escrito en ese momento.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [original, v]);
+
+  // La cabecera de la pieza necesita saber si hay algo sin guardar para no enviar
+  // a revisión la versión anterior.
+  const pendiente = propuesta ? "propuesta" : cambiado && texto.trim() ? "texto" : "";
+  useEffect(() => {
+    alCambiarBorrador(pendiente, cambiado ? texto : "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendiente, texto, cambiado]);
 
   // Avisar antes de salir si hay algo que se perdería: texto sin guardar o
   // una propuesta de Claude sin aceptar (que ya se ha pagado).
@@ -266,10 +290,11 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
   async function guardar() {
     setGuardando(true);
     setError("");
+    guardadoAqui.current = { texto, enviado: texto };
     await tratar(
       llamar(`api/textos/${pieza.activo_id}/versiones`, { metodo: "POST", cuerpo: { texto, base_version: v } }),
       texto,
-    ).then(() => avisar(`Guardado como v${v + 1}`)).catch(() => {});
+    ).then(() => avisar(`Guardado como v${v + 1}`)).catch(() => { guardadoAqui.current = null; });
     setGuardando(false);
   }
 
@@ -277,9 +302,11 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
     setGuardando(true);
     setError("");
     let guardada = null;
+    guardadoAqui.current = { texto, enviado: texto };
     try {
       guardada = await llamar(`api/textos/${pieza.activo_id}/versiones`, { metodo: "POST", cuerpo: { texto, base_version: v } });
     } catch (e) {
+      guardadoAqui.current = null;
       if (e instanceof ErrorApi && e.estado === 409) setConflicto(texto);
       else setError(e.message);
       setGuardando(false);
@@ -287,7 +314,18 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
     }
     // La versión ya está guardada: si algo de lo siguiente falla, se dice qué falta.
     try {
-      if (puedeResolver && resolverAlEnviar) {
+      if (!devuelta) {
+        // Lo recién escrito aún no ha pasado por los avisos de R5: si sale uno nuevo,
+        // se queda guardado y se enseña antes de enviar.
+        const ficha = await llamar(`api/piezas/${pieza.activo_id}`);
+        if ((ficha.avisos || []).some((a) => !avisos.includes(a))) {
+          avisar(`Guardado como v${v + 1}. Revisa el aviso de arriba antes de enviarlo`);
+          alGuardar(guardada);
+          setGuardando(false);
+          return;
+        }
+      }
+      if (devuelta && puedeResolver && resolverAlEnviar) {
         await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: peticion.comentario.fecha_id, resuelto: true } });
       }
       const nueva = guardada.pieza;
@@ -304,14 +342,17 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
     setGuardando(false);
   }
 
+  acciones.current = guardarYReenviar;
+
   async function aceptar(opcion) {
+    guardadoAqui.current = { texto: opcion.texto, enviado: texto };
     await tratar(
       llamar(`api/textos/${pieza.activo_id}/aceptar`, { metodo: "POST", cuerpo: { propuesta: opcion.token } }),
       opcion.texto,
     ).then(() => {
       avisar(`Propuesta guardada como v${v + 1}`);
       setPropuesta(null);
-    }).catch(() => {});
+    }).catch(() => { guardadoAqui.current = null; });
   }
 
   function descartar() {
@@ -407,7 +448,7 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
       {error && <Alert color="red" mb="sm">{error}</Alert>}
       <Group justify="space-between" wrap="nowrap" gap="xs">
         {cambiado ? (
-          <Text size="sm" c="orange.8" style={{ whiteSpace: "nowrap" }}><Group gap={6} component="span" wrap="nowrap"><PenLine size={14} />{devuelta ? "Sin guardar" : "Cambios sin guardar"}</Group></Text>
+          <Text size="sm" c="orange.9" style={{ whiteSpace: "nowrap" }}><Group gap={6} component="span" wrap="nowrap"><PenLine size={14} />{devuelta ? "Sin guardar" : "Cambios sin guardar"}</Group></Text>
         ) : (
           <Text size="sm" c="dimmed">{devuelta ? `v${v} guardada · corrige el texto para reenviarlo` : `v${v} guardada · escribe en el texto o pide ayuda a Claude`}</Text>
         )}
@@ -444,7 +485,7 @@ function Editor({ pieza, alGuardar, setConflicto, peticion = null }) {
 
 // --- Historial -----------------------------------------------------------------
 
-function Historial({ pieza, versiones, editable, alGuardar, setConflicto }) {
+function Historial({ pieza, versiones, editable, sinGuardar, alGuardar, setConflicto }) {
   const numeros = versiones.map((x) => x.version);
   const actual = pieza.version_actual;
   const aprobada = pieza.version_aprobada && pieza.version_aprobada !== actual ? pieza.version_aprobada : null;
@@ -531,8 +572,9 @@ function Historial({ pieza, versiones, editable, alGuardar, setConflicto }) {
           <Text size="sm" c="dimmed" mb="sm">No borra nada: crea la v{actual + 1} con el texto de la versión que elijas.</Text>
           <Group gap="sm" align="flex-end">
             <NativeSelect label="Versión" data={opciones.filter((o) => Number(o.value) !== actual)} value={destino} onChange={(e) => setDestino(e.currentTarget.value)} w={110} />
-            <Button variant="default" leftSection={<RotateCcw size={16} />} loading={revirtiendo} onClick={revertir}>Recuperar como v{actual + 1}</Button>
+            <Button variant="default" leftSection={<RotateCcw size={16} />} disabled={Boolean(sinGuardar)} loading={revirtiendo} onClick={revertir}>Recuperar como v{actual + 1}</Button>
           </Group>
+          {sinGuardar && <Text size="xs" c="orange.9" mt="xs">Tienes cambios sin guardar en Editar: guárdalos o deshazlos antes.</Text>}
         </Card>
       )}
     </Stack>
@@ -546,6 +588,21 @@ function TextoAbierto({ id }) {
   const { datos, error, recargar, setDatos } = useDatos(`api/piezas/${id}`);
   const [pestana, setPestana] = useState("texto");
   const [conflicto, setConflicto] = useState(null);
+  const [sinGuardar, setSinGuardar] = useState("");
+  const acciones = useRef(null);      // guardar y enviar, lo pone el editor
+  const borrador = useRef("");        // lo escrito y no guardado
+  const alPerder = (textoUsuario) => setConflicto((c) => (!c || c === textoUsuario ? textoUsuario : `${c}\n\n${textoUsuario}`));
+
+  // Otra persona ha enviado el texto a revisión mientras se escribía: el editor
+  // desaparece, pero lo escrito se conserva en el aviso (I46).
+  const editable = Boolean(datos) && puede("editar_texto") && datos.pieza.estado !== "en_revision";
+  useEffect(() => {
+    if (!datos || editable) return;
+    if (borrador.current) alPerder(borrador.current);
+    borrador.current = "";
+    setSinGuardar("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editable]);
 
   if (error) {
     return (
@@ -558,7 +615,6 @@ function TextoAbierto({ id }) {
   if (!datos) return <Cargando />;
 
   const p = datos.pieza;
-  const editable = puede("editar_texto") && p.estado !== "en_revision";
   const alGuardar = (r) => {
     setConflicto(null);
     setDatos({ ...datos, pieza: r.pieza });
@@ -572,12 +628,12 @@ function TextoAbierto({ id }) {
   return (
     <>
       <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href="#/textos" mb="sm" px={6}>Volver a la lista</Button>
-      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir("#/textos")} />
+      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir("#/textos")} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 7 }}>
           {conflicto !== null && (
-            <Alert color="orange" mb="md" icon={<RefreshCcw size={18} />} title="Otra persona ha guardado antes que tú" withCloseButton onClose={() => setConflicto(null)}>
-              No he guardado tu cambio para no pisar el suyo. Ahora ves la versión nueva.
+            <Alert color="orange" mb="md" icon={<RefreshCcw size={18} />} title={editable ? "Otra persona ha guardado antes que tú" : "Este texto ha pasado a revisión mientras escribías"} withCloseButton onClose={() => setConflicto(null)}>
+              {editable ? "No he guardado tu cambio para no pisar el suyo. Ahora ves la versión nueva." : "Tu cambio no se ha guardado. Para editarlo hay que retirarlo de revisión."}
               {conflicto && (
                 <>
                   {" "}Tu texto sigue aquí para que lo copies:
@@ -594,7 +650,7 @@ function TextoAbierto({ id }) {
             </Tabs.List>
             <Tabs.Panel value="texto">
               {editable ? (
-                <Editor key={p.activo_id} pieza={p} alGuardar={alGuardar} setConflicto={conConflicto} peticion={ultimaPeticion(datos.comentarios)} />
+                <Editor key={p.activo_id} pieza={p} avisos={datos.avisos} alPerder={alPerder} acciones={acciones} alCambiarBorrador={(tipo, texto) => { setSinGuardar(tipo); borrador.current = texto; }} alGuardar={alGuardar} setConflicto={conConflicto} peticion={ultimaPeticion(datos.comentarios)} />
               ) : (
                 <Card padding="lg">
                   {p.estado === "en_revision" && <Text size="xs" c="dimmed" mb="xs">En revisión: nadie lo edita hasta que haya una decisión.</Text>}
@@ -604,7 +660,7 @@ function TextoAbierto({ id }) {
             </Tabs.Panel>
             <Tabs.Panel value="historial">
               {pestana === "historial" && (
-                <Historial key={p.version_actual} pieza={p} versiones={datos.versiones} editable={editable} alGuardar={alGuardar} setConflicto={conConflicto} />
+                <Historial key={p.version_actual} pieza={p} versiones={datos.versiones} editable={editable} sinGuardar={sinGuardar} alGuardar={alGuardar} setConflicto={conConflicto} />
               )}
             </Tabs.Panel>
           </Tabs>

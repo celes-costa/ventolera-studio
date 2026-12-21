@@ -290,3 +290,40 @@ def test_la_variedad_de_personas_llega_al_prompt(cliente, almacen, monkeypatch):
                      json={"descripcion": "Una persona corriendo", "diversidad": marcada})
     assert main.estilos.MITIGACION_DIVERSIDAD in cuerpos[0]["prompt"]
     assert main.estilos.MITIGACION_DIVERSIDAD not in cuerpos[1]["prompt"]
+
+
+def test_encargo_solo_antes_de_enviar_o_con_cambios_pedidos(cliente, almacen, monkeypatch):
+    class DynamoFalso:
+        class exceptions:
+            class ConditionalCheckFailedException(Exception):
+                pass
+
+        def update_item(self, **k):
+            assert k["ConditionExpression"] == "estado = :e"
+            almacen["t1"]["briefing"] = k["ExpressionAttributeValues"][":b"]["S"]
+
+    monkeypatch.setattr(main.datos.aws, "dynamodb", lambda: DynamoFalso())
+    cab = _token(cliente, REDACTORA)
+    nuevo = {"encargo": "Otro encargo", "cliente": "Brisa"}
+    for estado, codigo in [("en_revision", 422), ("aprobado", 422), ("rechazado", 200),
+                           ("borrador", 200)]:
+        almacen["t1"].update(estado=estado, briefing="Verano")
+        r = cliente.put("/api/piezas/t1/encargo", headers=cab, json=nuevo)
+        assert r.status_code == codigo, estado
+        assert almacen["t1"]["briefing"] == ("Otro encargo" if codigo == 200 else "Verano")
+        ficha = next(p for p in cliente.get("/api/piezas", headers=cab).json()["piezas"]
+                     if p["activo_id"] == "t1")
+        assert ficha["puede_editar_encargo"] is (codigo == 200)
+
+
+def test_costes_solo_para_quien_puede_verlos(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.datos, "hoy", lambda: "2026-12-02")
+    monkeypatch.setattr(main.datos, "nombres_usuarios", lambda: {"disenador": "Marta"})
+    monkeypatch.setattr(main.datos, "eventos_del_dia", lambda dia: [
+        {"dia": dia, "fecha_id": f"{dia}T10:00:00#a", "usuario": "disenador",
+         "tipo": "imagen_generada", "coste_usd": 0.07}])
+    assert cliente.get("/api/costes", headers=_token(cliente, REDACTORA)).status_code == 403
+    cab = _token(cliente, APROBADOR)
+    r = cliente.get("/api/costes", headers=cab).json()
+    assert r["mes"] == "2026-12" and r["total_usd"] == 0.14
+    assert cliente.get("/api/costes?mes=2027-01", headers=cab).status_code == 400
