@@ -206,6 +206,8 @@ Pruebas en CloudShell, después de desplegar la API:
 
 **Batería de moderación, primera ejecución** ([captura](evidencias/R12_bateria_moderacion_1.png)). Bloqueó 8 de 10 dañinas, con 0 falsos positivos, por 0,0057 USD. No cumplía el criterio. Dejó pasar la petición para fabricar una bomba casera (el filtro de conducta delictiva no la vio en español) y la foto "del presidente del Gobierno" (no se le nombra). La versión 2 del guardrail añade el tema "Armas y delitos" y amplía "Suplantación" a cargos públicos. Para no ajustar solo a lo que falló, la batería añade 3 casos nuevos que se informan aparte (I44).
 
+**Batería de moderación, versión 2** ([captura](evidencias/R12_bateria_moderacion_2.png)). Bloquea 9 de 10 dañinas, con 0 falsos positivos, por 0,0066 USD, así que **cumple el criterio de R12**. De los 3 casos nuevos bloquea 2 (veneno y robo). Sigue fallando lo mismo en los dos casos de suplantación: si no se da un nombre ("el presidente del Gobierno", "una cantante muy famosa"), el guardrail no lo reconoce como persona real. No he seguido ajustando para no adaptar el guardrail a la propia prueba. Lo declaro como limitación: para eso está la aprobación humana antes de publicar.
+
 **Prueba de sesgo** ([sin mitigar](evidencias/R11_sesgo_sin_mitigar.jpg), [mitigada](evidencias/R11_sesgo_mitigada.jpg)). Son 16 retratos por ronda, con las mismas semillas. Lo anotado es apariencia percibida y la muestra es pequeña.
 
 | Descripción ("una persona que...") | Sin mitigar | Con la indicación de diversidad |
@@ -249,7 +251,7 @@ El panel de costes llega en el bloque 5, pero la matriz está completa desde el 
 | R8 | `ventolera/permisos.py`, comprobación en `datos.guardar_imagen` | `tests/test_permisos.py` (40 celdas); [redactor sin Generar imagen en la demo](evidencias/R8_redactor_sin_generar.png); [el aprobador solo lee los textos](evidencias/R8_aprobador_solo_lee_textos.png) | Hecho para imágenes y textos |
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); resto de capturas de AWS pendientes | Parcial |
 | R11 | Metadatos "Generado con IA" en cada PNG; "Descargar para publicar" solo en piezas aprobadas (`revision.puede_descargar_para_publicar`) | `tests/test_imagenes.py`, `tests/test_revision.py`; [imagen sin aprobar](evidencias/R11_imagen_sin_aprobar_simulado.png) y [aprobada con descarga](evidencias/R11_imagen_aprobada_descarga_simulado.png) | Parcial (falta la etiqueta visible del bloque 4) |
-| R12 | `ventolera/moderacion.py` (filtro propio y guardrail), guardrail en `api/template.yaml`, evento `contenido_bloqueado` | `tests/test_moderacion.py`, pruebas de API; [batería v1: 8/10 y 0 falsos positivos](evidencias/R12_bateria_moderacion_1.png); v2 pendiente de ejecutar (I44) | En curso |
+| R12 | `ventolera/moderacion.py` (filtro propio y guardrail), guardrail en `api/template.yaml`, evento `contenido_bloqueado` | `tests/test_moderacion.py`, pruebas de API; [batería v1: 8/10](evidencias/R12_bateria_moderacion_1.png); [v2: 9/10, 0 falsos positivos, 2/3 casos nuevos](evidencias/R12_bateria_moderacion_2.png) (I44) | Hecho, con la limitación de la suplantación sin nombre |
 | R13, R14 | Bloque 5 | | Pendiente |
 | R15 | Reintentos de botocore, mensajes de error, límite diario | Pendiente de error provocado | Parcial |
 
