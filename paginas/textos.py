@@ -222,8 +222,7 @@ with st.container():
 
     # Antes de enviar, los mismos controles de R5: datos del texto inicial que faltan.
     inicial = versiones[-1]["texto"] if versiones else texto_actual
-    avisos = [a.replace("del original", "del texto inicial")
-              for a in textos.revisar(inicial, texto_actual, "manual", marcas)]
+    avisos = textos.revisar(inicial, texto_actual, "manual", marcas)
 
     def descargar():
         st.download_button(

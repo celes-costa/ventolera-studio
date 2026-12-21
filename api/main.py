@@ -207,8 +207,7 @@ def ficha(activo_id: str, usuario=Usuario):
         respuesta["versiones"] = versiones
         # Antes de enviar, los mismos controles de R5 contra el texto inicial.
         inicial = versiones[-1]["texto"] if versiones else p["texto_actual"]
-        respuesta["avisos"] = [a.replace("del original", "del texto inicial") for a in
-                               textos.revisar(inicial, p["texto_actual"], "manual", _marcas(p))]
+        respuesta["avisos"] = textos.revisar(inicial, p["texto_actual"], "manual", _marcas(p))
     return respuesta
 
 

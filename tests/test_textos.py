@@ -87,7 +87,21 @@ def test_resumen_que_pierde_un_precio_avisa():
     resumen = "Llega la horchata Ventolera del 01/07/2026 al 31/08/2026, con un 15 % menos de azúcar."
     avisos = textos.revisar(ORIGINAL, resumen, "resumir", ["Ventolera"])
     assert any("2,95" in a for a in avisos)
-    assert not any("marca" in a for a in avisos)
+    assert not any('"Ventolera"' in a for a in avisos)
+
+
+def test_aviso_manual_explica_que_se_puede_enviar_igual():
+    cambiado = ORIGINAL.replace("15", "20")
+    avisos = textos.revisar(ORIGINAL, cambiado, "manual")
+    assert avisos == ['Revisa antes de enviar: el texto inicial decía "15" y ahora no aparece. '
+                      "Si lo has cambiado a propósito, puedes enviarlo igual."]
+    varios = textos.revisar(ORIGINAL, cambiado.replace("2,95", "3,10"), "manual")
+    assert '"2,95" y "15"' in varios[0] and "no aparecen" in varios[0]
+
+
+def test_aviso_de_claude_dice_que_lo_ha_quitado_claude():
+    avisos = textos.revisar(ORIGINAL, ORIGINAL.replace("15", "20"), "corregir")
+    assert avisos[0].startswith('La propuesta de Claude ha quitado "15".')
 
 
 def test_resumen_largo_avisa_y_corto_no():

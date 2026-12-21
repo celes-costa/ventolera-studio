@@ -250,13 +250,33 @@ def datos_clave(texto):
     return vistos
 
 
+def _enumerar(datos):
+    """'"15"', '"15" y "20"', '"15", "20" y "30"'."""
+    citados = [f'"{d}"' for d in datos]
+    if len(citados) == 1:
+        return citados[0]
+    return ", ".join(citados[:-1]) + " y " + citados[-1]
+
+
+def _aviso_perdidos(perdidos, operacion):
+    """Aviso de R5 cuando desaparecen datos o marcas del texto inicial.
+
+    Si el cambio lo ha hecho una persona ("manual"), se le recuerda que puede
+    enviarlo igual; si es una propuesta de Claude, se dice que lo ha quitado Claude.
+    """
+    lista = _enumerar(perdidos)
+    if operacion == "manual":
+        verbo = "aparece" if len(perdidos) == 1 else "aparecen"
+        return (f"Revisa antes de enviar: el texto inicial decía {lista} y ahora no {verbo}. "
+                "Si lo has cambiado a propósito, puedes enviarlo igual.")
+    return f"La propuesta de Claude ha quitado {lista}. Revisa si hace falta antes de aplicarla."
+
+
 def revisar(original, propuesta, operacion, marcas=()):
-    """Lista de avisos de una propuesta frente al original."""
+    """Lista de avisos de una propuesta (o de la versión actual, con "manual") frente al original."""
     avisos = []
     datos_propuesta = set(datos_clave(propuesta))
     faltan = [d for d in datos_clave(original) if d not in datos_propuesta]
-    if faltan:
-        avisos.append("Faltan datos del original: " + ", ".join(faltan) + ".")
     if operacion in ("expandir", "variaciones"):
         nuevos = [d for d in datos_clave(propuesta) if d not in set(datos_clave(original))]
         if nuevos:
@@ -264,8 +284,8 @@ def revisar(original, propuesta, operacion, marcas=()):
     minusculas = propuesta.lower()
     perdidas = [m for m in marcas if m and m.lower() in original.lower()
                 and m.lower() not in minusculas]
-    if perdidas:
-        avisos.append("Falta la marca: " + ", ".join(perdidas) + ".")
+    if faltan or perdidas:
+        avisos.append(_aviso_perdidos(faltan + perdidas, operacion))
     if operacion == "resumir" and len(propuesta) > 0.6 * len(original):
         reduccion = round(100 * (1 - len(propuesta) / len(original)))
         avisos.append(f"El resumen solo acorta un {max(reduccion, 0)} % "
