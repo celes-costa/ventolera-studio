@@ -58,6 +58,23 @@ def obtener_usuario(usuario):
     return aws.de_dynamo(item) if item else None
 
 
+def nombres_usuarios():
+    """{usuario: nombre} para el registro de actividad. Solo esas dos columnas: nunca el hash."""
+    nombres, inicio = {}, None
+    while True:
+        parametros = {"TableName": config.tabla("usuarios"),
+                      "ProjectionExpression": "usuario, nombre"}
+        if inicio:
+            parametros["ExclusiveStartKey"] = inicio
+        respuesta = aws.dynamodb().scan(**parametros)
+        for item in respuesta["Items"]:
+            u = aws.de_dynamo(item)
+            nombres[u["usuario"]] = u.get("nombre", u["usuario"])
+        inicio = respuesta.get("LastEvaluatedKey")
+        if not inicio:
+            return nombres
+
+
 def guardar_usuario(datos):
     aws.dynamodb().put_item(TableName=config.tabla("usuarios"), Item=aws.a_dynamo(datos))
 

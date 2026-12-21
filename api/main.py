@@ -181,6 +181,7 @@ def inicio(usuario=Usuario):
         eventos = datos.eventos_del_dia()
         respuesta["gasto_hoy"] = datos.gasto_del_dia(eventos)
         respuesta["actividad"] = sorted(eventos, key=lambda e: e["fecha_id"], reverse=True)
+        respuesta["nombres"] = datos.nombres_usuarios()
     return respuesta
 
 

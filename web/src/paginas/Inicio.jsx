@@ -79,17 +79,56 @@ function ComoVa({ datos }) {
   );
 }
 
-function Actividad({ eventos }) {
+// Registro legible para personas (I41). El CSV de auditoría sigue con los datos crudos.
+const ACCION_ESTADO = { enviar: "envió a revisión", retirar: "retiró de revisión", aprobar: "aprobó", pedir_cambios: "pidió cambios" };
+const OPERACION = { resumir: "resumir", expandir: "expandir", corregir: "corregir", variaciones: "variaciones" };
+
+function fraseEvento(e) {
+  const v = e.version ? ` la v${e.version}` : "";
+  switch (e.tipo) {
+    case "login_ok": return "entró en la app";
+    case "login_fallido": return "intento de entrada fallido";
+    case "logout": return "salió de la app";
+    case "texto_creado": return "creó el texto";
+    case "imagen_generada": return "generó la imagen";
+    case "imagen_filtrada": return "imagen bloqueada por el filtro de contenido";
+    case "limite_alcanzado": return "llegó al límite diario de imágenes";
+    case "error_bedrock": return "error al llamar a Bedrock";
+    case "edicion_propuesta": return `pidió a Claude: ${OPERACION[e.operacion] || e.operacion}`;
+    case "edicion_descartada": return "descartó la propuesta de Claude";
+    case "version_guardada": return `guardó${v}${e.origen && e.origen !== "manual" ? " (propuesta de Claude)" : ""}`;
+    case "conflicto": return "conflicto al guardar: otra persona guardó antes";
+    case "estado_cambiado": return `${ACCION_ESTADO[e.accion] || e.accion}${e.accion === "pedir_cambios" && v ? " en" : ""}${v}`;
+    case "comentario": return "comentó";
+    case "comentario_resuelto": return "marcó un comentario como resuelto";
+    case "briefing_editado": return "editó el encargo del cliente";
+    case "descarga": return "descargó para publicar";
+    case "pieza_borrada": return "borró la pieza";
+    default: return e.tipo;
+  }
+}
+
+function Actividad({ eventos, piezas, nombresUsuarios = {} }) {
+  const titulos = Object.fromEntries(piezas.map((p) => [p.activo_id, p.titulo]));
+  const nombres = { ...Object.fromEntries(piezas.map((p) => [p.autor, p.autor_nombre])), ...nombresUsuarios };
   const filas = eventos.map((e) => ({
     Hora: fechaLocal(e.fecha_id).slice(-5),
-    Usuario: e.usuario,
-    Evento: e.tipo,
-    Pieza: (e.activo_id || "").slice(0, 8),
-    Detalle: ["accion", "desde", "hacia", "version", "operacion", "coste_usd"].filter((k) => k in e).map((k) => `${k}=${e[k]}`).join(" · "),
+    Quién: nombres[e.usuario] || e.usuario,
+    "Qué hizo": fraseEvento(e),
+    Pieza: e.activo_id ? (titulos[e.activo_id] ? tituloCorto(titulos[e.activo_id]) : "(pieza borrada)") : "",
+    Coste: e.coste_usd ? formatoUsd(e.coste_usd) : "",
+  }));
+  // Datos crudos para la auditoría (R9, R13): lo mismo que guarda DynamoDB.
+  const crudas = eventos.map((e) => ({
+    hora: fechaLocal(e.fecha_id),
+    usuario: e.usuario,
+    evento: e.tipo,
+    pieza: e.activo_id || "",
+    detalle: ["accion", "desde", "hacia", "version", "operacion", "modelo", "coste_usd"].filter((k) => k in e).map((k) => `${k}=${e[k]}`).join(" · "),
   }));
   function csv() {
-    const cabecera = Object.keys(filas[0]);
-    const lineas = [cabecera, ...filas.map((f) => cabecera.map((k) => `"${String(f[k]).replaceAll('"', '""')}"`))];
+    const cabecera = Object.keys(crudas[0]);
+    const lineas = [cabecera, ...crudas.map((f) => cabecera.map((k) => `"${String(f[k]).replaceAll('"', '""')}"`))];
     descargarTexto(`actividad_${new Date().toISOString().slice(0, 10)}.csv`, lineas.map((l) => l.join(",")).join("\n"));
   }
   return (
@@ -162,7 +201,7 @@ export default function Inicio() {
         </div>
       )}
 
-      {datos.actividad?.length > 0 && <Actividad eventos={datos.actividad} />}
+      {datos.actividad?.length > 0 && <Actividad eventos={datos.actividad} piezas={datos.piezas} nombresUsuarios={datos.nombres} />}
 
       <Accordion variant="contained" radius="md">
         <Accordion.Item value="permisos">
