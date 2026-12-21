@@ -20,6 +20,7 @@ Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`.
 | `POST /api/login`, `POST /api/logout`, `GET /api/yo` | Login con bcrypt y token de 8 horas | R8, R10 |
 | `GET /api/config` | Estilos, formatos, modelos, precios, operaciones de Claude y permisos del rol | |
 | `GET /api/inicio` | Piezas, cupo de imágenes del día y, para admin y aprobador, gasto y actividad de hoy | R9, R13 |
+| `GET /api/costes?mes=AAAA-MM` | Gasto del mes por día, operación y persona; solo admin y aprobador (403 al resto) | R13 |
 | `GET /api/piezas`, `GET /api/piezas/{id}` | Listas (Tablero, Galería, Textos) y ficha con comentarios y versiones | R3, R6, R9 |
 | `GET /api/piezas/{id}/descarga` | Descarga para publicar, solo si está aprobada | R11 |
 | `POST /api/imagenes` | Pasa la descripción (y la referencia) por el filtro propio y el guardrail, genera con Stability (Control Structure, o Style Guide si llega referencia), revisa la imagen con el guardrail, marca "Generado con IA" y guarda en S3. Un bloqueo es 422 con `bloqueo: true` | R1, R2, R11, R12, R15 |
@@ -30,7 +31,7 @@ Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`.
 | `GET /api/textos/{id}/comparar?antes=&despues=` | Comparación palabra a palabra de dos versiones | R6 |
 | `POST /api/piezas/{id}/borrar` {estado, version} | Borra una pieza en borrador o con cambios pedidos (autor o admin); 409 si ha cambiado | R7, R9 |
 | `POST /api/piezas/{id}/estado` | Enviar, retirar, aprobar o pedir cambios con la vista que tenía el usuario (409 si cambió) | R7, R9 |
-| `POST /api/piezas/{id}/comentarios`, `.../comentarios/resolver`, `PUT .../encargo` | Comentarios y encargo del cliente | R9 |
+| `POST /api/piezas/{id}/comentarios`, `.../comentarios/resolver`, `PUT .../encargo` | Comentarios y encargo del cliente. El encargo solo se cambia en borrador o con cambios pedidos (422 si no, 409 si el estado cambió mientras tanto) | R9 |
 
 Errores: 401 sin sesión, 403 sin permiso, 409 conflicto con otra sesión, 422 regla de revisión o filtro de Stability, 429 límite diario, 502 error de Bedrock.
 

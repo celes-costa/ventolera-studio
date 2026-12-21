@@ -508,23 +508,36 @@ def resolver_comentario(usuario, pieza, comentario, resuelto=True):
 
 
 def guardar_briefing(usuario, pieza, briefing, cliente=None):
-    """Encargo del cliente (briefing) de la pieza: la edita su autor o el administrador."""
+    """Encargo del cliente (briefing) de la pieza: lo edita su autor o el administrador.
+
+    Solo en borrador o con cambios pedidos: si se pudiera cambiar después, quedaría
+    aprobado algo distinto de lo que se revisó (I46). La escritura lleva la misma
+    condición, por si alguien envía la pieza mientras tanto (R7).
+    """
     if not revision.es_autor_o_admin(pieza, usuario):
         raise PermisoDenegado("Solo el autor de la pieza o el administrador editan el encargo.")
+    if not revision.puede_editar_encargo(pieza, usuario):
+        raise revision.ErrorRevision(
+            "El encargo y el cliente no se cambian con la pieza en revisión o aprobada.")
     if len(briefing.strip()) > revision.MAX_BRIEFING:
         raise revision.ErrorRevision(
             f"El encargo no puede pasar de {revision.MAX_BRIEFING} caracteres.")
-    valores = {":b": briefing.strip()}
+    valores = {":b": briefing.strip(), ":e": pieza["estado"]}
     cambios = ["briefing = :b"]
     if cliente is not None:
         valores[":c"] = cliente.strip()
         cambios.append("cliente = :c")
-    aws.dynamodb().update_item(
-        TableName=config.tabla("activos"),
-        Key={"activo_id": {"S": pieza["activo_id"]}},
-        UpdateExpression="SET " + ", ".join(cambios),
-        ExpressionAttributeValues=aws.a_dynamo(valores),
-    )
+    dynamodb = aws.dynamodb()
+    try:
+        dynamodb.update_item(
+            TableName=config.tabla("activos"),
+            Key={"activo_id": {"S": pieza["activo_id"]}},
+            UpdateExpression="SET " + ", ".join(cambios),
+            ConditionExpression="estado = :e",
+            ExpressionAttributeValues=aws.a_dynamo(valores),
+        )
+    except dynamodb.exceptions.ConditionalCheckFailedException as error:
+        raise Conflicto("La pieza ha cambiado mientras editabas el encargo.") from error
     registrar_evento(usuario["usuario"], "briefing_editado", activo_id=pieza["activo_id"])
 
 

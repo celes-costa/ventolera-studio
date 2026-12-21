@@ -107,6 +107,15 @@ def puede_borrar(pieza, usuario):
     return pieza["estado"] in ESTADOS_BORRABLES and es_autor_o_admin(pieza, usuario)
 
 
+# El encargo y el cliente son lo que usa el aprobador para juzgar la pieza: solo
+# se cambian antes de enviarla o cuando vuelve con cambios pedidos (I46).
+ESTADOS_ENCARGO_EDITABLE = ("borrador", "rechazado")
+
+
+def puede_editar_encargo(pieza, usuario):
+    return pieza["estado"] in ESTADOS_ENCARGO_EDITABLE and es_autor_o_admin(pieza, usuario)
+
+
 def comprobar_borrar(pieza, usuario):
     if not es_autor_o_admin(pieza, usuario):
         raise PermisoDenegado("Solo el autor de la pieza o el administrador pueden borrarla.")

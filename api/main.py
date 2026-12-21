@@ -19,8 +19,8 @@ from mangum import Mangum
 from pydantic import BaseModel, Field
 
 from api import tokens, vista
-from ventolera import (acceso, config, costes, datos, estilos, imagenes, moderacion, revision,
-                       textos)
+from ventolera import (acceso, config, costes, datos, estilos, gasto, imagenes, moderacion,
+                       revision, textos)
 from ventolera.permisos import MATRIZ, ROLES, PermisoDenegado, exigir, puede
 
 registro = logging.getLogger("ventolera.api")
@@ -208,6 +208,22 @@ def inicio(usuario=Usuario):
         respuesta["actividad"] = sorted(eventos, key=lambda e: e["fecha_id"], reverse=True)
         respuesta["nombres"] = datos.nombres_usuarios()
     return respuesta
+
+
+@app.get("/api/costes")
+def costes_del_mes(mes: str = "", usuario=Usuario):
+    """Gasto en IA de un mes (AAAA-MM; por defecto, el actual) para el panel de costes (R13)."""
+    exigir(usuario, "ver_costes")
+    hoy = datos.hoy()
+    mes = mes or hoy[:7]
+    try:
+        dias = gasto.dias_del_mes(mes, hoy)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+    # Una consulta por día: los eventos están agrupados por día en DynamoDB.
+    eventos = [e for dia in dias for e in datos.eventos_del_dia(dia)]
+    return {"mes": mes, "mes_actual": hoy[:7], "fecha_precios": costes.FECHA_PRECIOS,
+            "nombres": datos.nombres_usuarios(), **gasto.resumir(eventos, dias)}
 
 
 def _cargar(activo_id, usuario):

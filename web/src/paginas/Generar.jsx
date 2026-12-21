@@ -1,11 +1,11 @@
 import { useEffect, useState, useRef } from "react";
-import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
+import { ClipboardList, Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
-import { BotonBorrar, descargarParaPublicar } from "../componentes/Revision.jsx";
+import { BotonBorrar, descargarParaPublicar, ultimaPeticion } from "../componentes/Revision.jsx";
 import { formatoSegundos, formatoUsd } from "../util.js";
 
 // Los seis formatos que más usa la agencia (I12).
@@ -51,12 +51,18 @@ function Cronometro() {
   return <Text size="sm" c="dimmed">{s} s</Text>;
 }
 
-export default function Generar() {
-  const { config } = useApp();
+// desde: id de una imagen con cambios pedidos que se quiere rehacer (#/generar/<id>).
+export default function Generar({ desde = null }) {
+  const { config, usuario } = useApp();
   const cfg = config.imagen;
+  // El formulario se conserva en la pestaña al cambiar de página (I46).
+  const clave = `ventolera_generar_${usuario.usuario}`;
+  const [guardado] = useState(() => JSON.parse(sessionStorage.getItem(clave) || "null"));
+  const [origen, setOrigen] = useState(null);   // la imagen que se rehace y lo que pidieron
+  const [errorOrigen, setErrorOrigen] = useState("");
   const [form, setForm] = useState({
     descripcion: "", estilo: cfg.estilo_defecto, aspecto: "1:1", cliente: "", encargo: "", semilla: 0, negativo: "", fidelidad: cfg.fidelidad_defecto,
-    diversidad: true,
+    diversidad: true, ...guardado?.form,
   });
   const [referencia, setReferencia] = useState(null);
   const [cuota, setCuota] = useState(null);
@@ -64,6 +70,7 @@ export default function Generar() {
   const [error, setError] = useState("");
   const [bloqueo, setBloqueo] = useState(false);   // 422: lo ha parado la moderación
   const [ultima, setUltima] = useState(null);
+  const [cuerpoUltima, setCuerpoUltima] = useState(null);   // la petición que la generó
   const [historial, setHistorial] = useState([]);
   const [completar, setCompletar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -71,6 +78,25 @@ export default function Generar() {
   useEffect(() => {
     llamar("api/imagenes/cuota").then(setCuota).catch(() => {});
   }, []);
+
+  useEffect(() => {
+    sessionStorage.setItem(clave, JSON.stringify({ form, desde: desde || null }));
+  }, [form, desde, clave]);
+
+  useEffect(() => {
+    if (!desde) return;
+    llamar(`api/piezas/${desde}`).then(({ pieza: p, comentarios }) => {
+      if (p.tipo !== "imagen") throw new Error("Esta pieza no es una imagen.");
+      setOrigen({ pieza: p, peticion: ultimaPeticion(comentarios)?.comentario.texto || "" });
+      // Al volver a la misma imagen se respeta lo que ya se había retocado.
+      if (guardado?.desde === desde) return;
+      setForm((f) => ({
+        ...f, descripcion: p.descripcion, estilo: p.estilo, aspecto: p.aspecto, cliente: p.cliente || "",
+        encargo: p.briefing || "", diversidad: p.diversidad ?? f.diversidad, semilla: 0, negativo: "",
+      }));
+    }).catch((e) => setErrorOrigen(e.message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desde]);
 
   // El valor se lee antes de setForm: dentro del actualizador el evento ya no
   // tiene currentTarget y se guardaría el evento en lugar del texto.
@@ -81,7 +107,10 @@ export default function Generar() {
   const sinCupo = !config.simulado && cuota?.quedan === 0;
   const precio = formatoUsd(Object.values(cfg.modelos)[0].precio_imagen);
 
-  async function generar(peticion = form) {
+  async function generar(anterior = null) {
+    // "Otra variación" repite la petición de la imagen que se ve, aunque el
+    // formulario haya cambiado, con otra semilla.
+    const peticion = anterior ? { ...anterior, semilla: 0, cliente: ultima.cliente || "", encargo: ultima.briefing || "" } : form;
     if (!peticion.descripcion.trim()) {
       setError("Escribe una descripción de la imagen.");
       return;
@@ -91,9 +120,10 @@ export default function Generar() {
     setBloqueo(false);
     try {
       const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0 };
-      if (referencia) cuerpo.referencia = await leerBase64(referencia);
+      if (!anterior && referencia) cuerpo.referencia = await leerBase64(referencia);
       const r = await llamar("api/imagenes", { metodo: "POST", cuerpo });
       setUltima(r.pieza);
+      setCuerpoUltima(cuerpo);
       setCuota(r.cuota);
       setHistorial((h) => [r.pieza, ...h].slice(0, 6));
       avisar("Imagen guardada en la galería como borrador");
@@ -152,6 +182,22 @@ export default function Generar() {
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Card className="tarjeta-formulario">
             <Stack gap="md">
+              {errorOrigen && <Alert color="red">No se ha podido abrir la imagen que querías rehacer: {errorOrigen}</Alert>}
+              {origen && (
+                <Paper withBorder p="sm" className="peticion">
+                  <Group gap="sm" wrap="nowrap" align="flex-start">
+                    <Image src={origen.pieza.url} alt={origen.pieza.descripcion} w={64} h={64} radius="sm" />
+                    <div style={{ minWidth: 0 }}>
+                      <Text size="sm" fw={600}>{origen.peticion ? "Cambios que te han pedido" : "Imagen que vas a rehacer"}</Text>
+                      {origen.peticion && <Text size="sm" mt={2} style={{ whiteSpace: "pre-wrap" }}>{origen.peticion}</Text>}
+                    </div>
+                  </Group>
+                  <Text size="xs" c="dimmed" mt="xs">
+                    He copiado su descripción, estilo, formato, cliente y encargo. No se copian la imagen de referencia ni las opciones avanzadas.
+                    Cuando la nueva te sirva, borra la anterior desde <Anchor href={`#/galeria/${desde}`} size="xs">su ficha</Anchor>.
+                  </Text>
+                </Paper>
+              )}
               <div>
                 <Text size="sm" fw={500} mb={6}>Ejemplos</Text>
                 <Group gap="xs">
@@ -193,18 +239,27 @@ export default function Generar() {
                 checked={form.diversidad}
                 onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
               />
-              <TextInput label="4. Cliente (opcional)" placeholder="Nombre del cliente; también puedes ponerlo luego" maxLength={60} value={form.cliente} onChange={cambiar("cliente")} />
-              <Textarea
-                label="Qué pidió el cliente"
-                description={config.revision.ayuda_encargo}
-                placeholder="Objetivo, público, tono y palabras que evitar"
-                autosize
-                minRows={2}
-                maxLength={config.revision.max_encargo}
-                value={form.encargo}
-                onChange={cambiar("encargo")}
-              />
               <Accordion variant="contained" chevronPosition="right">
+                <Accordion.Item value="cliente">
+                  <Accordion.Control icon={<ClipboardList size={16} />}>
+                    {form.cliente.trim() ? <>Cliente: <b>{form.cliente.trim()}</b>{form.encargo.trim() ? "" : " (falta el encargo)"}</> : "Cliente y encargo (opcional)"}
+                  </Accordion.Control>
+                  <Accordion.Panel>
+                    <Stack gap="sm">
+                      <Text size="xs" c="dimmed">Hacen falta para enviarla a revisión. Puedes ponerlos ahora o después de generar.</Text>
+                      <TextInput label="Cliente" placeholder="Nombre del cliente" maxLength={60} value={form.cliente} onChange={cambiar("cliente")} />
+                      <Textarea
+                        label="Qué pidió el cliente"
+                        placeholder="Objetivo, público, tono y palabras que evitar"
+                        autosize
+                        minRows={2}
+                        maxLength={config.revision.max_encargo}
+                        value={form.encargo}
+                        onChange={cambiar("encargo")}
+                      />
+                    </Stack>
+                  </Accordion.Panel>
+                </Accordion.Item>
                 <Accordion.Item value="referencia">
                   <Accordion.Control icon={<Palette size={16} />}>Copiar el estilo de una imagen (opcional)</Accordion.Control>
                   <Accordion.Panel>
@@ -264,16 +319,13 @@ export default function Generar() {
             <div className="pie-generar">
               <Group justify="space-between" gap="sm" wrap="nowrap">
                 <Text size="xs" c="dimmed">
-                  {precio} por imagen, tarda de 10 a 45 s
-                  {cuota && !config.simulado && <><br />Hoy te quedan {cuota.quedan} de {cuota.limite}</>}
+                  {precio}, de 10 a 45 s
+                  <br /><Anchor href="#/uso" size="xs">Pautas de uso</Anchor>
                 </Text>
                 <Button size="md" className="boton-generar" style={{ flexShrink: 0 }} loading={generando} disabled={sinCupo} onClick={() => generar()}>
                   Generar imagen
                 </Button>
               </Group>
-              <Text size="xs" c="dimmed" mt={4}>
-                La imagen lleva la marca "Generado con IA". Revisa las <Anchor href="#/uso" size="xs">pautas de uso</Anchor> antes de generar.
-              </Text>
             </div>
           </Card>
         </Grid.Col>
@@ -313,7 +365,7 @@ export default function Generar() {
                   )}
                   {ultima.puede_descargar && <Button leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(ultima)}>Descargar para publicar</Button>}
                   <Tooltip label="La misma descripción, estilo y formato con otra semilla.">
-                    <Button variant="default" leftSection={<RefreshCw size={16} />} disabled={sinCupo} onClick={() => generar({ ...form, semilla: 0 })}>Otra variación</Button>
+                    <Button variant="default" leftSection={<RefreshCw size={16} />} disabled={sinCupo} onClick={() => generar(cuerpoUltima)}>Otra variación</Button>
                   </Tooltip>
                   <Tooltip label="Pone esta semilla en Opciones avanzadas para comparar estilos.">
                     <Button variant="subtle" leftSection={<Pin size={16} />} onClick={() => { cambiar("semilla")(ultima.semilla); avisar(`Semilla ${ultima.semilla} fijada`); }}>Fijar semilla</Button>
@@ -341,7 +393,7 @@ export default function Generar() {
               <Stack justify="center" align="center" mih={430} maw={420} mx="auto" gap={6}>
                 <ImagePlus size={28} className="icono-suave" />
                 <Text fw={600}>Aún no hay imagen</Text>
-                <Text size="sm" c="dimmed" ta="center">Describe la imagen, elige estilo y formato y pulsa Generar imagen. Tarda entre 10 y 45 segundos.</Text>
+                <Text size="sm" c="dimmed" ta="center">Describe la imagen, elige estilo y formato y pulsa Generar imagen. Llevará dentro del archivo la marca "Generado con IA".</Text>
               </Stack>
             )}
             {historial.length > 1 && (
