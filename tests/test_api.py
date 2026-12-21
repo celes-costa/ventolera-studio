@@ -274,3 +274,19 @@ def test_si_el_guardrail_falla_no_se_genera(cliente, almacen, monkeypatch):
     r = cliente.post("/api/imagenes", json={"descripcion": "una botella"},
                      headers=_token(cliente, DISENADORA))
     assert r.status_code == 502
+
+
+def test_la_variedad_de_personas_llega_al_prompt(cliente, almacen, monkeypatch):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+    cuerpos = []
+
+    def generar(cuerpo, modelo):
+        cuerpos.append(cuerpo)
+        raise main.imagenes.ErrorGeneracion("parada aquí")
+
+    monkeypatch.setattr(main.imagenes, "generar", generar)
+    for marcada in (True, False):
+        cliente.post("/api/imagenes", headers=_token(cliente, DISENADORA),
+                     json={"descripcion": "Una persona corriendo", "diversidad": marcada})
+    assert main.estilos.MITIGACION_DIVERSIDAD in cuerpos[0]["prompt"]
+    assert main.estilos.MITIGACION_DIVERSIDAD not in cuerpos[1]["prompt"]

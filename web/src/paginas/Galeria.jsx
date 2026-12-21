@@ -60,6 +60,7 @@ function Ficha({ id, alCambiar, alBorrar }) {
                 <Text size="sm"><b>Modelo:</b> {p.modelo_nombre}</Text>
                 <Text size="sm"><b>Estilo:</b> {config.imagen.estilos[p.estilo] || p.estilo}</Text>
                 <Text size="sm"><b>Formato:</b> {p.aspecto} · <b>Semilla:</b> {p.semilla}</Text>
+                {"diversidad" in p && <Text size="sm"><b>Variedad de personas:</b> {p.diversidad ? "pedida" : "no pedida"}</Text>}
                 <Text size="sm" mb="sm"><b>Coste:</b> {formatoUsd(p.coste_usd)}</Text>
                 <Text size="sm" fw={600}>Prompt enviado al modelo</Text>
                 <Code block>{p.prompt_modelo}</Code>

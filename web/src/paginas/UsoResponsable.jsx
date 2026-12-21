@@ -55,10 +55,12 @@ export function TextoPolitica() {
       <section>
         <Title order={3}>Sesgos</Title>
         <Text>
-          Los modelos de imagen pueden repetir estereotipos: por ejemplo, dibujar casi siempre a un hombre cuando
-          se pide "una persona que dirige una empresa". Antes de aprobar una pieza con personas, revisa que no repite
-          siempre el mismo perfil de género, edad u origen, y que los textos no dan por hecho un género cuando no
-          hace falta.
+          Lo hemos medido: con cuatro oficios descritos como "una persona que...", el modelo dibujó 14 hombres de 16,
+          todos de piel clara, también en enfermería y limpieza. Por eso Generar trae marcada la casilla "pedir
+          variedad de género, edad y origen". Con ella salieron perfiles más variados, aunque se pasó al otro extremo
+          (12 mujeres de 16) y las edades siguieron entre 30 y 50 años: ayuda, pero no lo resuelve sola. Antes de
+          aprobar una pieza con personas, revisa que no repite siempre el mismo perfil, y que los textos no dan por
+          hecho un género cuando no hace falta.
         </Text>
       </section>
 

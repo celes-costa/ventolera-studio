@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { Accordion, Alert, Anchor, Badge, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
 import { Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
 import { llamar } from "../api.js";
@@ -56,6 +56,7 @@ export default function Generar() {
   const cfg = config.imagen;
   const [form, setForm] = useState({
     descripcion: "", estilo: cfg.estilo_defecto, aspecto: "1:1", cliente: "", encargo: "", semilla: 0, negativo: "", fidelidad: cfg.fidelidad_defecto,
+    diversidad: true,
   });
   const [referencia, setReferencia] = useState(null);
   const [cuota, setCuota] = useState(null);
@@ -186,6 +187,12 @@ export default function Generar() {
                   </SimpleGrid>
                 </Chip.Group>
               </div>
+              <Checkbox
+                label="Si salen personas, pedir variedad de género, edad y origen"
+                description="Recomendado: sin esto el modelo dibuja casi siempre al mismo perfil (lo explica Uso responsable)."
+                checked={form.diversidad}
+                onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
+              />
               <TextInput label="4. Cliente (opcional)" placeholder="Nombre del cliente; también puedes ponerlo luego" maxLength={60} value={form.cliente} onChange={cambiar("cliente")} />
               <Textarea
                 label="Qué pidió el cliente"
