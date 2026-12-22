@@ -21,7 +21,7 @@ Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`.
 | `GET /api/config` | Estilos, formatos, modelos, precios, operaciones de Claude y permisos del rol | |
 | `GET /api/inicio` | Piezas, cupo de imágenes del día y, para admin y aprobador, gasto y actividad de hoy | R9, R13 |
 | `GET /api/costes?mes=AAAA-MM` | Gasto del mes por día, operación y persona; solo admin y aprobador (403 al resto) | R13 |
-| `GET /api/piezas`, `GET /api/piezas/{id}` | Listas (Tablero, Galería, Textos) y ficha con comentarios y versiones. En una imagen rehecha, `anterior` trae la devuelta y sus comentarios | R3, R6, R9 |
+| `GET /api/piezas`, `GET /api/piezas/{id}` | Listas (Tablero, Galería, Textos) y ficha con comentarios y versiones. Cada imagen trae `url` (original) y `miniatura` (para listas). En una imagen rehecha, `anterior` trae la devuelta y sus comentarios | R3, R6, R9 |
 | `GET /api/piezas/{id}/descarga` | Descarga para publicar, solo si está aprobada | R11 |
 | `POST /api/imagenes` | Pasa la descripción (y la referencia) por el filtro propio y el guardrail, genera con Stability (Control Structure, o Style Guide si llega referencia), revisa la imagen con el guardrail, marca "Generado con IA" y guarda en S3. Un bloqueo es 422 con `bloqueo: true`. Con `sustituye_a` la imagen queda enlazada con la devuelta que rehace | R1, R2, R11, R12, R15 |
 | `POST /api/textos` | Crea un texto con su v1 | R4 |

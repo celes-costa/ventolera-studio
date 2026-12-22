@@ -60,7 +60,7 @@ function NuevoTexto({ abierto, alCerrar }) {
         <TagsInput
           label="Marcas y nombres que no se pueden perder"
           description="Si una propuesta de Claude los quita, te aviso. El cliente ya se comprueba solo."
-          placeholder="Escribe y pulsa Intro"
+          placeholder={campos.marcas.length ? "Añade otro" : "Escribe y pulsa Intro"}
           maxTags={20}
           value={campos.marcas}
           searchValue={marcaEscrita}
@@ -442,7 +442,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
               <TextInput
                 label="Tono de marca (opcional)"
                 description="Claude lo tiene en cuenta en todas las propuestas de este texto."
-                placeholder="Por ejemplo: cercano, tuteo, sin tecnicismos"
+                placeholder="Por ejemplo: cercano y de tú"
                 maxLength={200}
                 value={tono}
                 onChange={(e) => setBorradorAjustes({ tono: e.currentTarget.value, marcas })}
@@ -450,7 +450,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
               <TagsInput
                 label="Marcas y nombres que no se pueden perder"
                 description="Si una propuesta los quita, te aviso. El cliente ya se comprueba solo."
-                placeholder="Escribe y pulsa Intro"
+                placeholder={marcas.length ? "Añade otro" : "Escribe y pulsa Intro"}
                 maxTags={20}
                 mt="sm"
                 value={marcas}

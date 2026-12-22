@@ -213,7 +213,7 @@ export default function Inicio() {
           <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="md">
             {imagenes.slice(0, 5).map((p) => (
               <a key={p.activo_id} href={`#/galeria/${p.activo_id}`} className="miniatura-enlace">
-                <Image src={p.url} alt={p.descripcion} radius="md" className="miniatura" onError={renovar} />
+                <Image src={p.miniatura || p.url} alt={p.descripcion} radius="md" className="miniatura" onError={renovar} />
                 <Text size="xs" c="dimmed" mt={4} truncate>{tituloCorto(p.descripcion, 30)}</Text>
               </a>
             ))}

@@ -10,7 +10,7 @@ from ventolera import datos, revision
 from ventolera.permisos import puede
 
 # Campos internos que el navegador no necesita.
-_OCULTOS = {"s3_key"}
+_OCULTOS = {"s3_key", "mini_key"}
 
 
 def visible(pieza, usuario):
@@ -34,7 +34,9 @@ def pieza(p, usuario):
     if p["tipo"] == "imagen" and p.get("s3_key"):
         # URL prefirmada de 15 minutos para verla (R3). Firmar es un cálculo
         # local: no hace ninguna llamada a S3.
-        salida["url"] = datos.url_firmada(p["s3_key"])
+        salida["url"] = datos.url_para_ver(p["s3_key"])
+        # Copia pequeña para las listas; si aún no existe, la grande (I50).
+        salida["miniatura"] = datos.url_para_ver(p.get("mini_key") or p["s3_key"])
     return salida
 
 

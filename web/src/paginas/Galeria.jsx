@@ -17,7 +17,9 @@ function ImagenFicha({ pieza, alFallar }) {
   const [an, al] = (pieza.aspecto || "1:1").split(":").map(Number);
   return (
     <div className="imagen-ficha" style={{ aspectRatio: `${an} / ${al}` }}>
-      {estado !== "lista" && (
+      {/* La miniatura se ve al momento, mientras llega la grande (I50). */}
+      {estado === "cargando" && pieza.miniatura !== pieza.url && <img className="imagen-ficha-previa" src={pieza.miniatura} alt="" />}
+      {estado !== "lista" && (estado === "error" || pieza.miniatura === pieza.url) && (
         <Stack align="center" justify="center" gap={6} className="imagen-ficha-aviso">
           {estado === "cargando" ? <Loader size="sm" /> : null}
           <Text size="sm" c="dimmed">{estado === "cargando" ? "Cargando la imagen..." : "No se ha podido cargar la imagen. Lo intento de nuevo..."}</Text>
@@ -151,7 +153,7 @@ export default function Galeria({ abrir }) {
               <Card key={i.activo_id} padding="xs" className="tarjeta-imagen">
                 <a href={`#/galeria/${i.activo_id}`} className="miniatura-enlace">
                   <div className="miniatura-con-estado">
-                    <Image src={i.url} alt={i.descripcion} radius="md" className="miniatura" onError={renovar} />
+                    <Image src={i.miniatura || i.url} loading="lazy" alt={i.descripcion} radius="md" className="miniatura" onError={renovar} />
                     <span className="chip-estado"><EstadoBadge estado={i.estado} size="sm" /></span>
                   </div>
                 </a>

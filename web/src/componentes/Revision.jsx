@@ -496,7 +496,7 @@ export function ImagenAnterior({ anterior }) {
     <Paper withBorder p="md" mb="md" className="peticion">
       <Group gap="md" wrap="nowrap" align="flex-start">
         <a href={`#/galeria/${p.activo_id}`} style={{ flexShrink: 0 }}>
-          <Image src={p.url} alt={`Imagen anterior: ${p.descripcion}`} w={120} radius="sm" />
+          <Image src={p.miniatura || p.url} alt={`Imagen anterior: ${p.descripcion}`} w={120} radius="sm" />
         </a>
         <div style={{ minWidth: 0 }}>
           <Text size="sm" fw={600}>{peticion ? `${quien} cambios en la imagen anterior` : "Sustituye a otra imagen"}</Text>
