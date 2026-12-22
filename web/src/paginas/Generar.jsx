@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { ClipboardList, Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
+import { ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, Undo2, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
@@ -98,15 +98,17 @@ function Cronometro({ inicio }) {
 export default function Generar({ desde = null }) {
   const { config, usuario, refrescarPendientes } = useApp();
   const cfg = config.imagen;
-  // El formulario se conserva en la pestaña al cambiar de página (I46).
-  const clave = `ventolera_generar_${usuario.usuario}`;
+  // El formulario se conserva en la pestaña al cambiar de página (I46). Cada imagen
+  // que se rehace tiene el suyo, para que su cliente no pase a una imagen nueva (I51).
+  const clave = `ventolera_generar_${usuario.usuario}${desde ? `_${desde}` : ""}`;
   const [guardado] = useState(() => JSON.parse(sessionStorage.getItem(clave) || "null"));
   const [origen, setOrigen] = useState(null);   // la imagen que se rehace y lo que pidieron
   const [errorOrigen, setErrorOrigen] = useState("");
-  const [form, setForm] = useState({
+  const enBlanco = {
     descripcion: "", estilo: cfg.estilo_defecto, aspecto: "1:1", cliente: "", encargo: "", semilla: 0, negativo: "", fidelidad: cfg.fidelidad_defecto,
-    diversidad: true, ...guardado?.form,
-  });
+    diversidad: true,
+  };
+  const [form, setForm] = useState({ ...enBlanco, ...guardado?.form });
   const [referencia, setReferencia] = useState(null);
   const [cuota, setCuota] = useState(null);
   // generando: hora de inicio (o 0); cuerpo: la petición que generó la última;
@@ -114,6 +116,7 @@ export default function Generar({ desde = null }) {
   const [{ ultima, cuerpo: cuerpoUltima, historial, generando, aspecto, conReferencia, error, bloqueo }, ponerResultado] = useResultado(`${usuario.usuario}/${desde || ""}`);
   const [completar, setCompletar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [previo, setPrevio] = useState(null);   // lo que había antes de "Empezar de cero"
   const zonaResultado = useRef(null);
 
   useEffect(() => {
@@ -121,15 +124,20 @@ export default function Generar({ desde = null }) {
   }, []);
 
   // Al volver, la última imagen puede haber cambiado de estado o estar borrada.
+  // Si ya se envió a revisión, ese trabajo está hecho y se empieza en blanco (I51).
   useEffect(() => {
-    if (ultima) renovarImagen(ultima.activo_id);
+    if (!ultima || generando) return;
+    const enviada = (p) => !desde && p && p.estado !== "borrador";
+    if (enviada(ultima)) vaciar();
+    else renovarImagen(ultima.activo_id).then((p) => enviada(p) && vaciar());
     // Solo al abrir la página.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    sessionStorage.setItem(clave, JSON.stringify({ form, desde: desde || null }));
-  }, [form, desde, clave]);
+    if (desde && !origen) return;   // aún no se han copiado los datos de la imagen
+    sessionStorage.setItem(clave, JSON.stringify({ form }));
+  }, [form, desde, origen, clave]);
 
   useEffect(() => {
     if (!desde) return;
@@ -137,7 +145,7 @@ export default function Generar({ desde = null }) {
       if (p.tipo !== "imagen") throw new Error("Esta pieza no es una imagen.");
       setOrigen({ pieza: p, peticion: ultimaPeticion(comentarios)?.comentario.texto || "" });
       // Al volver a la misma imagen se respeta lo que ya se había retocado.
-      if (guardado?.desde === desde) return;
+      if (guardado) return;
       setForm((f) => ({
         ...f, descripcion: p.descripcion, estilo: p.estilo, aspecto: p.aspecto, cliente: p.cliente || "",
         encargo: p.briefing || "", diversidad: p.diversidad ?? f.diversidad, semilla: 0, negativo: "",
@@ -152,6 +160,22 @@ export default function Generar({ desde = null }) {
     const nuevo = valor?.currentTarget ? valor.currentTarget.value : valor;
     setForm((f) => ({ ...f, [campo]: nuevo }));
   };
+  function vaciar() {
+    setForm(enBlanco);
+    setReferencia(null);
+    ponerResultado({ ultima: null, cuerpo: null, error: "", bloqueo: false });
+  }
+  function empezarDeCero() {
+    setPrevio({ form, referencia, ultima, cuerpo: cuerpoUltima });
+    vaciar();
+  }
+  function recuperar() {
+    setForm(previo.form);
+    setReferencia(previo.referencia);
+    ponerResultado({ ultima: previo.ultima, cuerpo: previo.cuerpo });
+    setPrevio(null);
+  }
+  const hayAlgo = Boolean(form.descripcion.trim() || form.cliente.trim() || form.encargo.trim() || form.negativo.trim() || referencia || ultima);
   const sinCupo = !config.simulado && cuota?.quedan === 0;
   const precio = formatoUsd(Object.values(cfg.modelos)[0].precio_imagen);
 
@@ -191,6 +215,7 @@ export default function Generar({ desde = null }) {
         ultima: u?.activo_id === id ? pieza : u,
         historial: h.map((x) => (x.activo_id === id ? pieza : x)),
       }));
+      return pieza;
     } catch (e) {
       if (e.estado === 404) quitarImagen(id);   // la han borrado desde su ficha
       // Si falla por otra cosa, se queda el hueco de la imagen; no hace falta avisar.
@@ -210,6 +235,7 @@ export default function Generar({ desde = null }) {
       if (encargo) await llamar(`api/piezas/${pieza.activo_id}/encargo`, { metodo: "PUT", cuerpo: encargo });
       const r = await llamar(`api/piezas/${pieza.activo_id}/estado`, { metodo: "POST", cuerpo: { accion: "enviar", estado: "borrador" } });
       ponerResultado({ ultima: r.pieza });
+      if (!desde) sessionStorage.removeItem(clave);   // la próxima empieza en blanco
       setCompletar(false);
       refrescarPendientes();
       avisar("Imagen enviada a revisión");
@@ -254,7 +280,14 @@ export default function Generar({ desde = null }) {
                 </Paper>
               )}
               <div>
-                <Text size="sm" fw={500} mb={6}>Ejemplos</Text>
+                <Group justify="space-between" mb={6} mih={26}>
+                  <Text size="sm" fw={500}>Ejemplos</Text>
+                  {!desde && !generando && (hayAlgo ? (
+                    <Button size="compact-sm" variant="subtle" leftSection={<Eraser size={14} />} onClick={empezarDeCero}>Empezar de cero</Button>
+                  ) : previo && (
+                    <Button size="compact-sm" variant="subtle" leftSection={<Undo2 size={14} />} onClick={recuperar}>Recuperar lo anterior</Button>
+                  ))}
+                </Group>
                 <Group gap="xs">
                   {Object.entries(EJEMPLOS).map(([nombre, texto]) => (
                     <Button key={nombre} size="compact-sm" variant="default" onClick={() => cambiar("descripcion")(texto)}>{nombre}</Button>
