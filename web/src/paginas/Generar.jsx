@@ -183,6 +183,16 @@ export default function Generar({ desde = null }) {
     || (Number(form.semilla) || 0) !== (cuerpoUltima?.semilla || 0);
   const tocaEnviar = !generando && ultima?.estado === "borrador" && !cambiado;
   const sinCupo = !config.simulado && cuota?.quedan === 0;
+
+  // Con el límite agotado se vuelve a preguntar cada minuto y al volver a la
+  // pestaña, para que los botones se activen solos a medianoche (I54).
+  useEffect(() => {
+    if (!sinCupo) return;
+    const mirar = () => llamar("api/imagenes/cuota").then(setCuota).catch(() => {});
+    const t = setInterval(mirar, 60000);
+    window.addEventListener("focus", mirar);
+    return () => { clearInterval(t); window.removeEventListener("focus", mirar); };
+  }, [sinCupo]);
   const precio = formatoUsd(Object.values(cfg.modelos)[0].precio_imagen);
 
   async function generar(anterior = null) {
@@ -412,8 +422,8 @@ export default function Generar({ desde = null }) {
             {/* Barra fija: el botón principal se ve siempre, aunque el formulario sea largo (I37). */}
             <div className="pie-generar">
               <Group justify="space-between" gap="sm" wrap="nowrap">
-                <Text size="xs" c="dimmed">
-                  {precio}, de 10 a 45 s
+                <Text size="xs" c={sinCupo ? "orange.9" : "dimmed"}>
+                  {sinCupo ? `Has usado las ${cuota.limite} imágenes de hoy. Podrás generar más a partir de medianoche.` : `${precio}, de 10 a 45 s`}
                   <br /><Anchor href="#/uso" size="xs">Pautas de uso</Anchor>
                 </Text>
                 <Button size="md" variant={tocaEnviar ? "default" : "filled"} className="boton-generar" style={{ flexShrink: 0 }} loading={Boolean(generando)} disabled={sinCupo} onClick={() => generar()}>
@@ -476,6 +486,11 @@ export default function Generar({ desde = null }) {
                     )}
                   />
                 </Group>
+                {sinCupo && ultima.estado === "borrador" && (
+                  <Text size="sm" c="dimmed">
+                    Hoy no puedes generar más. Puedes enviar esta imagen o preparar los cambios para mañana.
+                  </Text>
+                )}
                 <Accordion variant="contained">
                   <Accordion.Item value="prompt">
                     <Accordion.Control>Prompt enviado al modelo</Accordion.Control>
