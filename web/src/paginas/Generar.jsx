@@ -268,8 +268,8 @@ export default function Generar({ desde = null }) {
         {config.simulado ? (
           <Badge color="gray" variant="outline" leftSection={<FlaskConical size={12} />}>Modo simulado: sin Bedrock ni coste</Badge>
         ) : cuota && (
-          <Stack gap={4} w={220}>
-            <Text size="sm" c="dimmed">Hoy te quedan <b className="oscuro">{cuota.quedan} de {cuota.limite}</b> imágenes</Text>
+          <Stack gap={4} miw={220}>
+            <Text size="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>Hoy te quedan <b className="oscuro">{cuota.quedan} de {cuota.limite}</b> imágenes</Text>
             <Progress value={(100 * cuota.usadas) / cuota.limite} size="sm" />
           </Stack>
         )}
