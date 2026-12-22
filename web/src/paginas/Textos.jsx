@@ -724,7 +724,7 @@ function TextoAbierto({ id }) {
           </Tabs>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
-          <Encargo key={`${p.cliente}|${p.briefing}`} pieza={p} alCambiar={recargar} />
+          <Encargo key={`${p.cliente}|${p.briefing}`} pieza={p} sinGuardar={sinGuardar} alCambiar={recargar} />
           <Comentarios nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} alCambiar={recargar} />
         </Grid.Col>
       </Grid>

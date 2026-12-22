@@ -180,6 +180,10 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
   }
 
   const linea = lineaEstado(pieza);
+  // Un solo botón con relleno a la vez, el del siguiente paso (I53): con cambios sin
+  // guardar es el del editor, y en una imagen devuelta, generar la nueva.
+  const tocaRehacer = pieza.tipo === "imagen" && pieza.estado === "rechazado" && !pieza.sustituida && pieza.puede_borrar && puede("generar_imagen");
+  const relleno = tocaRehacer || sinGuardar === "texto" ? "default" : "filled";
   return (
     <Card mb="md">
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
@@ -194,7 +198,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
           <Text size="sm" fw={600} c={pieza.turno.le_toca ? "orange.9" : "dimmed"} ta="right">{frase}</Text>
           <Group gap="xs" justify="flex-end">
             {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
-            {pieza.tipo === "imagen" && pieza.estado === "rechazado" && !pieza.sustituida && pieza.puede_borrar && puede("generar_imagen") && (
+            {tocaRehacer && (
               <Button component="a" href={`#/generar/${pieza.activo_id}`} leftSection={<ImagePlus size={16} />}>
                 Generar otra con los cambios
               </Button>
@@ -213,7 +217,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
                 label={pieza.falta_para_enviar ? `Falta ${pieza.falta_para_enviar}` : "Antes acepta o descarta la propuesta de Claude"}
                 disabled={!pieza.falta_para_enviar && sinGuardar !== "propuesta"}
               >
-                <Button leftSection={<Send size={16} />} disabled={Boolean(pieza.falta_para_enviar) || sinGuardar === "propuesta"} loading={ocupado === "enviar"} onClick={enviar}>
+                <Button variant={relleno} leftSection={<Send size={16} />} disabled={Boolean(pieza.falta_para_enviar) || sinGuardar === "propuesta"} loading={ocupado === "enviar"} onClick={enviar}>
                   {sinGuardar === "texto" ? "Guardar y enviar a revisión" : "Enviar a revisión"}
                 </Button>
               </Tooltip>
@@ -227,7 +231,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
               </>
             )}
             {pieza.puede_descargar && (
-              <Button leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).catch((e) => setError(e))}>
+              <Button variant={relleno} leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).catch((e) => setError(e))}>
                 Descargar para publicar
               </Button>
             )}
@@ -273,7 +277,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
   );
 }
 
-export function Encargo({ pieza, alCambiar }) {
+export function Encargo({ pieza, alCambiar, sinGuardar }) {
   const { config } = useApp();
   const [editando, setEditando] = useState(false);
   const [cliente, setCliente] = useState(pieza.cliente || "");
@@ -309,7 +313,7 @@ export function Encargo({ pieza, alCambiar }) {
         {editable && !editando && (
           <Button
             size="xs"
-            variant={incompleta ? "filled" : "default"}
+            variant={incompleta && !sinGuardar ? "filled" : "default"}
             leftSection={vacio ? <Plus size={14} /> : <Pencil size={14} />}
             onClick={() => { setCliente(pieza.cliente || ""); setEncargo(pieza.briefing || ""); setEditando(true); }}
           >
