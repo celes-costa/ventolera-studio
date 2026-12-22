@@ -44,12 +44,14 @@ export async function descargarParaPublicar(pieza) {
 
 // Borrar (I35): solo autor o admin, y solo en borrador o con cambios pedidos.
 // La API vuelve a comprobarlo y responde 409 si la pieza ha cambiado.
-export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
+// disparador: para abrirlo desde otro sitio, por ejemplo un menú. Recibe la función
+// que abre la confirmación, o null si esta persona no puede borrar la pieza.
+export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   const { refrescarPendientes } = useApp();
   const [abierto, setAbierto] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState("");
-  if (!pieza.puede_borrar) return null;
+  if (!pieza.puede_borrar) return disparador ? disparador(null) : null;
   const que = pieza.tipo === "texto" ? "el texto, todas sus versiones y sus comentarios" : "la imagen y sus comentarios";
 
   async function borrar() {
@@ -72,11 +74,12 @@ export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
     }
   }
 
+  const abrir = () => { setError(""); setAbierto(true); };
   return (
     <>
-      <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={() => { setError(""); setAbierto(true); }}>
-        Borrar
-      </Button>
+      {disparador ? disparador(abrir) : (
+        <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={abrir}>Borrar</Button>
+      )}
       <Modal opened={abierto} onClose={() => setAbierto(false)} title={pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"} centered>
         <Text size="sm">Se borra {que}. No se puede deshacer.</Text>
         <Text size="sm" c="dimmed" mt="xs">En el registro de actividad queda constancia de quién la borró y cuándo, y su coste sigue contando en el gasto.</Text>
