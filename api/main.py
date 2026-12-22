@@ -292,7 +292,8 @@ class PeticionImagen(BaseModel):
     fidelidad: float = Field(default=imagenes.FIDELIDAD_DEFECTO, ge=0, le=1)
     cliente: str = Field(default="", max_length=60)
     encargo: str = Field(default="", max_length=revision.MAX_BRIEFING)
-    # Bloque 4 (I45, D33): si salen personas, pedir variedad de perfiles.
+    # Bloque 4 (I45, D33): si la descripción habla de personas, pedir variedad
+    # de perfiles. En una foto de producto no se añade (I48).
     diversidad: bool = True
 
 
@@ -343,11 +344,14 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
         if ref.bloqueado:
             _bloquear(usuario, ref, "referencia", coste_previo=entrada.coste_usd - ref.coste_usd,
                       descripcion=resumen)
+    diversidad = peticion.diversidad
+    if diversidad and not estilos.menciona_personas(peticion.descripcion):
+        diversidad = None   # marcada, pero no hace falta
     try:
         cuerpo = imagenes.construir_peticion(
             peticion.descripcion, peticion.estilo, peticion.aspecto, peticion.semilla,
             peticion.negativo, modelo=modelo, referencia=referencia,
-            fidelidad=peticion.fidelidad, diversidad=peticion.diversidad)
+            fidelidad=peticion.fidelidad, diversidad=bool(diversidad))
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -381,7 +385,7 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
         usuario, resultado, descripcion=peticion.descripcion, estilo=peticion.estilo,
         aspecto=peticion.aspecto, modelo_nombre=nombre_modelo,
         semilla_aleatoria=peticion.semilla == 0, cliente=peticion.cliente,
-        briefing=peticion.encargo, diversidad=peticion.diversidad,
+        briefing=peticion.encargo, diversidad=diversidad,
         coste_moderacion_usd=round(entrada.coste_usd + salida.coste_usd, 6))
     return {"pieza": vista.pieza(activo, usuario), "cuota": _cuota(usuario)}
 

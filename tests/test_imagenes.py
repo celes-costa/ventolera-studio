@@ -140,3 +140,21 @@ def test_marca_de_ia_en_los_metadatos():
     Image.new("RGB", (8, 8)).save(buffer, format="PNG")
     marcado = imagenes.marcar_como_ia(buffer.getvalue(), "Stability Control Structure")
     assert "Generado con IA" in Image.open(io.BytesIO(marcado)).text["Comment"]
+
+
+@pytest.mark.parametrize("descripcion,esperado", [
+    ("Zapatillas blancas de lona, lisas, sobre un banco de madera en un parque", False),
+    ("Botella de horchata artesanal sobre una mesa de madera clara", False),
+    ("Zapatillas en un parque, sin gente", False),
+    ("Bolso en una mesa, sin personas ni manos", False),
+    ("Un modelo de zapatilla nuevo sobre fondo blanco", False),
+    ("Zapatos cómodos al pie de un árbol", False),
+    ("Grupo de amigos brindando con horchata en una terraza", True),
+    ("Una persona corriendo", True),
+    ("Niña con abrigo rojo", True),
+    ("Una modelo con zapatillas blancas", True),
+    ("Médica sonriendo en su consulta", True),
+    ("A woman walking her dog", True),
+])
+def test_menciona_personas(descripcion, esperado):
+    assert estilos.menciona_personas(descripcion) is esperado

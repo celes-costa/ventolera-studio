@@ -327,3 +327,19 @@ def test_costes_solo_para_quien_puede_verlos(cliente, almacen, monkeypatch):
     r = cliente.get("/api/costes", headers=cab).json()
     assert r["mes"] == "2026-12" and r["total_usd"] == 0.14
     assert cliente.get("/api/costes?mes=2027-01", headers=cab).status_code == 400
+
+
+def test_la_variedad_no_se_pide_en_una_foto_de_producto(cliente, almacen, monkeypatch):
+    # I48: con la casilla marcada salía una persona en una foto de zapatillas.
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+    guardado = {}
+
+    def guardar(usuario, resultado, **campos):
+        guardado.update(campos, prompt=resultado.prompt)
+        raise main.HTTPException(status_code=418)
+
+    monkeypatch.setattr(main.datos, "guardar_imagen", guardar)
+    cliente.post("/api/imagenes", headers=_token(cliente, DISENADORA),
+                 json={"descripcion": "Zapatillas sobre un banco, sin gente", "diversidad": True})
+    assert main.estilos.MITIGACION_DIVERSIDAD not in guardado["prompt"]
+    assert guardado["diversidad"] is None
