@@ -235,7 +235,7 @@ export default function Generar({ desde = null }) {
               </div>
               <Checkbox
                 label="Si salen personas, pedir variedad de género, edad y origen"
-                description="Recomendado: sin esto el modelo dibuja casi siempre al mismo perfil (lo explica Uso responsable)."
+                description="Solo se aplica si la descripción habla de personas. Sin esto, el modelo dibuja casi siempre al mismo perfil."
                 checked={form.diversidad}
                 onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
               />

@@ -170,7 +170,8 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         "modelo_nombre": modelo_nombre,
         "semilla": resultado.semilla,
         "semilla_aleatoria": semilla_aleatoria,
-        "diversidad": bool(diversidad),
+        # None: se pidió, pero la descripción no habla de personas (I48).
+        "diversidad": None if diversidad is None else bool(diversidad),
         "segundos": resultado.segundos,
         "coste_usd": resultado.coste_usd,
         "s3_key": s3_key,

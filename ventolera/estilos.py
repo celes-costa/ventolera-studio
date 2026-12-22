@@ -11,6 +11,10 @@ como la escribe; comparar resultados en español y en inglés es una de las
 pruebas pendientes (ver ITERACIONES.md).
 """
 
+import re
+
+from ventolera.moderacion import normalizar
+
 ESTILOS = {
     "ninguno": {
         "nombre": "Sin estilo",
@@ -62,6 +66,33 @@ ESTILO_DEFECTO = "realismo"
 # cuando se quiere que las personas no salgan siempre con el mismo perfil. La
 # prueba de sesgo (scripts/prueba_sesgo.py) compara el resultado con y sin ella.
 MITIGACION_DIVERSIDAD = "inclusive casting, varied gender, age and ethnicity"
+
+# La indicación habla de personas, así que en una foto de producto hace que
+# aparezca alguien que nadie ha pedido (I48). Por eso la app solo la añade si la
+# descripción menciona a personas. Las palabras van sin tildes.
+_PERSONAS = r"""(?<![\w-])(?:
+    personas?|gente|human[oa]s?|publico|multitud|equipo|grupo\ de|
+    hombres?|mujer(?:es)?|chic[oa]s?|senor(?:a|es|as)?|jovenes|adolescentes?|ancian[oa]s?|
+    adult[oa]s?|nin[oa]s?|bebes?|abuel[oa]s?|madres?|padres?|hij[oa]s?|herman[oa]s?|
+    familias?|parejas?|novi[oa]s?|amig[oa]s?|vecin[oa]s?|
+    client[ea]s?|modelos?(?!\ de\b)|influencers?|deportistas?|corredor(?:a|es|as)?|ciclistas?|
+    turistas?|trabajador(?:a|es|as)?|emplead[oa]s?|artesan[oa]s?|camarer[oa]s?|cociner[oa]s?|chefs?|
+    medic[oa]s?|enfermer[oa]s?|profesor(?:a|es|as)?|estudiantes?|alumn[oa]s?|ingenier[oa]s?|
+    ejecutiv[oa]s?|directiv[oa]s?|bailarin(?:a|es|as)?|musicos?|cantantes?|agricultor(?:a|es|as)?|
+    retratos?|rostros?|manos|piernas|sonriendo|sonrientes?|
+    people|person|man|men|wom[ae]n|child(?:ren)?|kids?|family|friends?|couple|portrait
+)(?![\w-])"""
+_CON_PERSONAS = re.compile(_PERSONAS, re.VERBOSE)
+# "sin gente", "sin personas ni manos": se quitan antes de buscar.
+_SIN_PERSONAS = re.compile(
+    rf"\b(?:sin|ni|without|no)\s+(?:ningun[oa]?\s+)?{_PERSONAS}", re.VERBOSE)
+
+
+def menciona_personas(descripcion):
+    """True si la descripción pide personas. Es una lista de palabras: puede
+    escaparse algún oficio poco habitual."""
+    texto = _SIN_PERSONAS.sub(" ", normalizar(descripcion))
+    return _CON_PERSONAS.search(texto) is not None
 
 
 def prompt_final(descripcion, estilo_id, diversidad=False):
