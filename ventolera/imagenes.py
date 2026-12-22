@@ -56,6 +56,17 @@ LIENZOS = {
 INFLUENCIA_LIENZO = 0.1
 FIDELIDAD_DEFECTO = 0.5     # parecido al estilo de la referencia (0 a 1)
 MAX_PIXELES_REFERENCIA = 1024 * 1024   # la API admite 9,4 Mpx; más no aporta
+LADO_MINIATURA = 640        # sobra para las tarjetas de la galería (I50)
+
+
+def miniatura(png):
+    """Copia pequeña en WebP para las listas. El PNG original no se toca."""
+    with Image.open(io.BytesIO(png)) as original:
+        copia = original.convert("RGB")
+    copia.thumbnail((LADO_MINIATURA, LADO_MINIATURA))
+    salida = io.BytesIO()
+    copia.save(salida, format="WEBP", quality=80)
+    return salida.getvalue()
 
 
 class ImagenFiltrada(Exception):

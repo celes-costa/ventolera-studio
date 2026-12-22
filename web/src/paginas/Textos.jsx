@@ -10,11 +10,11 @@ import {
   RefreshCcw, RotateCcw, Save, Search, Send, Shuffle, SlidersHorizontal, SpellCheck, TriangleAlert, Undo2, X,
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
-import { avisar, Cargando, useApp, useDatos } from "../contexto.jsx";
+import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
-import { ir, marcarCambiosSinGuardar } from "../ruta.js";
-import { ESTADOS, fechaLocal, formatoSegundos, formatoUsd, ordenPendientes } from "../util.js";
+import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
+import { coincide, ESTADOS, fechaLocal, formatoSegundos, formatoUsd, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
 const MOSTRAR_OTROS = 6;
@@ -24,19 +24,23 @@ const MOSTRAR_OTROS = 6;
 function NuevoTexto({ abierto, alCerrar }) {
   const { config } = useApp();
   const [campos, setCampos] = useState({ titulo: "", cliente: "", texto: "", marcas: [], encargo: "" });
+  const [marcaEscrita, setMarcaEscrita] = useState("");   // en la caja, sin pulsar Intro
   const [error, setError] = useState("");
   const [creando, setCreando] = useState(false);
   const poner = (campo) => (e) => setCampos({ ...campos, [campo]: e?.currentTarget ? e.currentTarget.value : e });
+  useSinGuardar("nuevo", Boolean(campos.titulo.trim() || campos.texto.trim() || campos.encargo.trim()));
   const completo = campos.titulo.trim() && campos.cliente.trim() && campos.texto.trim();
 
   async function crear() {
     setCreando(true);
     setError("");
     try {
-      const { pieza } = await llamar("api/textos", { metodo: "POST", cuerpo: campos });
+      const { pieza } = await llamar("api/textos", { metodo: "POST", cuerpo: { ...campos, marcas: marcaEscrita.trim() ? [...campos.marcas, marcaEscrita.trim()] : campos.marcas } });
       avisar("Texto creado como v1");
+      setMarcaEscrita("");
       setCampos({ titulo: "", cliente: "", texto: "", marcas: [], encargo: "" });
       alCerrar();
+      olvidarCambiosSinGuardar();
       ir(`#/textos/${pieza.activo_id}`);
     } catch (e) {
       setError(e.message);
@@ -56,37 +60,39 @@ function NuevoTexto({ abierto, alCerrar }) {
         <TagsInput
           label="Marcas y nombres que no se pueden perder"
           description="Si una propuesta de Claude los quita, te aviso. El cliente ya se comprueba solo."
-          placeholder="Escribe y pulsa Intro"
+          placeholder={campos.marcas.length ? "Añade otro" : "Escribe y pulsa Intro"}
           maxTags={20}
           value={campos.marcas}
+          searchValue={marcaEscrita}
+          onSearchChange={setMarcaEscrita}
           onChange={poner("marcas")}
         />
-        <Textarea label="Qué pidió el cliente (opcional)" description={config.revision.ayuda_encargo} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
+        <Textarea label="Qué pidió el cliente" description={`${config.revision.ayuda_encargo} Hace falta para enviarlo a revisión, pero puedes escribirlo después.`} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
           <Button variant="subtle" onClick={alCerrar}>Cancelar</Button>
-          <Button leftSection={<FilePlus2 size={16} />} disabled={!completo} loading={creando} onClick={crear}>Crear texto</Button>
+          <Button leftSection={<FilePlus2 size={16} />} disabled={!completo} loading={creando} onMouseDown={(e) => e.preventDefault()} onClick={crear}>Crear texto</Button>
         </Group>
       </Stack>
     </Modal>
   );
 }
 
-function Lista() {
+function Lista({ nuevo = false }) {
   const { puede } = useApp();
-  const { datos, error } = useDatos("api/piezas");
-  const [busqueda, setBusqueda] = useState("");
-  const [estados, setEstados] = useState([]);
+  const { datos, error, recargar } = useDatos("api/piezas");
+  useListaAlDia(datos?.piezas, recargar);
+  const [busqueda, setBusqueda] = useRecordado("textos.busqueda", "");
+  const [estados, setEstados] = useRecordado("textos.estados", []);
   const [verTodos, setVerTodos] = useState(false);
-  const [creando, setCreando] = useState(false);
+  const [creando, setCreando] = useState(nuevo && puede("editar_texto"));   // #/textos/nuevo, desde Inicio
 
   const lista = useMemo(() => (datos ? datos.piezas.filter((p) => p.tipo === "texto") : []), [datos]);
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;
 
-  const texto = busqueda.trim().toLowerCase();
   const filtrados = lista.filter(
-    (t) => (!texto || `${t.titulo} ${t.cliente || ""}`.toLowerCase().includes(texto)) && (!estados.length || estados.includes(t.estado)),
+    (t) => coincide(busqueda, t.titulo, t.cliente) && (!estados.length || estados.includes(t.estado)),
   );
   const pendientes = ordenPendientes(filtrados.filter((t) => t.me_toca));
   const orden = { rechazado: 0, en_revision: 1, borrador: 2, aprobado: 3 };
@@ -191,7 +197,7 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
   );
 }
 
-function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, alCambiarBorrador, alPerder, acciones }) {
+function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, alCambiarAjustes, alCambiarBorrador, alPerder, acciones }) {
   const { config, refrescarPendientes } = useApp();
   // Con cambios pedidos, el botón principal guarda, resuelve la petición y reenvía (I42).
   const devuelta = pieza.estado === "rechazado";
@@ -200,7 +206,15 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
   const v = pieza.version_actual;
   const original = pieza.texto_actual;
   const [texto, setTexto] = useState(original);
-  const [tono, setTono] = useState("");
+  // Tono y nombres protegidos: se guardan con el texto (I49). borradorAjustes es lo
+  // que se está cambiando; null si no hay nada por guardar.
+  const [borradorAjustes, setBorradorAjustes] = useState(null);
+  const [nombreEscrito, setNombreEscrito] = useState("");   // en la caja, sin pulsar Intro
+  const [ajustesAbiertos, setAjustesAbiertos] = useState(false);
+  const [guardandoAjustes, setGuardandoAjustes] = useState(false);
+  const { tono, marcas } = borradorAjustes || { tono: pieza.tono || "", marcas: pieza.marcas || [] };
+  const marcasPorGuardar = nombreEscrito.trim() ? [...new Set([...marcas, nombreEscrito.trim().slice(0, 60)])] : marcas;
+  const ajustesCambiados = Boolean(borradorAjustes || nombreEscrito.trim()) && (tono !== (pieza.tono || "") || marcasPorGuardar.join("\n") !== (pieza.marcas || []).join("\n"));
   const [pidiendo, setPidiendo] = useState("");
   const [propuesta, setPropuesta] = useState(null);
   const [error, setError] = useState("");
@@ -237,10 +251,8 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
 
   // Avisar antes de salir si hay algo que se perdería: texto sin guardar o
   // una propuesta de Claude sin aceptar (que ya se ha pagado).
-  useEffect(() => {
-    marcarCambiosSinGuardar(cambiado || Boolean(propuesta));
-  }, [cambiado, propuesta]);
-  useEffect(() => () => marcarCambiosSinGuardar(false), []);
+  useSinGuardar("editor", cambiado || Boolean(propuesta));
+  useSinGuardar("ajustes", ajustesCambiados);
 
   // Copia del texto sin guardar en el navegador (I33): si la sesión caduca a
   // mitad de trabajo, al volver a entrar se recupera.
@@ -271,10 +283,33 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     }
   }
 
+  async function guardarAjustes() {
+    const r = await llamar(`api/textos/${pieza.activo_id}/ajustes`, { metodo: "PUT", cuerpo: { tono, marcas: marcasPorGuardar } });
+    alCambiarAjustes({ tono: r.pieza.tono, marcas: r.pieza.marcas });
+    setBorradorAjustes(null);
+    setNombreEscrito("");
+  }
+
+  async function pulsarGuardarAjustes() {
+    setGuardandoAjustes(true);
+    setError("");
+    try {
+      await guardarAjustes();
+      setAjustesAbiertos(false);
+      avisar("Tono y nombres guardados");
+    } catch (e) {
+      setAjustesAbiertos(false);
+      setError(e.message);
+    } finally {
+      setGuardandoAjustes(false);
+    }
+  }
+
   async function pedir(op) {
     setPidiendo(op);
     setError("");
     try {
+      if (ajustesCambiados) await guardarAjustes();   // Claude y sus avisos usan lo último escrito
       const r = await llamar(`api/textos/${pieza.activo_id}/claude`, {
         metodo: "POST",
         cuerpo: { texto, operacion: op, tono, base_version: v },
@@ -397,21 +432,36 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
           <Tooltip label={`Claude escribe una propuesta sobre lo que hay en el editor y tú decides si se queda. Modelo: ${modelos}. Cada propuesta cuesta ${coste}.`}>
             <Text fw={600} size="sm">Mejorar con Claude</Text>
           </Tooltip>
-          <Popover width={300} position="bottom-end" shadow="md">
+          <Popover width={340} position="bottom-end" shadow="md" opened={ajustesAbiertos} onChange={setAjustesAbiertos} trapFocus>
             <Popover.Target>
-              <Button size="compact-sm" variant="subtle" leftSection={<SlidersHorizontal size={14} />}>
-                {tono ? `Tono: ${tono.length > 22 ? `${tono.slice(0, 22)}…` : tono}` : "Tono de marca"}
+              <Button size="compact-sm" variant="subtle" leftSection={<SlidersHorizontal size={14} />} onClick={() => setAjustesAbiertos((a) => !a)}>
+                {ajustesCambiados ? "Tono y nombres (sin guardar)" : tono ? `Tono: ${tono.length > 22 ? `${tono.slice(0, 22)}…` : tono}` : "Tono y nombres"}
               </Button>
             </Popover.Target>
             <Popover.Dropdown>
               <TextInput
                 label="Tono de marca (opcional)"
                 description="Claude lo tiene en cuenta en todas las propuestas de este texto."
-                placeholder="Por ejemplo: cercano, tuteo, sin tecnicismos"
+                placeholder="Por ejemplo: cercano y de tú"
                 maxLength={200}
                 value={tono}
-                onChange={(e) => setTono(e.currentTarget.value)}
+                onChange={(e) => setBorradorAjustes({ tono: e.currentTarget.value, marcas })}
               />
+              <TagsInput
+                label="Marcas y nombres que no se pueden perder"
+                description="Si una propuesta los quita, te aviso. El cliente ya se comprueba solo."
+                placeholder={marcas.length ? "Añade otro" : "Escribe y pulsa Intro"}
+                maxTags={20}
+                mt="sm"
+                value={marcas}
+                searchValue={nombreEscrito}
+                onSearchChange={setNombreEscrito}
+                onChange={(m) => setBorradorAjustes({ tono, marcas: m.map((x) => x.slice(0, 60)) })}
+              />
+              <Group justify="flex-end" mt="sm">
+                {/* Sin preventDefault, la caja pierde el foco al pulsar, la etiqueta nueva mueve el botón y el clic se pierde. */}
+                <Button size="xs" disabled={!ajustesCambiados} loading={guardandoAjustes} onMouseDown={(e) => e.preventDefault()} onClick={pulsarGuardarAjustes}>Guardar</Button>
+              </Group>
             </Popover.Dropdown>
           </Popover>
         </Group>
@@ -589,6 +639,7 @@ function TextoAbierto({ id }) {
   const [pestana, setPestana] = useState("texto");
   const [conflicto, setConflicto] = useState(null);
   const [sinGuardar, setSinGuardar] = useState("");
+  const [nota, setNota] = useState("");   // caja de comentarios, compartida con la petición de cambios
   const acciones = useRef(null);      // guardar y enviar, lo pone el editor
   const borrador = useRef("");        // lo escrito y no guardado
   const alPerder = (textoUsuario) => setConflicto((c) => (!c || c === textoUsuario ? textoUsuario : `${c}\n\n${textoUsuario}`));
@@ -604,10 +655,14 @@ function TextoAbierto({ id }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editable]);
 
+  // Se vuelve a la página desde la que se abrió (I49).
+  const vuelta = volverA("#/textos");
+  const textoVuelta = vuelta === "#/" || vuelta === "#/inicio" ? "Volver a Inicio" : vuelta === "#/tablero" ? "Volver al Tablero" : vuelta === "#/textos" ? "Volver a la lista" : "Volver";
+
   if (error) {
     return (
       <>
-        <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href="#/textos" mb="md">Volver a la lista</Button>
+        <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href={vuelta} mb="md">{textoVuelta}</Button>
         <Alert color="red">{error}</Alert>
       </>
     );
@@ -627,8 +682,8 @@ function TextoAbierto({ id }) {
 
   return (
     <>
-      <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href="#/textos" mb="sm" px={6}>Volver a la lista</Button>
-      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir("#/textos")} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
+      <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href={vuelta} mb="sm" px={6}>{textoVuelta}</Button>
+      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir(vuelta)} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 7 }}>
           {conflicto !== null && (
@@ -643,6 +698,9 @@ function TextoAbierto({ id }) {
             </Alert>
           )}
           <PeticionCambios pieza={p} hilo={datos.comentarios} alCambiar={recargar} />
+          {editable && p.estado === "aprobado" && (
+            <Alert color="yellow" mb="md" icon={<TriangleAlert size={18} />}>Este texto está aprobado. Si guardas una versión nueva, deja de estarlo: no se podrá descargar hasta que se revise otra vez.</Alert>
+          )}
           <Tabs value={pestana} onChange={setPestana}>
             <Tabs.List mb="md">
               <Tabs.Tab value="texto" leftSection={editable ? <PenLine size={16} /> : <FileText size={16} />}>{editable ? "Editar" : "Texto"}</Tabs.Tab>
@@ -650,7 +708,7 @@ function TextoAbierto({ id }) {
             </Tabs.List>
             <Tabs.Panel value="texto">
               {editable ? (
-                <Editor key={p.activo_id} pieza={p} avisos={datos.avisos} alPerder={alPerder} acciones={acciones} alCambiarBorrador={(tipo, texto) => { setSinGuardar(tipo); borrador.current = texto; }} alGuardar={alGuardar} setConflicto={conConflicto} peticion={ultimaPeticion(datos.comentarios)} />
+                <Editor key={p.activo_id} pieza={p} avisos={datos.avisos} alPerder={alPerder} alCambiarAjustes={(cambio) => setDatos((d) => ({ ...d, pieza: { ...d.pieza, ...cambio } }))} acciones={acciones} alCambiarBorrador={(tipo, texto) => { setSinGuardar(tipo); borrador.current = texto; }} alGuardar={alGuardar} setConflicto={conConflicto} peticion={ultimaPeticion(datos.comentarios)} />
               ) : (
                 <Card padding="lg">
                   {p.estado === "en_revision" && <Text size="xs" c="dimmed" mb="xs">En revisión: nadie lo edita hasta que haya una decisión.</Text>}
@@ -667,7 +725,7 @@ function TextoAbierto({ id }) {
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Encargo key={`${p.cliente}|${p.briefing}`} pieza={p} alCambiar={recargar} />
-          <Comentarios pieza={p} hilo={datos.comentarios} alCambiar={recargar} />
+          <Comentarios nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} alCambiar={recargar} />
         </Grid.Col>
       </Grid>
     </>
@@ -675,5 +733,6 @@ function TextoAbierto({ id }) {
 }
 
 export default function Textos({ abierto }) {
+  if (abierto === "nuevo") return <Lista nuevo />;
   return abierto ? <TextoAbierto key={abierto} id={abierto} /> : <Lista />;
 }

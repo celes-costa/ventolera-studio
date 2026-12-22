@@ -4,9 +4,9 @@ import { useMediaQuery } from "@mantine/hooks";
 import { Expand, Filter, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador, EstadoBadge } from "../componentes/Pieza.jsx";
-import { CabeceraPieza, Comentarios, Encargo, PeticionCambios } from "../componentes/Revision.jsx";
-import { ir } from "../ruta.js";
-import { ESTADOS, fechaLocal, formatoUsd, nombrePila } from "../util.js";
+import { CabeceraPieza, Comentarios, Encargo, ImagenAnterior, PeticionCambios } from "../componentes/Revision.jsx";
+import { ir, useRecordado, volverA } from "../ruta.js";
+import { coincide, ESTADOS, fechaLocal, formatoUsd, nombrePila } from "../util.js";
 
 const POR_PAGINA = 12;
 
@@ -17,7 +17,9 @@ function ImagenFicha({ pieza, alFallar }) {
   const [an, al] = (pieza.aspecto || "1:1").split(":").map(Number);
   return (
     <div className="imagen-ficha" style={{ aspectRatio: `${an} / ${al}` }}>
-      {estado !== "lista" && (
+      {/* La miniatura se ve al momento, mientras llega la grande (I50). */}
+      {estado === "cargando" && pieza.miniatura !== pieza.url && <img className="imagen-ficha-previa" src={pieza.miniatura} alt="" />}
+      {estado !== "lista" && (estado === "error" || pieza.miniatura === pieza.url) && (
         <Stack align="center" justify="center" gap={6} className="imagen-ficha-aviso">
           {estado === "cargando" ? <Loader size="sm" /> : null}
           <Text size="sm" c="dimmed">{estado === "cargando" ? "Cargando la imagen..." : "No se ha podido cargar la imagen. Lo intento de nuevo..."}</Text>
@@ -39,6 +41,7 @@ function Ficha({ id, alCambiar, alBorrar }) {
   const { config } = useApp();
   const { datos, error, recargar } = useDatos(`api/piezas/${id}`);
   const renovar = useRenovarImagenes(recargar);
+  const [nota, setNota] = useState("");
   const cambiar = () => {
     recargar();
     alCambiar();
@@ -48,7 +51,7 @@ function Ficha({ id, alCambiar, alBorrar }) {
   const p = datos.pieza;
   return (
     <>
-      <CabeceraPieza pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} alBorrar={alBorrar} />
+      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} alBorrar={alBorrar} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 6 }}>
           <ImagenFicha pieza={p} alFallar={renovar} />
@@ -75,9 +78,10 @@ function Ficha({ id, alCambiar, alBorrar }) {
           </Accordion>
         </Grid.Col>
         <Grid.Col span={{ base: 12, md: 6 }}>
+          {datos.anterior && <ImagenAnterior anterior={datos.anterior} />}
           <PeticionCambios pieza={p} hilo={datos.comentarios} alCambiar={cambiar} />
           <Encargo key={`${p.cliente}|${p.briefing}`} pieza={p} alCambiar={cambiar} />
-          <Comentarios pieza={p} hilo={datos.comentarios} alCambiar={cambiar} />
+          <Comentarios nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} alCambiar={cambiar} />
         </Grid.Col>
       </Grid>
     </>
@@ -88,21 +92,20 @@ export default function Galeria({ abrir }) {
   const { config } = useApp();
   const { datos, error, recargar } = useDatos("api/piezas");
   const renovar = useRenovarImagenes(recargar);
-  const [busqueda, setBusqueda] = useState("");
-  const [estados, setEstados] = useState([]);
-  const [autores, setAutores] = useState([]);
-  const [estilos, setEstilos] = useState([]);
-  const [pagina, setPagina] = useState(1);
+  const [busqueda, setBusqueda] = useRecordado("galeria.busqueda", "");
+  const [estados, setEstados] = useRecordado("galeria.estados", []);
+  const [autores, setAutores] = useRecordado("galeria.autores", []);
+  const [estilos, setEstilos] = useRecordado("galeria.estilos", []);
+  const [pagina, setPagina] = useRecordado("galeria.pagina", 1);
   const movil = useMediaQuery("(max-width: 48em)");
 
   const imagenes = useMemo(() => (datos ? datos.piezas.filter((p) => p.tipo === "imagen") : []), [datos]);
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;
 
-  const texto = busqueda.trim().toLowerCase();
   const filtradas = imagenes.filter(
     (i) =>
-      (!texto || `${i.cliente || ""} ${i.descripcion}`.toLowerCase().includes(texto)) &&
+      coincide(busqueda, i.cliente, i.descripcion) &&
       (!estados.length || estados.includes(i.estado)) &&
       (!autores.length || autores.includes(i.autor_nombre)) &&
       (!estilos.length || estilos.includes(i.estilo)),
@@ -112,6 +115,8 @@ export default function Galeria({ abrir }) {
   const visibles = filtradas.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA);
   const cuenta = Object.fromEntries(Object.keys(ESTADOS).map((e) => [e, imagenes.filter((i) => i.estado === e).length]));
   const n = imagenes.length;
+  // Al cerrar la ficha se vuelve a donde se abrió: Inicio, Tablero, Generar o la Galería.
+  const cerrar = () => ir(volverA("#/galeria"));
 
   return (
     <>
@@ -148,7 +153,7 @@ export default function Galeria({ abrir }) {
               <Card key={i.activo_id} padding="xs" className="tarjeta-imagen">
                 <a href={`#/galeria/${i.activo_id}`} className="miniatura-enlace">
                   <div className="miniatura-con-estado">
-                    <Image src={i.url} alt={i.descripcion} radius="md" className="miniatura" onError={renovar} />
+                    <Image src={i.miniatura || i.url} loading="lazy" alt={i.descripcion} radius="md" className="miniatura" onError={renovar} />
                     <span className="chip-estado"><EstadoBadge estado={i.estado} size="sm" /></span>
                   </div>
                 </a>
@@ -163,11 +168,11 @@ export default function Galeria({ abrir }) {
               </Card>
             ))}
           </SimpleGrid>
-          {paginas > 1 && <Group justify="center" mt="lg"><Pagination total={paginas} value={actual} onChange={setPagina} /></Group>}
+          {paginas > 1 && <Group justify="center" mt="lg"><Pagination total={paginas} value={actual} onChange={setPagina} getControlProps={(c) => ({ "aria-label": c === "previous" ? "Página anterior" : "Página siguiente" })} /></Group>}
         </>
       )}
-      <Modal opened={Boolean(abrir)} onClose={() => ir("#/galeria")} size="90rem" fullScreen={movil} title="Ficha de la imagen" padding="lg">
-        {abrir && <Ficha id={abrir} alCambiar={recargar} alBorrar={() => { ir("#/galeria"); recargar(); }} />}
+      <Modal opened={Boolean(abrir)} onClose={cerrar} size="90rem" fullScreen={movil} title="Ficha de la imagen" padding="lg">
+        {abrir && <Ficha key={abrir} id={abrir} alCambiar={recargar} alBorrar={() => { cerrar(); recargar(); }} />}
       </Modal>
     </>
   );

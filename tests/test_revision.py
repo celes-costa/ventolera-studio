@@ -104,7 +104,9 @@ def test_acciones_posibles_por_rol_y_estado():
     assert revision.acciones_posibles(pieza("en_revision"), USUARIOS["redactor"]) == ["retirar"]
     assert revision.acciones_posibles(pieza("en_revision"), USUARIOS["aprobador"]) == [
         "aprobar", "pedir_cambios"]
-    assert revision.acciones_posibles(pieza("aprobado"), USUARIOS["aprobador"]) == []
+    assert revision.acciones_posibles(pieza("aprobado"), USUARIOS["aprobador"]) == [
+        "deshacer_aprobacion"]
+    assert revision.acciones_posibles(pieza("aprobado"), USUARIOS["disenador"]) == []
 
 
 def test_editar_vuelve_a_borrador_y_en_revision_no_se_edita():
@@ -125,3 +127,25 @@ def test_quien_resuelve_un_comentario():
     assert revision.puede_resolver(comentario, pieza(), USUARIOS["aprobador"])
     assert revision.puede_resolver(comentario, pieza(), USUARIOS["redactor"])   # autor
     assert not revision.puede_resolver(comentario, pieza(), USUARIOS["disenador"])
+
+
+# --- Mejoras de usabilidad (I49) ---------------------------------------------------
+
+def test_deshacer_la_aprobacion_solo_el_aprobador():
+    aprobada = pieza("aprobado")
+    revision.comprobar(aprobada, USUARIOS["aprobador"], "deshacer_aprobacion")
+    with pytest.raises(PermisoDenegado):
+        revision.comprobar(aprobada, USUARIOS["redactor"], "deshacer_aprobacion")
+    with pytest.raises(revision.ErrorRevision):
+        revision.comprobar(pieza("borrador"), USUARIOS["aprobador"], "deshacer_aprobacion")
+
+
+def test_una_imagen_sustituida_deja_de_estar_pendiente():
+    devuelta = {**pieza("rechazado"), "tipo": "imagen"}
+    autor = USUARIOS[devuelta["autor"]]
+    assert revision.me_toca(devuelta, autor)
+    assert revision.puede_sustituir(devuelta, autor)
+    sustituida = {**devuelta, "sustituida_por": "otra"}
+    assert not revision.me_toca(sustituida, autor)
+    assert revision.a_quien_le_toca(sustituida) == "Sustituida por otra imagen"
+    assert not revision.puede_sustituir(devuelta, USUARIOS["aprobador"])

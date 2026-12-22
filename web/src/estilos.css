@@ -447,6 +447,50 @@ body {
   inset: 0;
 }
 
+.imagen-ficha .imagen-ficha-previa {
+  position: absolute;
+  inset: 0;
+}
+
+/* Resultado de Generar (I50). La altura se limita para que "Enviar a revisión"
+   se vea sin bajar la página también en un portátil. */
+.zona-resultado { scroll-margin-top: 88px; }
+.imagen-resultado,
+.generando { --alto-resultado: max(260px, calc(100dvh - 260px)); }
+.imagen-resultado {
+  width: auto;
+  max-width: 100%;
+  max-height: var(--alto-resultado);
+  margin-inline: auto;
+  animation: aparecer 0.5s ease-out;
+}
+.generando {
+  width: min(100%, calc(var(--alto-resultado) * var(--proporcion)));
+  display: grid;
+  place-items: center;
+  background: #eef1f4;
+  border-radius: var(--mantine-radius-md);
+  color: #0b2540;
+}
+.generando svg { width: min(96px, 40%); }
+.generando path {
+  stroke-dasharray: 1 1.2;
+  animation: viento 2.4s ease-in-out infinite;
+}
+.generando path:nth-child(2) { animation-delay: 0.25s; }
+.generando path:nth-child(3) { animation-delay: 0.5s; }
+@keyframes viento {
+  0% { stroke-dashoffset: 1.1; }
+  45%, 60% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: -1.1; }
+}
+@keyframes aparecer {
+  from { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .generando path, .imagen-resultado { animation: none; }
+}
+
 /* Petición de cambios junto al contenido (I39) */
 .peticion { border-left: 3px solid #f59f00 !important; }
 .peticion-cita {

@@ -83,7 +83,7 @@ export function FilaPieza({ pieza, mostrarTipo = false }) {
       {mostrarTipo && (
         // Miniatura para las imágenes y un recuadro con icono para los textos (I38).
         <div className="fila-icono fila-tipo">
-          {pieza.tipo === "imagen" && pieza.url ? <img src={pieza.url} alt="" loading="lazy" /> : <IconoTipo size={18} className="icono-suave" />}
+          {pieza.tipo === "imagen" && pieza.url ? <img src={pieza.miniatura || pieza.url} alt="" loading="lazy" /> : <IconoTipo size={18} className="icono-suave" />}
         </div>
       )}
       <div className="fila-texto">

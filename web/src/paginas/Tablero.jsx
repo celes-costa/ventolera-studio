@@ -1,10 +1,10 @@
 // Tablero (I30): todas las piezas del equipo por estado, en columnas. Solo lee;
 // para actuar sobre una pieza se abre en Textos o en su ficha de la Galería.
-import { useState } from "react";
 import { Alert, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
 import { FileText, Image as IconoImagen } from "lucide-react";
-import { Cargando, useDatos, useRenovarImagenes } from "../contexto.jsx";
+import { Cargando, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador } from "../componentes/Pieza.jsx";
+import { useRecordado } from "../ruta.js";
 import { ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
 
 const COLUMNAS = [
@@ -19,7 +19,7 @@ function Mini({ pieza, renovar }) {
   const Icono = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
     <Paper p="sm" withBorder className="mini" component="a" href={rutaDePieza(pieza)}>
-      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.url} alt={pieza.descripcion} radius="sm" h={84} mb={8} onError={renovar} />}
+      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.miniatura || pieza.url} loading="lazy" alt={pieza.descripcion} radius="sm" h={84} mb={8} onError={renovar} />}
       <Group gap={6} wrap="nowrap" align="flex-start">
         <Icono size={15} className="icono-suave" style={{ marginTop: 3, flexShrink: 0 }} />
         <Text size="sm" fw={600} lineClamp={2}>{tituloCorto(pieza.titulo, 52)}</Text>
@@ -37,9 +37,10 @@ function Mini({ pieza, renovar }) {
 export default function Tablero() {
   const { datos, error, recargar } = useDatos("api/piezas");
   const renovar = useRenovarImagenes(recargar);
-  const [cliente, setCliente] = useState(TODOS);
-  const [tipo, setTipo] = useState("todo");
-  const [soloMias, setSoloMias] = useState(false);
+  const [cliente, setCliente] = useRecordado("tablero.cliente", TODOS);
+  const [tipo, setTipo] = useRecordado("tablero.tipo", "todo");
+  const [soloMias, setSoloMias] = useRecordado("tablero.mias", false);
+  useListaAlDia(datos?.piezas, recargar);
 
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;

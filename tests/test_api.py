@@ -104,7 +104,8 @@ def almacen(cliente, monkeypatch):
     }
     monkeypatch.setattr(main.datos, "listar_piezas", lambda: list(piezas.values()))
     monkeypatch.setattr(main.datos, "obtener_activo", lambda i: piezas.get(i))
-    monkeypatch.setattr(main.datos, "url_firmada", lambda k, n=None: f"https://s3/{k}?{n}")
+    monkeypatch.setattr(main.datos, "url_firmada", lambda k, n=None, **_: f"https://s3/{k}?{n}")
+    monkeypatch.setattr(main.datos, "completar_miniaturas", lambda piezas: None)
     monkeypatch.setattr(main.datos, "imagenes_generadas_hoy", lambda u: 10)
     return piezas
 
@@ -115,6 +116,7 @@ def test_piezas_llevan_lo_que_puede_hacer_cada_rol(cliente, almacen):
     imagen = next(p for p in r if p["activo_id"] == "i1")
     assert texto["acciones"] == ["enviar"] and texto["me_toca"]
     assert imagen["url"].startswith("https://s3/") and "s3_key" not in imagen
+    assert imagen["miniatura"] == imagen["url"]  # sin copia pequeña, la grande (I50)
     assert imagen["puede_descargar"]  # aprobada (R11)
     r = cliente.get("/api/piezas", headers=_token(cliente, APROBADOR)).json()["piezas"]
     assert next(p for p in r if p["activo_id"] == "t1")["acciones"] == []
@@ -343,3 +345,59 @@ def test_la_variedad_no_se_pide_en_una_foto_de_producto(cliente, almacen, monkey
                  json={"descripcion": "Zapatillas sobre un banco, sin gente", "diversidad": True})
     assert main.estilos.MITIGACION_DIVERSIDAD not in guardado["prompt"]
     assert guardado["diversidad"] is None
+
+
+# --- Mejoras de usabilidad (I49) ---------------------------------------------------
+
+@pytest.mark.parametrize("estado, autor, enlazada", [
+    ("rechazado", "disenador", "i1"),
+    ("aprobado", "disenador", ""),      # ya no espera cambios
+    ("rechazado", "otra", ""),          # no es suya
+])
+def test_la_imagen_rehecha_se_enlaza_con_la_devuelta(cliente, almacen, monkeypatch,
+                                                     estado, autor, enlazada):
+    monkeypatch.setattr(main.config, "SIMULAR_BEDROCK", True)
+    almacen["i1"].update(estado=estado, autor=autor)
+    guardado = {}
+
+    def guardar(usuario, resultado, **datos_imagen):
+        guardado.update(datos_imagen)
+        return {**almacen["i1"], "activo_id": "i2", "estado": "borrador"}
+
+    monkeypatch.setattr(main.datos, "guardar_imagen", guardar)
+    r = cliente.post("/api/imagenes", headers=_token(cliente, DISENADORA),
+                     json={"descripcion": "una botella", "sustituye_a": "i1"})
+    assert r.status_code == 200
+    assert guardado["sustituye_a"] == enlazada
+
+
+def test_la_ficha_de_la_imagen_rehecha_trae_la_anterior(cliente, almacen, monkeypatch):
+    almacen["i2"] = {**almacen["i1"], "activo_id": "i2", "estado": "en_revision",
+                     "sustituye_a": "i1"}
+    monkeypatch.setattr(main.datos, "listar_comentarios",
+                        lambda i: [{"tipo": "comentario", "texto": f"de {i}", "autor": "aprobador"}])
+    r = cliente.get("/api/piezas/i2", headers=_token(cliente, APROBADOR)).json()
+    assert r["anterior"]["pieza"]["activo_id"] == "i1"
+    assert "s3_key" not in r["anterior"]["pieza"]
+    assert r["anterior"]["comentarios"][0]["texto"] == "de i1"
+    del almacen["i1"]   # si la han borrado, la ficha se abre igual
+    r = cliente.get("/api/piezas/i2", headers=_token(cliente, APROBADOR))
+    assert r.status_code == 200 and "anterior" not in r.json()
+
+
+def test_ajustes_del_texto(cliente, almacen, monkeypatch):
+    guardado = []
+    monkeypatch.setattr(main.datos, "guardar_ajustes_texto",
+                        lambda u, p, tono, marcas: guardado.append((p["activo_id"], tono, marcas)))
+    cuerpo = {"tono": "cercano", "marcas": ["Brisa Aire"]}
+    r = cliente.put("/api/textos/t1/ajustes", headers=_token(cliente, REDACTORA), json=cuerpo)
+    assert r.status_code == 200 and guardado == [("t1", "cercano", ["Brisa Aire"])]
+
+
+def test_ajustes_no_con_el_texto_en_revision_ni_sin_permiso(cliente, almacen):
+    cuerpo = {"tono": "cercano", "marcas": []}
+    almacen["t1"]["estado"] = "en_revision"
+    r = cliente.put("/api/textos/t1/ajustes", headers=_token(cliente, REDACTORA), json=cuerpo)
+    assert r.status_code == 422
+    r = cliente.put("/api/textos/t1/ajustes", headers=_token(cliente, APROBADOR), json=cuerpo)
+    assert r.status_code == 403

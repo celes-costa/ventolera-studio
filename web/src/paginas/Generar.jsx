@@ -1,11 +1,12 @@
-import { useEffect, useState, useRef } from "react";
-import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { useEffect, useState, useRef, useSyncExternalStore } from "react";
+import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
 import { ClipboardList, Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
 import { BotonBorrar, descargarParaPublicar, ultimaPeticion } from "../componentes/Revision.jsx";
+import { useSinGuardar } from "../ruta.js";
 import { formatoSegundos, formatoUsd } from "../util.js";
 
 // Los seis formatos que más usa la agencia (I12).
@@ -16,6 +17,26 @@ function Forma({ aspecto }) {
   const ancho = an >= al ? lado : Math.round((lado * an) / al);
   const alto = al >= an ? lado : Math.round((lado * al) / an);
   return <span className="forma" style={{ width: ancho, height: alto }} aria-hidden="true" />;
+}
+
+// Mientras se genera: el hueco de la imagen, con su proporción, y las líneas de
+// viento del logotipo dibujándose. No hay porcentaje porque Bedrock no lo da (I50).
+function Generando({ aspecto, inicio, servicio }) {
+  const [an, al] = (aspecto || "1:1").split(":").map(Number);
+  return (
+    <Stack align="center" gap="sm">
+      <div className="generando" style={{ aspectRatio: `${an} / ${al}`, "--proporcion": an / al }}>
+        <svg viewBox="0 0 38 34" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path pathLength="1" d="M4 13h17a5 5 0 1 0-5-5" />
+          <path pathLength="1" d="M4 21h25a5 5 0 1 1-5 5" />
+          <path pathLength="1" d="M4 29h10" />
+        </svg>
+      </div>
+      <Text fw={600} role="status">Generando la imagen...</Text>
+      <Text size="sm" c="dimmed" ta="center">Enviada a Amazon Bedrock ({servicio}). Suele tardar entre 10 y 45 segundos.</Text>
+      <Cronometro inicio={inicio} />
+    </Stack>
+  );
 }
 
 const FORMATOS = { "1:1": "Post 1:1", "4:5": "Feed 4:5", "9:16": "Stories 9:16", "16:9": "Banner 16:9", "2:3": "Cartel 2:3", "21:9": "Web 21:9" };
@@ -42,18 +63,40 @@ function leerBase64(archivo) {
   });
 }
 
-function Cronometro() {
-  const [s, setS] = useState(0);
+// Resultado de Generar por persona e imagen que se rehace. Vive fuera del componente
+// para que siga ahí al ir a otra página y volver, también si la imagen llega
+// mientras tanto (I49). Se borra al recargar.
+const VACIO = { ultima: null, cuerpo: null, historial: [], generando: 0, error: "", bloqueo: false };
+const resultados = new Map();
+const oyentes = new Set();
+function suscribir(f) {
+  oyentes.add(f);
+  return () => oyentes.delete(f);
+}
+function useResultado(clave) {
+  const r = useSyncExternalStore(suscribir, () => resultados.get(clave) || VACIO);
+  const poner = (cambio) => {
+    const antes = resultados.get(clave) || VACIO;
+    resultados.set(clave, { ...antes, ...(typeof cambio === "function" ? cambio(antes) : cambio) });
+    oyentes.forEach((f) => f());
+  };
+  return [r, poner];
+}
+
+function Cronometro({ inicio }) {
+  const pasados = () => Math.floor((Date.now() - inicio) / 1000);
+  const [s, setS] = useState(pasados);
   useEffect(() => {
-    const t = setInterval(() => setS((x) => x + 1), 1000);
+    const t = setInterval(() => setS(pasados()), 1000);
     return () => clearInterval(t);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inicio]);
   return <Text size="sm" c="dimmed">{s} s</Text>;
 }
 
 // desde: id de una imagen con cambios pedidos que se quiere rehacer (#/generar/<id>).
 export default function Generar({ desde = null }) {
-  const { config, usuario } = useApp();
+  const { config, usuario, refrescarPendientes } = useApp();
   const cfg = config.imagen;
   // El formulario se conserva en la pestaña al cambiar de página (I46).
   const clave = `ventolera_generar_${usuario.usuario}`;
@@ -66,17 +109,22 @@ export default function Generar({ desde = null }) {
   });
   const [referencia, setReferencia] = useState(null);
   const [cuota, setCuota] = useState(null);
-  const [generando, setGenerando] = useState(false);
-  const [error, setError] = useState("");
-  const [bloqueo, setBloqueo] = useState(false);   // 422: lo ha parado la moderación
-  const [ultima, setUltima] = useState(null);
-  const [cuerpoUltima, setCuerpoUltima] = useState(null);   // la petición que la generó
-  const [historial, setHistorial] = useState([]);
+  // generando: hora de inicio (o 0); cuerpo: la petición que generó la última;
+  // bloqueo: 422, la ha parado la moderación.
+  const [{ ultima, cuerpo: cuerpoUltima, historial, generando, aspecto, conReferencia, error, bloqueo }, ponerResultado] = useResultado(`${usuario.usuario}/${desde || ""}`);
   const [completar, setCompletar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const zonaResultado = useRef(null);
 
   useEffect(() => {
     llamar("api/imagenes/cuota").then(setCuota).catch(() => {});
+  }, []);
+
+  // Al volver, la última imagen puede haber cambiado de estado o estar borrada.
+  useEffect(() => {
+    if (ultima) renovarImagen(ultima.activo_id);
+    // Solo al abrir la página.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -112,27 +160,23 @@ export default function Generar({ desde = null }) {
     // formulario haya cambiado, con otra semilla.
     const peticion = anterior ? { ...anterior, semilla: 0, cliente: ultima.cliente || "", encargo: ultima.briefing || "" } : form;
     if (!peticion.descripcion.trim()) {
-      setError("Escribe una descripción de la imagen.");
+      ponerResultado({ error: "Escribe una descripción de la imagen.", bloqueo: false });
       return;
     }
-    setGenerando(true);
-    setError("");
-    setBloqueo(false);
+    ponerResultado({ generando: Date.now(), aspecto: peticion.aspecto, conReferencia: Boolean(!anterior && referencia), error: "", bloqueo: false });
+    // Con el formulario desplazado (o en el móvil) el resultado queda fuera de la vista.
+    zonaResultado.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     try {
-      const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0 };
+      const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0, sustituye_a: desde || "" };
       if (!anterior && referencia) cuerpo.referencia = await leerBase64(referencia);
       const r = await llamar("api/imagenes", { metodo: "POST", cuerpo });
-      setUltima(r.pieza);
-      setCuerpoUltima(cuerpo);
+      ponerResultado(({ historial: h }) => ({ ultima: r.pieza, cuerpo, historial: [r.pieza, ...h].slice(0, 6) }));
       setCuota(r.cuota);
-      setHistorial((h) => [r.pieza, ...h].slice(0, 6));
       avisar("Imagen guardada en la galería como borrador");
     } catch (e) {
-      setError(e.message);
-      setBloqueo(e.estado === 422);
-      setUltima(null);
+      ponerResultado({ error: e.message, bloqueo: e.estado === 422, ultima: null });
     } finally {
-      setGenerando(false);
+      ponerResultado({ generando: 0 });
     }
   }
 
@@ -143,11 +187,21 @@ export default function Generar({ desde = null }) {
     renovadas.current[id] = Date.now();
     try {
       const { pieza } = await llamar(`api/piezas/${id}`);
-      setUltima((u) => (u?.activo_id === id ? pieza : u));
-      setHistorial((h) => h.map((x) => (x.activo_id === id ? pieza : x)));
-    } catch {
-      // Si falla, se queda el hueco de la imagen; no hace falta avisar.
+      ponerResultado(({ ultima: u, historial: h }) => ({
+        ultima: u?.activo_id === id ? pieza : u,
+        historial: h.map((x) => (x.activo_id === id ? pieza : x)),
+      }));
+    } catch (e) {
+      if (e.estado === 404) quitarImagen(id);   // la han borrado desde su ficha
+      // Si falla por otra cosa, se queda el hueco de la imagen; no hace falta avisar.
     }
+  }
+
+  function quitarImagen(id) {
+    ponerResultado(({ ultima: u, historial: h }) => ({
+      ultima: u?.activo_id === id ? null : u,
+      historial: h.filter((x) => x.activo_id !== id),
+    }));
   }
 
   async function enviar(pieza, encargo) {
@@ -155,8 +209,9 @@ export default function Generar({ desde = null }) {
     try {
       if (encargo) await llamar(`api/piezas/${pieza.activo_id}/encargo`, { metodo: "PUT", cuerpo: encargo });
       const r = await llamar(`api/piezas/${pieza.activo_id}/estado`, { metodo: "POST", cuerpo: { accion: "enviar", estado: "borrador" } });
-      setUltima(r.pieza);
+      ponerResultado({ ultima: r.pieza });
       setCompletar(false);
+      refrescarPendientes();
       avisar("Imagen enviada a revisión");
     } catch (e) {
       avisar(e.message, "error");
@@ -186,7 +241,7 @@ export default function Generar({ desde = null }) {
               {origen && (
                 <Paper withBorder p="sm" className="peticion">
                   <Group gap="sm" wrap="nowrap" align="flex-start">
-                    <Image src={origen.pieza.url} alt={origen.pieza.descripcion} w={64} h={64} radius="sm" />
+                    <Image src={origen.pieza.miniatura || origen.pieza.url} alt={origen.pieza.descripcion} w={64} h={64} radius="sm" />
                     <div style={{ minWidth: 0 }}>
                       <Text size="sm" fw={600}>{origen.peticion ? "Cambios que te han pedido" : "Imagen que vas a rehacer"}</Text>
                       {origen.peticion && <Text size="sm" mt={2} style={{ whiteSpace: "pre-wrap" }}>{origen.peticion}</Text>}
@@ -194,7 +249,7 @@ export default function Generar({ desde = null }) {
                   </Group>
                   <Text size="xs" c="dimmed" mt="xs">
                     He copiado su descripción, estilo, formato, cliente y encargo. No se copian la imagen de referencia ni las opciones avanzadas.
-                    Cuando la nueva te sirva, borra la anterior desde <Anchor href={`#/galeria/${desde}`} size="xs">su ficha</Anchor>.
+                    Al enviar la nueva, <Anchor href={`#/galeria/${desde}`} size="xs">la anterior</Anchor> sale de tus pendientes y el aprobador ve las dos.
                   </Text>
                 </Paper>
               )}
@@ -242,7 +297,7 @@ export default function Generar({ desde = null }) {
               <Accordion variant="contained" chevronPosition="right">
                 <Accordion.Item value="cliente">
                   <Accordion.Control icon={<ClipboardList size={16} />}>
-                    {form.cliente.trim() ? <>Cliente: <b>{form.cliente.trim()}</b>{form.encargo.trim() ? "" : " (falta el encargo)"}</> : "Cliente y encargo (opcional)"}
+                    {form.cliente.trim() ? <>Cliente: <b>{form.cliente.trim()}</b>{form.encargo.trim() ? "" : " (falta el encargo)"}</> : "Cliente y encargo (para enviarla)"}
                   </Accordion.Control>
                   <Accordion.Panel>
                     <Stack gap="sm">
@@ -322,7 +377,7 @@ export default function Generar({ desde = null }) {
                   {precio}, de 10 a 45 s
                   <br /><Anchor href="#/uso" size="xs">Pautas de uso</Anchor>
                 </Text>
-                <Button size="md" className="boton-generar" style={{ flexShrink: 0 }} loading={generando} disabled={sinCupo} onClick={() => generar()}>
+                <Button size="md" className="boton-generar" style={{ flexShrink: 0 }} loading={Boolean(generando)} disabled={sinCupo} onClick={() => generar()}>
                   Generar imagen
                 </Button>
               </Group>
@@ -331,14 +386,9 @@ export default function Generar({ desde = null }) {
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 7 }}>
-          <Card className={ultima || generando ? "" : "lienzo"} mih={470}>
+          <Card ref={zonaResultado} className={`zona-resultado ${ultima || generando ? "" : "lienzo"}`} mih={470}>
             {generando ? (
-              <Stack align="center" justify="center" mih={430} gap="xs">
-                <Loader />
-                <Text fw={600}>Generando la imagen...</Text>
-                <Text size="sm" c="dimmed">Enviada a Amazon Bedrock ({referencia ? "Stability Style Guide" : "Stability Control Structure"}). Suele tardar entre 10 y 45 segundos.</Text>
-                <Cronometro />
-              </Stack>
+              <Generando aspecto={aspecto} inicio={generando} servicio={conReferencia ? "Stability Style Guide" : "Stability Control Structure"} />
             ) : error ? (
               <Stack justify="center" mih={430}>
                 <Alert color="red" icon={<TriangleAlert size={18} />} title={bloqueo ? "Bloqueada por la política de uso" : "No se ha podido generar la imagen"}>{error}</Alert>
@@ -349,7 +399,7 @@ export default function Generar({ desde = null }) {
               </Stack>
             ) : ultima ? (
               <Stack gap="sm">
-                <Image src={ultima.url} alt={ultima.descripcion} radius="md" onError={() => renovarImagen(ultima.activo_id)} />
+                <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onError={() => renovarImagen(ultima.activo_id)} />
                 <Text size="xs" c="dimmed">
                   {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
                 </Text>
@@ -372,10 +422,7 @@ export default function Generar({ desde = null }) {
                   </Tooltip>
                   <BotonBorrar
                     pieza={ultima}
-                    alBorrar={() => {
-                      setHistorial((h) => h.filter((x) => x.activo_id !== ultima.activo_id));
-                      setUltima(null);
-                    }}
+                    alBorrar={() => quitarImagen(ultima.activo_id)}
                   />
                 </Group>
                 <Accordion variant="contained">
@@ -401,7 +448,7 @@ export default function Generar({ desde = null }) {
                 <Text size="sm" fw={600} mt="md" mb={6}>En esta sesión</Text>
                 <SimpleGrid cols={6} spacing="xs">
                   {historial.map((p) => (
-                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.url} alt={p.descripcion} radius="sm" className="miniatura" onError={() => renovarImagen(p.activo_id)} /></a>
+                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.miniatura || p.url} alt={p.descripcion} radius="sm" className="miniatura" onError={() => renovarImagen(p.activo_id)} /></a>
                   ))}
                 </SimpleGrid>
               </>
@@ -410,7 +457,7 @@ export default function Generar({ desde = null }) {
         </Grid.Col>
       </Grid>
 
-      {ultima && <CompletarYEnviar abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} enviar={enviar} ocupado={ocupado} />}
+      {ultima && <CompletarYEnviar key={ultima.activo_id} abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} enviar={enviar} ocupado={ocupado} />}
     </>
   );
 }
@@ -419,6 +466,7 @@ function CompletarYEnviar({ abierto, cerrar, pieza, enviar, ocupado }) {
   const { config } = useApp();
   const [cliente, setCliente] = useState(pieza.cliente || "");
   const [encargo, setEncargo] = useState(pieza.briefing || "");
+  useSinGuardar("completar", abierto && (cliente !== (pieza.cliente || "") || encargo !== (pieza.briefing || "")));
   return (
     <Modal opened={abierto} onClose={cerrar} title="Completar y enviar a revisión" centered>
       <Stack>

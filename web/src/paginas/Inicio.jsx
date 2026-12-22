@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Accordion, Alert, Anchor, Button, Card, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
-import { BadgeCheck, ChevronDown, ImagePlus, ReceiptText } from "lucide-react";
-import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
+import { BadgeCheck, ChevronDown, FilePlus2, ImagePlus, ReceiptText } from "lucide-react";
+import { Cargando, useApp, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza } from "../componentes/Pieza.jsx";
 import { COLOR_ESTADO } from "../tema.js";
 import { descargarTexto, ESTADOS, fechaLocal, formatoUsd, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
@@ -28,6 +28,9 @@ function Cabecera() {
     <CabeceraPagina titulo={`Hola, ${nombrePila(usuario.nombre)}`} subtitulo={`${ROLES[usuario.rol]} · ${hoyLargo()}`}>
       <Group gap="xs">
         {puede("generar_imagen") && <Button component="a" href="#/generar" leftSection={<ImagePlus size={16} />}>Generar imagen</Button>}
+        {puede("editar_texto") && (
+          <Button component="a" href="#/textos/nuevo" variant={puede("generar_imagen") ? "default" : "filled"} leftSection={<FilePlus2 size={16} />}>Nuevo texto</Button>
+        )}
       </Group>
     </CabeceraPagina>
   );
@@ -63,7 +66,7 @@ function ComoVa({ datos }) {
       <Progress.Root size={8}>
         {ORDEN_ESTADOS.filter((e) => cuenta[e]).map((e) => (
           <Tooltip key={e} label={`${ESTADOS[e]}: ${cuenta[e]}`}>
-            <Progress.Section value={(100 * cuenta[e]) / Math.max(total, 1)} color={e === "borrador" ? "gray.4" : `${COLOR_ESTADO[e]}.6`} />
+            <Progress.Section aria-label={`${ESTADOS[e]}: ${cuenta[e]}`} value={(100 * cuenta[e]) / Math.max(total, 1)} color={e === "borrador" ? "gray.4" : `${COLOR_ESTADO[e]}.6`} />
           </Tooltip>
         ))}
       </Progress.Root>
@@ -80,7 +83,7 @@ function ComoVa({ datos }) {
 }
 
 // Registro legible para personas (I41). El CSV de auditoría sigue con los datos crudos.
-const ACCION_ESTADO = { enviar: "envió a revisión", retirar: "retiró de revisión", aprobar: "aprobó", pedir_cambios: "pidió cambios" };
+const ACCION_ESTADO = { enviar: "envió a revisión", retirar: "retiró de revisión", aprobar: "aprobó", pedir_cambios: "pidió cambios", deshacer_aprobacion: "deshizo la aprobación" };
 const OPERACION = { resumir: "resumir", expandir: "expandir", corregir: "corregir", variaciones: "variaciones" };
 
 // Dónde paró la moderación una petición (bloque 4).
@@ -108,9 +111,10 @@ function fraseEvento(e) {
     case "edicion_descartada": return "descartó la propuesta de Claude";
     case "version_guardada": return `guardó${v}${e.origen && e.origen !== "manual" ? " (propuesta de Claude)" : ""}`;
     case "conflicto": return "conflicto al guardar: otra persona guardó antes";
-    case "estado_cambiado": return `${ACCION_ESTADO[e.accion] || e.accion}${e.accion === "pedir_cambios" && v ? " en" : ""}${v}`;
+    case "estado_cambiado": return `${ACCION_ESTADO[e.accion] || e.accion}${v && e.accion === "pedir_cambios" ? " en" : v && e.accion === "deshacer_aprobacion" ? " de" : ""}${v}`;
     case "comentario": return "comentó";
     case "comentario_resuelto": return "marcó un comentario como resuelto";
+    case "ajustes_editados": return "cambió el tono o los nombres protegidos";
     case "briefing_editado": return "editó el encargo del cliente";
     case "descarga": return "descargó para publicar";
     case "pieza_borrada": return "borró la pieza";
@@ -170,6 +174,7 @@ export default function Inicio() {
   const { usuario, config } = useApp();
   const { datos, error, recargar } = useDatos("api/inicio");
   const renovar = useRenovarImagenes(recargar);
+  useListaAlDia(datos?.piezas, recargar);
   const [verTodo, setVerTodo] = useState(false);
 
   if (error) return <Alert color="red">{error}</Alert>;
@@ -208,7 +213,7 @@ export default function Inicio() {
           <SimpleGrid cols={{ base: 2, sm: 3, md: 5 }} spacing="md">
             {imagenes.slice(0, 5).map((p) => (
               <a key={p.activo_id} href={`#/galeria/${p.activo_id}`} className="miniatura-enlace">
-                <Image src={p.url} alt={p.descripcion} radius="md" className="miniatura" onError={renovar} />
+                <Image src={p.miniatura || p.url} alt={p.descripcion} radius="md" className="miniatura" onError={renovar} />
                 <Text size="xs" c="dimmed" mt={4} truncate>{tituloCorto(p.descripcion, 30)}</Text>
               </a>
             ))}

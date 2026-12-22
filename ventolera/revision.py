@@ -10,6 +10,8 @@ Estados de una pieza:
         ^                  |    |
         +----retirar-------+    +--pedir_cambios--> rechazado ("Cambios pedidos")
 
+    aprobado --deshacer_aprobacion--> en_revision (I49, D35)
+
 Editar un texto aprobado o con cambios pedidos crea una versión nueva y lo
 devuelve a borrador. Mientras está en revisión no se puede editar.
 """
@@ -54,6 +56,15 @@ ACCIONES = {
         "permiso": "aprobar",
         "solo_autor": False,
     },
+    # Una aprobación por error no tenía vuelta atrás (I49): la pieza vuelve a
+    # revisión y el aprobador decide otra vez.
+    "deshacer_aprobacion": {
+        "nombre": "Deshacer la aprobación",
+        "desde": "aprobado",
+        "hacia": "en_revision",
+        "permiso": "aprobar",
+        "solo_autor": False,
+    },
 }
 
 # Frases para el registro de actividad de cada pieza.
@@ -62,6 +73,7 @@ FRASES = {
     "retirar": "retiró {v} de revisión",
     "aprobar": "aprobó {v}",
     "pedir_cambios": "pidió cambios en {v}",
+    "deshacer_aprobacion": "deshizo la aprobación de {v}",
     "vuelve_a_borrador": "guardó {v}: la pieza vuelve a borrador",
 }
 
@@ -147,12 +159,26 @@ def falta_para_enviar(pieza):
     return " y ".join(faltan)
 
 
+def sustituida(pieza):
+    """Imagen con cambios pedidos cuyo autor ya ha enviado otra en su lugar (I49)."""
+    return pieza["estado"] == "rechazado" and bool(pieza.get("sustituida_por"))
+
+
+def puede_sustituir(pieza, usuario):
+    """¿Puede este usuario enviar otra imagen en lugar de esta?"""
+    return (pieza["tipo"] == "imagen" and pieza["estado"] == "rechazado"
+            and es_autor_o_admin(pieza, usuario))
+
+
 def me_toca(pieza, usuario):
     """¿Espera la pieza algo de este usuario? (filtro "Me toca" y punto naranja).
 
     Al aprobador le toca lo que está en revisión. Al autor, sus borradores y
-    las piezas en las que le han pedido cambios.
+    las piezas en las que le han pedido cambios, salvo que ya haya enviado otra
+    imagen en su lugar (I49).
     """
+    if sustituida(pieza):
+        return False
     if pieza["estado"] == "en_revision":
         return puede(usuario["rol"], "aprobar")
     return (pieza["estado"] in ("borrador", "rechazado")
@@ -174,6 +200,8 @@ def turno(pieza, usuario):
         return False, "Esperando la decisión del aprobador"
     if estado == "aprobado":
         return False, "Aprobada: lista para publicar"
+    if sustituida(pieza):
+        return False, "Sustituida por otra imagen"
     return False, f"Esperando a {autor}"
 
 
@@ -184,6 +212,8 @@ def a_quien_le_toca(pieza):
         return "Le toca al aprobador"
     if estado == "aprobado":
         return "Lista para publicar"
+    if sustituida(pieza):
+        return "Sustituida por otra imagen"
     return f"Le toca a {pieza.get('autor_nombre') or 'su autor'}"
 
 
