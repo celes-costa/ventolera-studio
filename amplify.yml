@@ -1,0 +1,24 @@
+# Compilación del frontal en AWS Amplify Hosting. Amplify lee este archivo de
+# la raíz del repositorio; la app de React está en la carpeta web/.
+# La URL de la API llega como variable de entorno VITE_API_URL, que se pone en
+# la consola de Amplify (no está en el repositorio).
+version: 1
+applications:
+  - appRoot: web
+    frontend:
+      phases:
+        preBuild:
+          commands:
+            - nvm install 22
+            - nvm use 22
+            - npm ci
+        build:
+          commands:
+            - npm run build
+      artifacts:
+        baseDirectory: dist
+        files:
+          - "**/*"
+      cache:
+        paths:
+          - node_modules/**/*

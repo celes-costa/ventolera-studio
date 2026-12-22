@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40" role="img" aria-label="Ventolera Studio">
+  <rect width="40" height="40" rx="9" fill="#0A2540"/>
+  <g fill="none" stroke="#8FD3FF" stroke-width="2.6" stroke-linecap="round" transform="translate(4 2)">
+    <path d="M4 13h17a5 5 0 1 0-5-5"/>
+    <path d="M4 21h20a5 5 0 1 1-5 5"/>
+    <path d="M4 29h9"/>
+  </g>
+</svg>

@@ -1,0 +1,9 @@
+# Dependencias de la API en Lambda (Python 3.14). Versiones comprobadas en
+# PyPI el 20/12/2026. Streamlit no hace falta aquí.
+fastapi==0.168.3
+mangum==0.22.0
+PyJWT==2.15.1
+boto3==1.45.4
+bcrypt==5.1.0
+pillow>=11,<14
+tzdata

@@ -1,0 +1,118 @@
+// Piezas de interfaz que se repiten: cabecera de página, etiqueta de estado,
+// pasos del flujo y la fila de una pieza en las listas.
+import { Group, Text, Title } from "@mantine/core";
+import { Check, ChevronRight, FileText, Image as IconoImagen, MessageSquare } from "lucide-react";
+import { ESTADOS, fechaLocal, rutaDePieza, tituloCorto } from "../util.js";
+
+export function CabeceraPagina({ titulo, subtitulo, children }) {
+  return (
+    <Group justify="space-between" align="flex-end" mb="lg" wrap="wrap" gap="md">
+      <div>
+        <Title order={1}>{titulo}</Title>
+        {subtitulo && <Text c="dimmed" size="sm" mt={2}>{subtitulo}</Text>}
+      </div>
+      {children}
+    </Group>
+  );
+}
+
+// Estado con un punto de color y el nombre, igual en toda la app.
+export function EstadoBadge({ estado, size = "md" }) {
+  return (
+    <span className={`estado estado-${estado}${size === "sm" ? " estado-sm" : ""}`}>
+      <i className={`punto punto-${estado}`} />
+      {ESTADOS[estado]}
+    </span>
+  );
+}
+
+export function Contador({ pieza }) {
+  const abiertos = Number(pieza.comentarios_abiertos || 0);
+  if (abiertos <= 0) return null;
+  return (
+    <span className="contador" title={`${abiertos} comentarios sin resolver`}>
+      <MessageSquare size={12} /> {abiertos}
+    </span>
+  );
+}
+
+export function ClienteTexto({ cliente }) {
+  return cliente ? <span>{cliente}</span> : <span className="sin-cliente">Sin cliente</span>;
+}
+
+const PASOS = ["Borrador", "En revisión", "Aprobado"];
+const PASO_ACTUAL = { borrador: 0, en_revision: 1, rechazado: 1, aprobado: 2 };
+
+// Los tres pasos con el actual resaltado, como el seguimiento de un pedido.
+// "Cambios pedidos" ocupa el segundo paso en rojo: la pieza vuelve al autor.
+export function Pasos({ estado }) {
+  const actual = PASO_ACTUAL[estado];
+  return (
+    <div className="pasos">
+      {PASOS.map((nombre, i) => {
+        let clase = "falta";
+        let marca = i + 1;
+        if (estado === "rechazado" && i === 1) {
+          clase = "pedido";
+          marca = "!";
+          nombre = "Cambios pedidos";
+        } else if (i < actual || estado === "aprobado") {
+          clase = "hecho";
+          marca = <Check size={11} strokeWidth={3} />;
+        } else if (i === actual) {
+          clase = "ahora";
+        }
+        const hecha = i < actual || estado === "aprobado";
+        return (
+          <span key={nombre} className="pasos-grupo">
+            <span className={`paso ${clase}`}><i>{marca}</i>{nombre}</span>
+            {i < PASOS.length - 1 && <span className={`pasos-linea${hecha ? " ok" : ""}`} />}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+// Una fila: qué pieza es, para qué cliente, su estado y a quién le toca. Toda
+// la fila abre la pieza. La comparten Inicio y Textos (I29).
+export function FilaPieza({ pieza, mostrarTipo = false }) {
+  const IconoTipo = pieza.tipo === "texto" ? FileText : IconoImagen;
+  return (
+    <a className={`fila${pieza.me_toca ? " fila-mia" : ""}`} href={rutaDePieza(pieza)}>
+      {mostrarTipo && (
+        // Miniatura para las imágenes y un recuadro con icono para los textos (I38).
+        <div className="fila-icono fila-tipo">
+          {pieza.tipo === "imagen" && pieza.url ? <img src={pieza.url} alt="" loading="lazy" /> : <IconoTipo size={18} className="icono-suave" />}
+        </div>
+      )}
+      <div className="fila-texto">
+        <Text fw={600} size="sm" truncate>{tituloCorto(pieza.titulo)}</Text>
+        <Text size="xs" c="dimmed" className="detalle">
+          {mostrarTipo && <span className="fila-tipo-nombre">{pieza.tipo === "texto" ? "Texto" : "Imagen"} ·</span>}
+          <ClienteTexto cliente={pieza.cliente} />
+          {pieza.version_actual ? <span>· v{pieza.version_actual}</span> : null}
+          <span className="fila-fecha">· {fechaLocal(pieza.actualizado || pieza.fecha, { soloDia: true })}</span>
+          <Contador pieza={pieza} />
+        </Text>
+      </div>
+      <div className="fila-estado">
+        <EstadoBadge estado={pieza.estado} size="sm" />
+        <Text size="xs" fw={pieza.me_toca ? 600 : 400} c={pieza.me_toca ? "cielo.9" : "dimmed"} truncate>
+          {pieza.me_toca ? "Te toca a ti" : pieza.a_quien_le_toca}
+        </Text>
+      </div>
+      <ChevronRight size={16} className="icono-suave fila-flecha" />
+    </a>
+  );
+}
+
+export function Trozos({ trozos }) {
+  return (
+    <div className="diff">
+      {trozos.map(([tipo, texto], i) =>
+        tipo === "quitado" ? <del key={i}>{texto}</del> : tipo === "anadido" ? <ins key={i}>{texto}</ins> : <span key={i}>{texto}</span>,
+      )}
+    </div>
+  );
+}

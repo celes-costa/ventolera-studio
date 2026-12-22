@@ -1,0 +1,352 @@
+{
+  "fecha": "2026-12-19T11:50:45",
+  "region": "us-west-2",
+  "simulado": false,
+  "modelos": [
+    "us.anthropic.claude-sonnet-4-6"
+  ],
+  "operaciones": [
+    "resumir",
+    "expandir",
+    "corregir",
+    "variaciones"
+  ],
+  "resultados": [
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 300,
+      "tokens_salida": 56,
+      "coste_usd": 0.001914,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "Faltan datos del original: 01/07/2026, 1, 12."
+        ]
+      ],
+      "salida": "Nueva horchata Ventolera de chufa valenciana, sin azúcares añadidos. 2,95 € el litro. ¡Solo del 01/07 al 31/08/2026!",
+      "longitud_relativa": 0.45
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 5.5,
+      "tokens_entrada": 290,
+      "tokens_salida": 450,
+      "coste_usd": 0.008382,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Este verano, nuestras tiendas se preparan para recibir una de las novedades más esperadas de la temporada: la nueva horchata Ventolera. Una bebida elaborada con auténtica chufa de Valencia, ese pequeño tubérculo que lleva siglos siendo el alma de uno de los productos más representativos de nuestra tierra. Porque cuando hablamos de chufa de Valencia, hablamos de origen, de tradición y de un sabor inconfundible que no se puede imitar.\n\nPero la nueva horchata Ventolera no solo mira al pasado: también se adapta a quienes hoy buscan opciones más conscientes. Por eso, esta horchata se elabora sin azúcares añadidos, ideal para quienes quieren disfrutar del sabor natural de la chufa sin renunciar a cuidarse. Porque refrescarse este verano no debería estar reñido con llevar una alimentación equilibrada.\n\nY todo esto a un precio que no tiene trampa: solo 2,95 € la botella de 1 litro. Una cantidad más que generosa para compartir en la mesa, en la playa o en cualquier plan de verano. A ese precio, resulta difícil encontrar una razón para resistirse, ¿verdad?\n\nLa horchata Ventolera estará disponible del 01/07/2026 al 31/08/2026, es decir, durante los dos meses más calurosos del año, justo cuando más apetece una bebida fría y natural. Eso sí, al ser una edición de temporada, las existencias son limitadas. Podrás encontrarla en las 12 tiendas de la Comunitat, así que ya sabes: no esperes demasiado y pásate a por tu botella antes de que se agote."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 314,
+      "tokens_salida": 104,
+      "coste_usd": 0.002752,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Este verano llega a nuestras tiendas la nueva horchata Ventolera, hecha con chufa de Valencia y sin azúcares añadidos. Por solo 2,95 € la botella de 1 litro, a ver quién se resiste. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 2.1,
+      "tokens_entrada": 300,
+      "tokens_salida": 276,
+      "coste_usd": 0.005544,
+      "avisos": 2,
+      "detalle_avisos": [
+        [
+          "Faltan datos del original: 1."
+        ],
+        [],
+        [
+          "Faltan datos del original: 1."
+        ]
+      ],
+      "salida": "### Variación 1\n\nNueva horchata Ventolera: chufa de Valencia, sin azúcares añadidos, 2,95 € el litro. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat. Sin excusas.\n\n### Variación 2\n\nEste verano te traemos algo especial: la nueva horchata Ventolera, hecha con chufa de Valencia y sin azúcares añadidos. Por solo 2,95 € la botella de 1 litro, es difícil resistirse. Encuéntrala del 01/07/2026 al 31/08/2026 en nuestras 12 tiendas de la Comunitat. ¡Te esperamos!\n\n### Variación 3\n\nNueva horchata Ventolera con chufa de Valencia, sin azúcares añadidos. 2,95 € el litro. Del 01/07/2026 al 31/08/2026 en las 12 tiendas de la Comunitat.",
+      "variaciones": 3,
+      "parecido_medio": 0.6
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 267,
+      "tokens_salida": 50,
+      "coste_usd": 0.001706,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Únete a Brisa Fit en enero: 29,90 €/mes los 3 primeros meses, sin matrícula. Oferta hasta el 15/01/2027.",
+      "longitud_relativa": 0.55
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 4.2,
+      "tokens_entrada": 257,
+      "tokens_salida": 327,
+      "coste_usd": 0.006244,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Empieza el año de la mejor manera y apúntate a Brisa Fit en enero sin pagar matrícula. Así es: olvídate del coste inicial de inscripción y comienza a entrenar desde el primer día sin ningún cargo extra.\n\nDurante los 3 primeros meses, disfrutarás de una cuota de tan solo 29,90 € al mes, una tarifa que te da acceso completo a todas las clases dirigidas del centro. Desde las sesiones más dinámicas hasta las más relajadas, toda la oferta de actividades estará a tu disposición sin restricciones ni sorpresas en la factura.\n\nTanto si buscas ponerte en forma, mejorar tu resistencia, reducir el estrés del día a día o simplemente adquirir el hábito de moverte más, Brisa Fit te ofrece la flexibilidad de elegir entre todas sus clases dirigidas para que encuentres las que mejor se adaptan a tu ritmo y a tus objetivos.\n\nNo dejes escapar esta oportunidad: la oferta tiene fecha límite y finaliza el 15/01/2027. Apúntate a Brisa Fit en enero, aprovecha los 3 primeros meses a 29,90 € al mes y empieza el año sin matrícula y sin excusas."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.8,
+      "tokens_entrada": 281,
+      "tokens_salida": 72,
+      "coste_usd": 0.002115,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Apúntate a Brisa Fit en enero y entrena sin matrícula. La cuota es de 29,90 € al mes durante los 3 primeros meses, con acceso a todas las clases dirigidas. La oferta termina el 15/01/2027.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 2.4,
+      "tokens_entrada": 267,
+      "tokens_salida": 243,
+      "coste_usd": 0.004891,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1\nEntrena en Brisa Fit desde enero sin pagar matrícula. Durante los 3 primeros meses, tu cuota es de 29,90 € al mes con acceso completo a todas las clases dirigidas. Oferta válida hasta el 15/01/2027.\n\n### Variación 2\n¿Empezamos el año moviéndonos? Apúntate a Brisa Fit en enero y olvídate de la matrícula. Solo pagas 29,90 € al mes durante los 3 primeros meses, y tienes todas las clases dirigidas a tu disposición. Pero date prisa, la oferta termina el 15/01/2027.\n\n### Variación 3\nÚnete a Brisa Fit en enero: sin matrícula, 29,90 € al mes los 3 primeros meses y acceso a todas las clases dirigidas. Hasta el 15/01/2027.",
+      "variaciones": 3,
+      "parecido_medio": 0.44
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 270,
+      "tokens_salida": 42,
+      "coste_usd": 0.001584,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Presentación en Librería Alborada este sábado a las 18:00. Firma de ejemplares. Envío gratis desde 20 €.",
+      "longitud_relativa": 0.5
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 5.0,
+      "tokens_entrada": 260,
+      "tokens_salida": 395,
+      "coste_usd": 0.007376,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "El próximo sábado tenemos una cita imprescindible para los amantes de la literatura: presentamos en la Librería Alborada la nueva novela de una autora valenciana. Un evento que promete ser una tarde inolvidable para todos los que disfrutan del placer de los libros y del encuentro directo con quienes los crean.\n\nEl acto dará comienzo a las 18:00, una hora perfecta para sumergirse en la literatura antes de que caiga la noche. Durante la presentación tendréis la oportunidad de conocer de primera mano el mundo que se esconde detrás de las páginas, escuchar a la autora hablar sobre su obra y, por supuesto, hacerle todas las preguntas que tengáis en mente. Y para que el recuerdo sea aún más especial, habrá firma de ejemplares, así que podréis llevaros a casa un libro con una dedicatoria personalizada, ese detalle único que convierte un libro en un objeto verdaderamente irrepetible.\n\nSi no podéis acudir en persona o simplemente preferís la comodidad de comprar desde casa, recordad que también tenéis disponible el libro en nuestra web. Además, el envío es completamente gratuito a partir de 20 €, lo que significa que con el precio del libro ya podéis beneficiaros de esta ventaja sin ningún coste adicional. Una forma cómoda y sencilla de apoyar la literatura valenciana desde cualquier rincón.\n\n¡Os esperamos el próximo sábado en la Librería Alborada a las 18:00!"
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 284,
+      "tokens_salida": 73,
+      "coste_usd": 0.002142,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "El próximo sábado presentamos en Librería Alborada la novela de una autora valenciana. Empezamos a las 18:00 y habrá firma de ejemplares. Si compras el libro en la web, el envío es gratuito a partir de 20 €.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 2.2,
+      "tokens_entrada": 270,
+      "tokens_salida": 219,
+      "coste_usd": 0.004505,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1\nEste sábado, a las 18:00, presentamos en Librería Alborada la nueva novela de una autora valenciana. Habrá firma de ejemplares. Compra el libro en la web: envío gratuito a partir de 20 €.\n\n### Variación 2\n¿Tienes planes para el próximo sábado? Te esperamos en Librería Alborada desde las 18:00 para presentar la novela de una autora valenciana. Podrás llevarte tu ejemplar firmado y, si prefieres pedirlo por la web, el envío es gratuito a partir de 20 €.\n\n### Variación 3\nEste sábado, 18:00, Librería Alborada. Presentación y firma de novela de autora valenciana. Envío web gratuito desde 20 €.",
+      "variaciones": 3,
+      "parecido_medio": 0.38
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 278,
+      "tokens_salida": 47,
+      "coste_usd": 0.001693,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Viña Arrel 2024: tinto 14,5 % vol., 12 meses en barrica. Solo 18 €. ¡Pídelo ya!",
+      "longitud_relativa": 0.37
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 6.5,
+      "tokens_entrada": 268,
+      "tokens_salida": 524,
+      "coste_usd": 0.00953,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Descubre el tinto Viña Arrel de la cosecha 2024, un vino que llega cargado de personalidad y con todo el carácter que se le exige a un gran tinto. Con un 14,5 % vol., nos encontramos ante un vino de cuerpo generoso, equilibrado y con una presencia en boca que no deja indiferente a nadie. Esa graduación refleja la madurez óptima de la uva en el momento de la vendimia, lo que se traduce en aromas intensos y una estructura firme y bien definida.\n\nUno de los aspectos más destacados de este Viña Arrel es su paso de doce meses en barrica, un proceso de crianza que aporta al vino esa complejidad tan apreciada por los paladares más exigentes. Durante ese tiempo, la madera trabaja en armonía con el vino, redondeando los taninos y cediendo matices de vainilla, especias y un ligero toque tostado que enriquecen el conjunto sin enmascarar la fruta.\n\nUna experiencia así merece una mesa a la altura. Viña Arrel 2024 es el compañero ideal para acompañar carnes con carácter: un chuletón a la brasa, un cordero asado al horno o unas costillas en su punto encontrarán en este vino el contrapunto perfecto. Del mismo modo, una tabla de quesos curados, como un manchego viejo o un queso de oveja con larga maduración, se convierte en un maridaje memorable cuando entra en escena este tinto.\n\nY si buscas un regalo con clase y sin complicaciones, Viña Arrel 2024 es una elección difícil de superar. Tanto para un aniversario, una cena especial o simplemente para sorprender a alguien que aprecia el buen vino, una botella de estas características siempre acierta.\n\nTodo ello a un precio de lanzamiento de 18 € la botella, una oportunidad que merece la pena aprovechar desde el primer momento."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 292,
+      "tokens_salida": 80,
+      "coste_usd": 0.002284,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Descubre el tinto Viña Arrel de la cosecha 2024, con 14,5 % vol. y doce meses en barrica. Vaya experiencia para acompañar carnes y quesos curados, y también para regalar. Precio de lanzamiento: 18 € la botella.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 2.1,
+      "tokens_entrada": 278,
+      "tokens_salida": 210,
+      "coste_usd": 0.004382,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1\nViña Arrel 2024: tinto con 14,5 % vol. y doce meses en barrica. Ideal para carnes y quesos curados. Precio de lanzamiento: 18 € la botella.\n\n### Variación 2\nSi buscas un vino que no defraude, el Viña Arrel 2024 es tu elección. Con 14,5 % vol. y doce meses en barrica, acompaña a la perfección carnes y quesos curados, y también es un regalo que siempre acertará. Lo encuentras a precio de lanzamiento: 18 € la botella.\n\n### Variación 3\nViña Arrel 2024, 14,5 % vol., doce meses en barrica. 18 € la botella.",
+      "variaciones": 3,
+      "parecido_medio": 0.48
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "resumir",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 277,
+      "tokens_salida": 48,
+      "coste_usd": 0.001706,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Primera revisión en Clínica Sonrisa Mar: 39 € con limpieza y radiografía. ¡Pide cita antes del 30/06/2027!",
+      "longitud_relativa": 0.49
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "expandir",
+      "ok": true,
+      "segundos": 5.7,
+      "tokens_entrada": 267,
+      "tokens_salida": 457,
+      "coste_usd": 0.008422,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "En Clínica Sonrisa Mar sabemos que dar el primer paso hacia una boca sana a veces se retrasa por motivos económicos. Por eso hemos diseñado una oferta pensada para que ese primer paso sea sencillo y accesible: tu primera revisión completa cuesta solo 39 €.\n\nY cuando decimos completa, lo decimos en serio. Por esos 39 € no recibirás una simple consulta express, sino una revisión que incluye limpieza dental profesional y radiografía. La limpieza elimina el sarro y la placa que el cepillo del día a día no siempre alcanza, mientras que la radiografía permite a nuestros especialistas detectar a tiempo cualquier problema que no sea visible a simple vista, como caries incipientes o afecciones en las raíces. Es, en definitiva, una revisión con todas las garantías.\n\n¿Cómo pedir tu cita? Tienes dos opciones igual de cómodas. Puedes hacerlo directamente desde nuestra web, en cualquier momento del día y sin necesidad de llamar a nadie, siguiendo el sencillo formulario de reserva. O, si lo prefieres, puedes llamarnos y nuestro equipo te buscará el hueco que mejor se adapte a tu agenda. Y hablando de agenda, te animamos a echar un vistazo a nuestros horarios de tarde: una alternativa perfecta para quienes durante la mañana tienen trabajo, clases u otros compromisos, y no quieren renunciar por eso a cuidar su salud bucodental.\n\nNo lo dejes para más adelante: esta promoción es válida hasta el 30/06/2027, así que tienes tiempo, pero recuerda que la salud dental agradece la previsión. En Clínica Sonrisa Mar te esperamos."
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "corregir",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 291,
+      "tokens_salida": 80,
+      "coste_usd": 0.00228,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "En Clínica Sonrisa Mar tu primera revisión cuesta solo 39 € e incluye limpieza y radiografía. Pide cita en la web o llámanos; la promoción es válida hasta el 30/06/2027. Échale un vistazo a nuestros horarios de tarde.",
+      "errores_corregidos": 2
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "variaciones",
+      "ok": true,
+      "segundos": 2.7,
+      "tokens_entrada": 277,
+      "tokens_salida": 279,
+      "coste_usd": 0.005518,
+      "avisos": 0,
+      "detalle_avisos": [
+        [],
+        [],
+        []
+      ],
+      "salida": "### Variación 1\nEn Clínica Sonrisa Mar, tu primera revisión cuesta 39 €: limpieza y radiografía incluidas. Reserva tu cita en la web o por teléfono. Promoción válida hasta el 30/06/2027. Consulta nuestros horarios de tarde.\n\n### Variación 2\n¿Cuándo fue tu última visita al dentista? En Clínica Sonrisa Mar te ponemos fácil dar el primer paso: por solo 39 € te hacemos la revisión completa, con limpieza y radiografía. Pide tu cita en la web o llámanos, y echa un vistazo a nuestros horarios de tarde, que seguro te encajan. Tienes hasta el 30/06/2027 para aprovechar la promoción.\n\n### Variación 3\nPrimera revisión en Clínica Sonrisa Mar: 39 €, limpieza y radiografía incluidas. Reserva antes del 30/06/2027 en nuestra web o por teléfono. Horarios de tarde disponibles.",
+      "variaciones": 3,
+      "parecido_medio": 0.34
+    }
+  ]
+}
