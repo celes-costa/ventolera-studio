@@ -49,6 +49,17 @@ export function tituloCorto(texto, maximo = 70) {
   return limpio.length > maximo ? `${limpio.slice(0, maximo - 1).trimEnd()}…` : limpio;
 }
 
+// Búsqueda sin tildes ni mayúsculas y por palabras sueltas: "horchateria"
+// encuentra "Horchatería" y "zapatillas brisa", las zapatillas de Brisa (I49).
+function normal(texto) {
+  return (texto || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+export function coincide(busqueda, ...campos) {
+  const donde = normal(campos.filter(Boolean).join(" "));
+  return normal(busqueda).split(/\s+/).filter(Boolean).every((palabra) => donde.includes(palabra));
+}
+
 export const ESTADOS = {
   borrador: "Borrador",
   en_revision: "En revisión",
@@ -64,12 +75,15 @@ export const ROLES = {
 };
 
 // Primero lo devuelto con cambios, luego lo que espera decisión (lo más antiguo
-// antes) y al final los borradores. Igual que panel_revision.orden_pendientes.
+// antes) y al final los borradores, con el último en el que se trabajó arriba (I49).
 export function ordenPendientes(piezas) {
   const prioridad = { rechazado: 0, en_revision: 1, borrador: 2 };
-  const clave = (p) => p.enviado || p.actualizado || p.fecha;
+  const llegada = (p) => p.enviado || p.actualizado || p.fecha;
+  const tocado = (p) => p.actualizado || p.fecha;
   return [...piezas].sort(
-    (a, b) => (prioridad[a.estado] ?? 3) - (prioridad[b.estado] ?? 3) || clave(a).localeCompare(clave(b)),
+    (a, b) =>
+      (prioridad[a.estado] ?? 3) - (prioridad[b.estado] ?? 3) ||
+      (a.estado === "borrador" ? tocado(b).localeCompare(tocado(a)) : llegada(a).localeCompare(llegada(b))),
   );
 }
 

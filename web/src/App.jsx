@@ -4,7 +4,7 @@ import { useDisclosure } from "@mantine/hooks";
 import { FileText, Home, Images, KanbanSquare, LogOut, ImagePlus, ReceiptText, ShieldCheck } from "lucide-react";
 import { cuandoCaduque, salir, sesionGuardada } from "./api.js";
 import { ProveedorApp, useApp } from "./contexto.jsx";
-import { alIntentarSalir, hayCambiosSinGuardar, marcarCambiosSinGuardar, useRuta } from "./ruta.js";
+import { alIntentarSalir, hayCambiosSinGuardar, olvidarCambiosSinGuardar, olvidarRecordado, useRuta } from "./ruta.js";
 import { iniciales, ROLES } from "./util.js";
 import Login from "./paginas/Login.jsx";
 import Inicio from "./paginas/Inicio.jsx";
@@ -64,7 +64,8 @@ function Marco({ alSalir }) {
   }, []);
 
   async function cerrarSesion() {
-    marcarCambiosSinGuardar(false);
+    olvidarCambiosSinGuardar();
+    olvidarRecordado();
     await salir().catch(() => {});
     window.location.hash = "";
     alSalir();
@@ -73,7 +74,7 @@ function Marco({ alSalir }) {
   function salirSinGuardar() {
     const destino = salidaPendiente;
     setSalidaPendiente(null);
-    marcarCambiosSinGuardar(false);
+    olvidarCambiosSinGuardar();
     if (destino === "salir") cerrarSesion();
     else window.location.hash = destino;
   }
@@ -100,7 +101,7 @@ function Marco({ alSalir }) {
       <AppShell.Navbar className="lateral" p="md">
         <Group justify="space-between" mb="lg">
           <img src="/logo_claro.svg" alt="Ventolera Studio" width={180} />
-          <Burger opened={abierto} onClick={toggle} hiddenFrom="sm" color="white" size="sm" />
+          <Burger opened={abierto} onClick={toggle} hiddenFrom="sm" color="white" size="sm" aria-label="Cerrar el menú" />
         </Group>
         <Stack gap={2} style={{ flex: 1 }}>
           {opciones.map((m, i) => (
@@ -122,7 +123,7 @@ function Marco({ alSalir }) {
           ))}
         </Stack>
         <Group gap="sm" wrap="nowrap" className="lateral-pie">
-          <Avatar color="cielo" variant="filled" radius="xl" size={36} styles={{ placeholder: { color: "#0a2540" } }}>
+          <Avatar color="cielo" variant="filled" radius="xl" size={36} styles={{ placeholder: { color: "#0a2540", background: "var(--mantine-color-cielo-3)" } }}>
             {iniciales(usuario.nombre)}
           </Avatar>
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -148,8 +149,8 @@ function Marco({ alSalir }) {
         <div className="contenido">{contenido}</div>
       </AppShell.Main>
 
-      <Modal opened={salidaPendiente !== null} onClose={() => setSalidaPendiente(null)} title="Tienes cambios sin guardar" centered>
-        <Text size="sm">Si sales ahora, pierdes lo que has escrito desde la última versión guardada.</Text>
+      <Modal opened={salidaPendiente !== null} onClose={() => setSalidaPendiente(null)} title="Tienes cambios sin guardar" centered zIndex={400}>
+        <Text size="sm">Si sales ahora, pierdes lo que has escrito y no has guardado o enviado.</Text>
         <Group justify="flex-end" mt="lg" gap="xs">
           <Button variant="default" onClick={() => setSalidaPendiente(null)} data-autofocus>Seguir editando</Button>
           <Button color="red" onClick={salirSinGuardar}>Salir sin guardar</Button>
