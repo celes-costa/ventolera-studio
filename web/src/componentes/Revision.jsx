@@ -44,12 +44,14 @@ export async function descargarParaPublicar(pieza) {
 
 // Borrar (I35): solo autor o admin, y solo en borrador o con cambios pedidos.
 // La API vuelve a comprobarlo y responde 409 si la pieza ha cambiado.
-export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
+// disparador: para abrirlo desde otro sitio, por ejemplo un menú. Recibe la función
+// que abre la confirmación, o null si esta persona no puede borrar la pieza.
+export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   const { refrescarPendientes } = useApp();
   const [abierto, setAbierto] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState("");
-  if (!pieza.puede_borrar) return null;
+  if (!pieza.puede_borrar) return disparador ? disparador(null) : null;
   const que = pieza.tipo === "texto" ? "el texto, todas sus versiones y sus comentarios" : "la imagen y sus comentarios";
 
   async function borrar() {
@@ -72,11 +74,12 @@ export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
     }
   }
 
+  const abrir = () => { setError(""); setAbierto(true); };
   return (
     <>
-      <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={() => { setError(""); setAbierto(true); }}>
-        Borrar
-      </Button>
+      {disparador ? disparador(abrir) : (
+        <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={abrir}>Borrar</Button>
+      )}
       <Modal opened={abierto} onClose={() => setAbierto(false)} title={pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"} centered>
         <Text size="sm">Se borra {que}. No se puede deshacer.</Text>
         <Text size="sm" c="dimmed" mt="xs">En el registro de actividad queda constancia de quién la borró y cuándo, y su coste sigue contando en el gasto.</Text>
@@ -177,6 +180,10 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
   }
 
   const linea = lineaEstado(pieza);
+  // Un solo botón con relleno a la vez, el del siguiente paso (I53): con cambios sin
+  // guardar es el del editor, y en una imagen devuelta, generar la nueva.
+  const tocaRehacer = pieza.tipo === "imagen" && pieza.estado === "rechazado" && !pieza.sustituida && pieza.puede_borrar && puede("generar_imagen");
+  const relleno = tocaRehacer || sinGuardar === "texto" ? "default" : "filled";
   return (
     <Card mb="md">
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
@@ -191,7 +198,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
           <Text size="sm" fw={600} c={pieza.turno.le_toca ? "orange.9" : "dimmed"} ta="right">{frase}</Text>
           <Group gap="xs" justify="flex-end">
             {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
-            {pieza.tipo === "imagen" && pieza.estado === "rechazado" && !pieza.sustituida && pieza.puede_borrar && puede("generar_imagen") && (
+            {tocaRehacer && (
               <Button component="a" href={`#/generar/${pieza.activo_id}`} leftSection={<ImagePlus size={16} />}>
                 Generar otra con los cambios
               </Button>
@@ -210,7 +217,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
                 label={pieza.falta_para_enviar ? `Falta ${pieza.falta_para_enviar}` : "Antes acepta o descarta la propuesta de Claude"}
                 disabled={!pieza.falta_para_enviar && sinGuardar !== "propuesta"}
               >
-                <Button leftSection={<Send size={16} />} disabled={Boolean(pieza.falta_para_enviar) || sinGuardar === "propuesta"} loading={ocupado === "enviar"} onClick={enviar}>
+                <Button variant={relleno} leftSection={<Send size={16} />} disabled={Boolean(pieza.falta_para_enviar) || sinGuardar === "propuesta"} loading={ocupado === "enviar"} onClick={enviar}>
                   {sinGuardar === "texto" ? "Guardar y enviar a revisión" : "Enviar a revisión"}
                 </Button>
               </Tooltip>
@@ -224,7 +231,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
               </>
             )}
             {pieza.puede_descargar && (
-              <Button leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).catch((e) => setError(e))}>
+              <Button variant={relleno} leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).catch((e) => setError(e))}>
                 Descargar para publicar
               </Button>
             )}
@@ -270,7 +277,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
   );
 }
 
-export function Encargo({ pieza, alCambiar }) {
+export function Encargo({ pieza, alCambiar, sinGuardar }) {
   const { config } = useApp();
   const [editando, setEditando] = useState(false);
   const [cliente, setCliente] = useState(pieza.cliente || "");
@@ -306,7 +313,7 @@ export function Encargo({ pieza, alCambiar }) {
         {editable && !editando && (
           <Button
             size="xs"
-            variant={incompleta ? "filled" : "default"}
+            variant={incompleta && !sinGuardar ? "filled" : "default"}
             leftSection={vacio ? <Plus size={14} /> : <Pencil size={14} />}
             onClick={() => { setCliente(pieza.cliente || ""); setEncargo(pieza.briefing || ""); setEditando(true); }}
           >
