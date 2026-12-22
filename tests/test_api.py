@@ -104,7 +104,8 @@ def almacen(cliente, monkeypatch):
     }
     monkeypatch.setattr(main.datos, "listar_piezas", lambda: list(piezas.values()))
     monkeypatch.setattr(main.datos, "obtener_activo", lambda i: piezas.get(i))
-    monkeypatch.setattr(main.datos, "url_firmada", lambda k, n=None: f"https://s3/{k}?{n}")
+    monkeypatch.setattr(main.datos, "url_firmada", lambda k, n=None, **_: f"https://s3/{k}?{n}")
+    monkeypatch.setattr(main.datos, "completar_miniaturas", lambda piezas: None)
     monkeypatch.setattr(main.datos, "imagenes_generadas_hoy", lambda u: 10)
     return piezas
 
@@ -115,6 +116,7 @@ def test_piezas_llevan_lo_que_puede_hacer_cada_rol(cliente, almacen):
     imagen = next(p for p in r if p["activo_id"] == "i1")
     assert texto["acciones"] == ["enviar"] and texto["me_toca"]
     assert imagen["url"].startswith("https://s3/") and "s3_key" not in imagen
+    assert imagen["miniatura"] == imagen["url"]  # sin copia pequeña, la grande (I50)
     assert imagen["puede_descargar"]  # aprobada (R11)
     r = cliente.get("/api/piezas", headers=_token(cliente, APROBADOR)).json()["piezas"]
     assert next(p for p in r if p["activo_id"] == "t1")["acciones"] == []

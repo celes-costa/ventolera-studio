@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
-import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Loader, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
 import { ClipboardList, Download, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, X } from "lucide-react";
 import { llamar } from "../api.js";
@@ -17,6 +17,26 @@ function Forma({ aspecto }) {
   const ancho = an >= al ? lado : Math.round((lado * an) / al);
   const alto = al >= an ? lado : Math.round((lado * al) / an);
   return <span className="forma" style={{ width: ancho, height: alto }} aria-hidden="true" />;
+}
+
+// Mientras se genera: el hueco de la imagen, con su proporción, y las líneas de
+// viento del logotipo dibujándose. No hay porcentaje porque Bedrock no lo da (I50).
+function Generando({ aspecto, inicio, servicio }) {
+  const [an, al] = (aspecto || "1:1").split(":").map(Number);
+  return (
+    <Stack align="center" gap="sm">
+      <div className="generando" style={{ aspectRatio: `${an} / ${al}`, "--proporcion": an / al }}>
+        <svg viewBox="0 0 38 34" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <path pathLength="1" d="M4 13h17a5 5 0 1 0-5-5" />
+          <path pathLength="1" d="M4 21h25a5 5 0 1 1-5 5" />
+          <path pathLength="1" d="M4 29h10" />
+        </svg>
+      </div>
+      <Text fw={600} role="status">Generando la imagen...</Text>
+      <Text size="sm" c="dimmed" ta="center">Enviada a Amazon Bedrock ({servicio}). Suele tardar entre 10 y 45 segundos.</Text>
+      <Cronometro inicio={inicio} />
+    </Stack>
+  );
 }
 
 const FORMATOS = { "1:1": "Post 1:1", "4:5": "Feed 4:5", "9:16": "Stories 9:16", "16:9": "Banner 16:9", "2:3": "Cartel 2:3", "21:9": "Web 21:9" };
@@ -91,9 +111,10 @@ export default function Generar({ desde = null }) {
   const [cuota, setCuota] = useState(null);
   // generando: hora de inicio (o 0); cuerpo: la petición que generó la última;
   // bloqueo: 422, la ha parado la moderación.
-  const [{ ultima, cuerpo: cuerpoUltima, historial, generando, error, bloqueo }, ponerResultado] = useResultado(`${usuario.usuario}/${desde || ""}`);
+  const [{ ultima, cuerpo: cuerpoUltima, historial, generando, aspecto, conReferencia, error, bloqueo }, ponerResultado] = useResultado(`${usuario.usuario}/${desde || ""}`);
   const [completar, setCompletar] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const zonaResultado = useRef(null);
 
   useEffect(() => {
     llamar("api/imagenes/cuota").then(setCuota).catch(() => {});
@@ -142,7 +163,9 @@ export default function Generar({ desde = null }) {
       ponerResultado({ error: "Escribe una descripción de la imagen.", bloqueo: false });
       return;
     }
-    ponerResultado({ generando: Date.now(), error: "", bloqueo: false });
+    ponerResultado({ generando: Date.now(), aspecto: peticion.aspecto, conReferencia: Boolean(!anterior && referencia), error: "", bloqueo: false });
+    // Con el formulario desplazado (o en el móvil) el resultado queda fuera de la vista.
+    zonaResultado.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     try {
       const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0, sustituye_a: desde || "" };
       if (!anterior && referencia) cuerpo.referencia = await leerBase64(referencia);
@@ -218,7 +241,7 @@ export default function Generar({ desde = null }) {
               {origen && (
                 <Paper withBorder p="sm" className="peticion">
                   <Group gap="sm" wrap="nowrap" align="flex-start">
-                    <Image src={origen.pieza.url} alt={origen.pieza.descripcion} w={64} h={64} radius="sm" />
+                    <Image src={origen.pieza.miniatura || origen.pieza.url} alt={origen.pieza.descripcion} w={64} h={64} radius="sm" />
                     <div style={{ minWidth: 0 }}>
                       <Text size="sm" fw={600}>{origen.peticion ? "Cambios que te han pedido" : "Imagen que vas a rehacer"}</Text>
                       {origen.peticion && <Text size="sm" mt={2} style={{ whiteSpace: "pre-wrap" }}>{origen.peticion}</Text>}
@@ -363,14 +386,9 @@ export default function Generar({ desde = null }) {
         </Grid.Col>
 
         <Grid.Col span={{ base: 12, md: 7 }}>
-          <Card className={ultima || generando ? "" : "lienzo"} mih={470}>
+          <Card ref={zonaResultado} className={`zona-resultado ${ultima || generando ? "" : "lienzo"}`} mih={470}>
             {generando ? (
-              <Stack align="center" justify="center" mih={430} gap="xs">
-                <Loader />
-                <Text fw={600}>Generando la imagen...</Text>
-                <Text size="sm" c="dimmed">Enviada a Amazon Bedrock ({referencia ? "Stability Style Guide" : "Stability Control Structure"}). Suele tardar entre 10 y 45 segundos.</Text>
-                <Cronometro inicio={generando} />
-              </Stack>
+              <Generando aspecto={aspecto} inicio={generando} servicio={conReferencia ? "Stability Style Guide" : "Stability Control Structure"} />
             ) : error ? (
               <Stack justify="center" mih={430}>
                 <Alert color="red" icon={<TriangleAlert size={18} />} title={bloqueo ? "Bloqueada por la política de uso" : "No se ha podido generar la imagen"}>{error}</Alert>
@@ -381,7 +399,7 @@ export default function Generar({ desde = null }) {
               </Stack>
             ) : ultima ? (
               <Stack gap="sm">
-                <Image src={ultima.url} alt={ultima.descripcion} radius="md" onError={() => renovarImagen(ultima.activo_id)} />
+                <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onError={() => renovarImagen(ultima.activo_id)} />
                 <Text size="xs" c="dimmed">
                   {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
                 </Text>
@@ -430,7 +448,7 @@ export default function Generar({ desde = null }) {
                 <Text size="sm" fw={600} mt="md" mb={6}>En esta sesión</Text>
                 <SimpleGrid cols={6} spacing="xs">
                   {historial.map((p) => (
-                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.url} alt={p.descripcion} radius="sm" className="miniatura" onError={() => renovarImagen(p.activo_id)} /></a>
+                    <a key={p.activo_id} href={`#/galeria/${p.activo_id}`}><Image src={p.miniatura || p.url} alt={p.descripcion} radius="sm" className="miniatura" onError={() => renovarImagen(p.activo_id)} /></a>
                   ))}
                 </SimpleGrid>
               </>

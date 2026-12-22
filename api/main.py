@@ -188,7 +188,9 @@ def _cuota(usuario):
 
 
 def _piezas(usuario):
-    return [vista.pieza(p, usuario) for p in datos.listar_piezas() if vista.visible(p, usuario)]
+    visibles = [p for p in datos.listar_piezas() if vista.visible(p, usuario)]
+    datos.completar_miniaturas(visibles)
+    return [vista.pieza(p, usuario) for p in visibles]
 
 
 @app.get("/api/piezas")

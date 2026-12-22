@@ -19,7 +19,7 @@ function Mini({ pieza, renovar }) {
   const Icono = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
     <Paper p="sm" withBorder className="mini" component="a" href={rutaDePieza(pieza)}>
-      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.url} alt={pieza.descripcion} radius="sm" h={84} mb={8} onError={renovar} />}
+      {pieza.tipo === "imagen" && pieza.url && <Image src={pieza.miniatura || pieza.url} loading="lazy" alt={pieza.descripcion} radius="sm" h={84} mb={8} onError={renovar} />}
       <Group gap={6} wrap="nowrap" align="flex-start">
         <Icono size={15} className="icono-suave" style={{ marginTop: 3, flexShrink: 0 }} />
         <Text size="sm" fw={600} lineClamp={2}>{tituloCorto(pieza.titulo, 52)}</Text>

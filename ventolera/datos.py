@@ -12,10 +12,12 @@ Las imágenes van al bucket privado de S3, que cifra cada objeto con SSE-KMS
 URL prefirmadas que caducan a los 15 minutos.
 """
 
+import logging
+import time
 import uuid
 from datetime import datetime, timezone
 
-from ventolera import aws, config, revision
+from ventolera import aws, config, imagenes, revision
 from ventolera.permisos import PermisoDenegado, exigir
 
 # --- Utilidades --------------------------------------------------------------
@@ -151,6 +153,7 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         # Metadatos visibles en S3: ayudan a saber de dónde sale cada archivo.
         Metadata={"autor": usuario["usuario"], "generado-con-ia": "si"},
     )
+    mini_key = _subir_miniatura(s3_key, resultado.png)
 
     activo = {
         "activo_id": activo_id,
@@ -178,6 +181,8 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         "estado": "borrador",
         "comentarios_abiertos": 0,
     }
+    if mini_key:
+        activo["mini_key"] = mini_key
     if sustituye_a:
         activo["sustituye_a"] = sustituye_a   # la imagen devuelta que rehace (I49)
     aws.dynamodb().put_item(TableName=config.tabla("activos"), Item=aws.a_dynamo(activo))
@@ -188,6 +193,46 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         coste_moderacion_usd=coste_moderacion_usd or None,
     )
     return activo
+
+
+def _subir_miniatura(s3_key, png):
+    """Guarda la copia pequeña junto al PNG y devuelve su clave (I50).
+
+    Si falla, devuelve None: la imagen se ve igual, solo que tarda más.
+    """
+    mini_key = s3_key.removesuffix(".png") + "_mini.webp"
+    try:
+        aws.s3().put_object(
+            Bucket=config.BUCKET, Key=mini_key, Body=imagenes.miniatura(png),
+            ContentType="image/webp", Metadata={"generado-con-ia": "si"})
+    except Exception:
+        logging.getLogger(__name__).exception("No se ha podido crear la miniatura")
+        return None
+    return mini_key
+
+
+def completar_miniaturas(piezas, maximo=3):
+    """Crea la miniatura de las imágenes anteriores a I50, unas pocas cada vez.
+
+    Así no hay que lanzar ningún script: las antiguas se completan solas al
+    abrir las listas y ninguna petición se alarga demasiado.
+    """
+    pendientes = [p for p in piezas if p["tipo"] == "imagen" and p.get("s3_key") and not p.get("mini_key")]
+    dynamodb = aws.dynamodb()
+    for p in pendientes[:maximo]:
+        try:
+            objeto = aws.s3().get_object(Bucket=config.BUCKET, Key=p["s3_key"])
+            mini_key = _subir_miniatura(p["s3_key"], objeto["Body"].read())
+            if not mini_key:
+                continue
+            # La condición evita crear de nuevo una ficha que se acaba de borrar.
+            dynamodb.update_item(
+                TableName=config.tabla("activos"), Key={"activo_id": {"S": p["activo_id"]}},
+                UpdateExpression="SET mini_key = :m", ConditionExpression="attribute_exists(activo_id)",
+                ExpressionAttributeValues={":m": {"S": mini_key}})
+            p["mini_key"] = mini_key
+        except Exception:
+            logging.getLogger(__name__).exception("Miniatura pendiente de %s", p["activo_id"])
 
 
 def _listar_activos(tipo=None, orden="fecha"):
@@ -219,9 +264,29 @@ def listar_imagenes():
     return _listar_activos("imagen")
 
 
-def url_firmada(s3_key, nombre_descarga=None):
+_SEGUNDOS_REUTILIZAR = 10 * 60   # los enlaces caducan a los 15 minutos
+_enlaces = {}                    # s3_key -> (enlace, momento en que se firmó)
+
+
+def url_para_ver(s3_key):
+    """Enlace temporal para ver una imagen, el mismo durante 10 minutos (D11).
+
+    Si el enlace cambiase en cada petición, el navegador descargaría otra vez
+    la misma imagen al cambiar de página (I50).
+    """
+    ahora = time.monotonic()
+    enlace, firmado = _enlaces.get(s3_key, (None, 0))
+    if enlace is None or ahora - firmado > _SEGUNDOS_REUTILIZAR:
+        enlace = url_firmada(s3_key, guardar_en_navegador=True)
+        _enlaces[s3_key] = (enlace, ahora)
+    return enlace
+
+
+def url_firmada(s3_key, nombre_descarga=None, guardar_en_navegador=False):
     """URL temporal para ver o descargar una imagen privada de S3."""
     parametros = {"Bucket": config.BUCKET, "Key": s3_key}
+    if guardar_en_navegador:
+        parametros["ResponseCacheControl"] = f"private, max-age={_SEGUNDOS_REUTILIZAR}"
     if nombre_descarga:
         parametros["ResponseContentDisposition"] = f'attachment; filename="{nombre_descarga}"'
     return aws.s3().generate_presigned_url(
@@ -261,6 +326,8 @@ def borrar_pieza(usuario, pieza):
             {"activo_id": activo_id, "fecha_id": c["fecha_id"]}))
     if pieza.get("s3_key"):
         aws.s3().delete_object(Bucket=config.BUCKET, Key=pieza["s3_key"])
+    if pieza.get("mini_key"):
+        aws.s3().delete_object(Bucket=config.BUCKET, Key=pieza["mini_key"])
     if pieza.get("sustituye_a"):
         _soltar_sustituida(pieza)
     registrar_evento(usuario["usuario"], "pieza_borrada", activo_id=activo_id,
