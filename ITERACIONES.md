@@ -56,8 +56,8 @@ Problemas que encontramos, por qué pasaron, cómo los resolvimos y dónde está
 ## Pruebas pendientes del bloque 1
 
 - Prueba de humo con Claude Haiku 5.5 en Londres usando el usuario de la app (D20).
-- Tríptico (R2): realista y óleo hechos con la semilla 3297225441; falta el anime, que bloqueó el filtro (I15). Repetirlo con la descripción en inglés.
+- Tríptico (R2): hecho el 22/12 con unas zapatillas y la semilla 1750188942, [en realista, anime y óleo](evidencias/R2_tres_estilos_misma_semilla.jpg). El anime no se bloqueó, así que en I15 el problema era esa descripción y no el estilo. En el óleo sale una firma inventada en la esquina y en realista y óleo una etiqueta con letras sin sentido: hay que retocarlas antes de publicar.
 
 Resultados del 19/12 (I13): con el negativo nuevo la etiqueta deformada pasa a leerse casi bien ("HORCHATA"), aunque sigue habiendo etiqueta; la referencia no era la misma, así que no es una comparación exacta ([captura](evidencias/I13_negativo_nuevo_style_guide.png)). Con la descripción en inglés desaparecen los limones y naranjas, pero los fartons salen como cruasanes: el modelo no conoce el producto ([captura](evidencias/I13_descripcion_en_ingles.png)). Para D4: el inglés ayuda algo; los productos locales hay que describirlos por su forma o retocarlos en diseño.
-- URL de descarga caducada pasados 15 minutos y acceso sin firma con respuesta 403 (R3, R10).
-- Saber si Bedrock cobra una imagen que bloquea el filtro de Stability (para los costes de AI First).
+- Hecho el 22/12: el enlace de una imagen [deja de funcionar a los 15 minutos](evidencias/R3_enlace_caducado_real.png) y [sin firma da acceso denegado](evidencias/R10_acceso_sin_firma_real.png) (R3, R10).
+- Saber si Bedrock cobra una imagen que bloquea el filtro de Stability: parece que no. Cost Explorer cobra 43 imágenes, justo las que salieron bien, sin contar la de anime bloqueada (I15).
