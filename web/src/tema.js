@@ -33,6 +33,11 @@ export const tema = createTheme({
     Textarea: { defaultProps: { radius: "md" } },
     Badge: { defaultProps: { radius: "sm", variant: "light" }, styles: { root: { textTransform: "none", fontWeight: 600, letterSpacing: 0 } } },
     Chip: { defaultProps: { radius: "sm" } },
+    // Nombres para lectores de pantalla (I49).
+    Modal: { defaultProps: { closeButtonProps: { "aria-label": "Cerrar" } } },
+    Alert: { defaultProps: { closeButtonLabel: "Cerrar el aviso" } },
+    Notification: { defaultProps: { closeButtonProps: { "aria-label": "Cerrar el aviso" } } },
+    PasswordInput: { defaultProps: { visibilityToggleButtonProps: { "aria-label": "Mostrar u ocultar la contraseña" } } },
     Tooltip: { defaultProps: { withArrow: true, multiline: true, maw: 280 } },
   },
 });

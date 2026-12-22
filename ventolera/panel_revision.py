@@ -58,6 +58,9 @@ def pasos_html(estado):
 def _linea_estado(pieza):
     estado = pieza["estado"]
     if estado == "en_revision" and pieza.get("enviado"):
+        if pieza.get("estado_fecha", pieza["enviado"]) != pieza["enviado"]:
+            return (f"{escapar_md(pieza.get('estado_por_nombre', ''))} deshizo la aprobación el "
+                    f"{ui.fecha_local(pieza['estado_fecha'])}. Vuelve a estar en revisión.")
         return (f"Enviada por {escapar_md(pieza.get('estado_por_nombre', ''))} el "
                 f"{ui.fecha_local(pieza['enviado'])}. Mientras está en revisión nadie la edita.")
     if estado == "aprobado":
@@ -125,7 +128,7 @@ def cabecera_pieza(pieza, usuario, *, titulo, detalle, avisos=(), descarga=None)
     clave_pidiendo = f"pidiendo_cambios_{activo_id}"
     pidiendo = "pedir_cambios" in acciones and st.session_state.get(clave_pidiendo, False)
     le_toca, frase = revision.turno(pieza, usuario)
-    if acciones and not le_toca:
+    if usuario["rol"] == "administrador" and acciones and not le_toca:
         # El administrador puede mover piezas ajenas: que no parezca que solo espera.
         frase += " · puedes actuar como administrador"
     nombre_version = (f"la v{pieza['version_actual']}" if pieza.get("version_actual")

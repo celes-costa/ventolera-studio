@@ -12,6 +12,7 @@ de acceso en ningún sitio.
 import base64
 import binascii
 import logging
+from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -242,6 +243,12 @@ def ficha(activo_id: str, usuario=Usuario):
         "comentarios": [vista.comentario(c, p, usuario)
                         for c in datos.listar_comentarios(activo_id)],
     }
+    # Imagen rehecha: el aprobador ve la anterior y lo que pidió (I49).
+    anterior = datos.obtener_activo(p["sustituye_a"]) if p.get("sustituye_a") else None
+    if anterior:
+        respuesta["anterior"] = {
+            "pieza": vista.pieza(anterior, usuario),
+            "comentarios": datos.listar_comentarios(anterior["activo_id"])}
     if p["tipo"] == "texto":
         versiones = datos.listar_versiones(activo_id)
         for v in versiones:
@@ -295,6 +302,8 @@ class PeticionImagen(BaseModel):
     # Bloque 4 (I45, D33): si la descripción habla de personas, pedir variedad
     # de perfiles. En una foto de producto no se añade (I48).
     diversidad: bool = True
+    # Imagen con cambios pedidos que se rehace (I49).
+    sustituye_a: str = Field(default="", max_length=64)
 
 
 @app.get("/api/imagenes/cuota")
@@ -378,6 +387,10 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
         _bloquear(usuario, salida, "imagen", coste_previo=entrada.coste_usd,
                   coste_usd=resultado.coste_usd, modelo=modelo, descripcion=resumen)
 
+    # Si la anterior ya no está o no es suya, la imagen se guarda sin enlazarla:
+    # ya está pagada y no es motivo para perderla.
+    anterior = datos.obtener_activo(peticion.sustituye_a) if peticion.sustituye_a else None
+    enlazar = bool(anterior) and revision.puede_sustituir(anterior, usuario)
     if resultado.model_id == costes.MODELO_SIMULADO:
         nombre_modelo = "imagen simulada"
     resultado.png = imagenes.marcar_como_ia(resultado.png, nombre_modelo)
@@ -386,6 +399,7 @@ def generar_imagen(peticion: PeticionImagen, usuario=Usuario):
         aspecto=peticion.aspecto, modelo_nombre=nombre_modelo,
         semilla_aleatoria=peticion.semilla == 0, cliente=peticion.cliente,
         briefing=peticion.encargo, diversidad=diversidad,
+        sustituye_a=peticion.sustituye_a if enlazar else "",
         coste_moderacion_usd=round(entrada.coste_usd + salida.coste_usd, 6))
     return {"pieza": vista.pieza(activo, usuario), "cuota": _cuota(usuario)}
 
@@ -425,6 +439,11 @@ class Descartar(BaseModel):
     operacion: str
 
 
+class AjustesTexto(BaseModel):
+    tono: str = Field(default="", max_length=200)
+    marcas: list[Annotated[str, Field(max_length=60)]] = Field(default=[], max_length=20)
+
+
 def _marcas(p):
     # Las marcas del texto y el cliente: si una propuesta los pierde, se avisa (R5).
     return p.get("marcas", []) + ([p["cliente"]] if p.get("cliente") else [])
@@ -442,6 +461,14 @@ def crear_texto(nuevo: NuevoTexto, usuario=Usuario):
     activo = datos.crear_texto(usuario, nuevo.titulo, nuevo.cliente, nuevo.texto,
                                nuevo.marcas, nuevo.encargo)
     return {"pieza": vista.pieza(activo, usuario)}
+
+
+@app.put("/api/textos/{activo_id}/ajustes")
+def guardar_ajustes(activo_id: str, cuerpo: AjustesTexto, usuario=Usuario):
+    """Tono de marca y nombres protegidos del texto, para todas sus propuestas (I49)."""
+    p = _texto(activo_id, usuario)
+    datos.guardar_ajustes_texto(usuario, p, cuerpo.tono, cuerpo.marcas)
+    return {"pieza": vista.pieza(datos.obtener_activo(activo_id), usuario)}
 
 
 @app.post("/api/textos/{activo_id}/claude")

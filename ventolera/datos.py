@@ -132,7 +132,7 @@ def imagenes_generadas_hoy(usuario):
 
 def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_nombre,
                    semilla_aleatoria=False, cliente="", briefing="", coste_moderacion_usd=0,
-                   diversidad=False):
+                   diversidad=False, sustituye_a=""):
     """Sube el PNG a S3, crea el activo en DynamoDB y registra el coste.
 
     Devuelve el activo guardado. Comprueba el permiso otra vez aquí, en el
@@ -178,6 +178,8 @@ def guardar_imagen(usuario, resultado, *, descripcion, estilo, aspecto, modelo_n
         "estado": "borrador",
         "comentarios_abiertos": 0,
     }
+    if sustituye_a:
+        activo["sustituye_a"] = sustituye_a   # la imagen devuelta que rehace (I49)
     aws.dynamodb().put_item(TableName=config.tabla("activos"), Item=aws.a_dynamo(activo))
     registrar_evento(
         usuario["usuario"], "imagen_generada",
@@ -259,6 +261,8 @@ def borrar_pieza(usuario, pieza):
             {"activo_id": activo_id, "fecha_id": c["fecha_id"]}))
     if pieza.get("s3_key"):
         aws.s3().delete_object(Bucket=config.BUCKET, Key=pieza["s3_key"])
+    if pieza.get("sustituye_a"):
+        _soltar_sustituida(pieza)
     registrar_evento(usuario["usuario"], "pieza_borrada", activo_id=activo_id,
                      tipo_pieza=pieza["tipo"], estado=pieza["estado"],
                      titulo=titulo_corto(pieza.get("titulo") or "", 60))
@@ -426,16 +430,23 @@ def cambiar_estado(usuario, pieza, accion, comentario=""):
         cambios += ["aprobado_fecha = :f", "aprobado_por_nombre = :n"]
         if version is not None:
             cambios.append("version_aprobada = :v")
+    expresion = "SET " + ", ".join(cambios)
+    if accion == "deshacer_aprobacion":
+        # Deja de constar como aprobada; quién la aprobó sigue en la actividad.
+        expresion += " REMOVE aprobado_fecha, aprobado_por_nombre, version_aprobada"
     try:
         aws.dynamodb().update_item(
             TableName=config.tabla("activos"),
             Key={"activo_id": {"S": pieza["activo_id"]}},
-            UpdateExpression="SET " + ", ".join(cambios),
+            UpdateExpression=expresion,
             ConditionExpression=condicion,
             ExpressionAttributeValues=aws.a_dynamo(valores),
         )
     except aws.dynamodb().exceptions.ConditionalCheckFailedException as error:
         raise Conflicto("La pieza ha cambiado mientras la revisabas.") from error
+
+    if accion == "enviar" and pieza.get("sustituye_a"):
+        _marcar_sustituida(pieza)
 
     # Primero la actividad ("aprobó la v3") y después el comentario que la acompaña.
     _anotar(pieza, usuario, accion, version)
@@ -445,6 +456,60 @@ def cambiar_estado(usuario, pieza, accion, comentario=""):
                      accion=accion, desde=regla["desde"], hacia=regla["hacia"],
                      version=version)
     return {**pieza, "estado": regla["hacia"]}
+
+
+def _marcar_sustituida(nueva):
+    """Al enviar una imagen rehecha, la anterior sale de los pendientes (I49).
+
+    Si la anterior ya no existe o ha cambiado de estado, no hay nada que marcar.
+    """
+    dynamodb = aws.dynamodb()
+    try:
+        dynamodb.update_item(
+            TableName=config.tabla("activos"),
+            Key={"activo_id": {"S": nueva["sustituye_a"]}},
+            UpdateExpression="SET sustituida_por = :n",
+            ConditionExpression="estado = :r",
+            ExpressionAttributeValues=aws.a_dynamo(
+                {":n": nueva["activo_id"], ":r": "rechazado"}),
+        )
+    except dynamodb.exceptions.ConditionalCheckFailedException:
+        pass
+
+
+def _soltar_sustituida(borrada):
+    """Si se borra la imagen nueva, la anterior vuelve a estar pendiente (I49)."""
+    dynamodb = aws.dynamodb()
+    try:
+        dynamodb.update_item(
+            TableName=config.tabla("activos"),
+            Key={"activo_id": {"S": borrada["sustituye_a"]}},
+            UpdateExpression="REMOVE sustituida_por",
+            ConditionExpression="sustituida_por = :n",
+            ExpressionAttributeValues=aws.a_dynamo({":n": borrada["activo_id"]}),
+        )
+    except dynamodb.exceptions.ConditionalCheckFailedException:
+        pass
+
+
+def guardar_ajustes_texto(usuario, pieza, tono, marcas):
+    """Tono de marca y nombres que Claude no puede perder (R5), guardados con el texto (I49)."""
+    exigir(usuario, "editar_texto")
+    revision.estado_tras_editar(pieza["estado"])
+    dynamodb = aws.dynamodb()
+    try:
+        dynamodb.update_item(
+            TableName=config.tabla("activos"),
+            Key={"activo_id": {"S": pieza["activo_id"]}},
+            UpdateExpression="SET tono = :t, marcas = :m",
+            ConditionExpression="estado = :e",
+            ExpressionAttributeValues=aws.a_dynamo({
+                ":t": tono.strip(), ":m": [m.strip() for m in marcas if m.strip()],
+                ":e": pieza["estado"]}),
+        )
+    except dynamodb.exceptions.ConditionalCheckFailedException as error:
+        raise Conflicto("La pieza ha cambiado mientras editabas los ajustes.") from error
+    registrar_evento(usuario["usuario"], "ajustes_editados", activo_id=pieza["activo_id"])
 
 
 def comentar(usuario, pieza, texto, version=None):

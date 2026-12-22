@@ -20,9 +20,15 @@ export function ProveedorApp({ usuario, children }) {
   // Cuántas piezas esperan algo de este usuario, para el número del menú.
   // Se recalcula al cambiar de página, tras cada acción y cada minuto.
   const [pendientes, setPendientes] = useState(0);
+  // Huella de todas las piezas: cuando cambia, las listas abiertas se recargan y no
+  // se quedan por detrás del número del menú (I49).
+  const [huella, setHuella] = useState("");
   const refrescarPendientes = useCallback(() => {
     llamar("api/piezas")
-      .then((d) => setPendientes(d.piezas.filter((p) => p.me_toca).length))
+      .then((d) => {
+        setPendientes(d.piezas.filter((p) => p.me_toca).length);
+        setHuella(huellaDe(d.piezas));
+      })
       .catch(() => {});
   }, []);
   useEffect(() => {
@@ -38,8 +44,22 @@ export function ProveedorApp({ usuario, children }) {
   if (error) return <Alert color="red" m="xl">{error}</Alert>;
   if (!config) return <Cargando />;
   return (
-    <Contexto.Provider value={{ usuario, config, puede, pendientes, refrescarPendientes }}>{children}</Contexto.Provider>
+    <Contexto.Provider value={{ usuario, config, puede, pendientes, huella, refrescarPendientes }}>{children}</Contexto.Provider>
   );
+}
+
+function huellaDe(piezas) {
+  return piezas.map((p) => [p.activo_id, p.estado, p.version_actual, p.actualizado, p.comentarios_abiertos, p.sustituida].join(":")).join("|");
+}
+
+// Recarga una lista abierta cuando otra persona mueve o crea una pieza.
+export function useListaAlDia(piezas, recargar) {
+  const { huella } = useApp();
+  const vista = useRef("");
+  vista.current = piezas ? huellaDe(piezas) : "";
+  useEffect(() => {
+    if (huella && vista.current && huella !== vista.current) recargar();
+  }, [huella, recargar]);
 }
 
 export function useApp() {
