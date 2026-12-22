@@ -22,7 +22,7 @@ Para ver la moderación sin gastar, pide en Generar una imagen "al estilo de Pix
 
 | Bloque | Requisitos | Estado |
 |---|---|---|
-| 1. Generación de imágenes | R1, R2, R3 | Hecho y probado con Bedrock real. Faltan la imagen de anime del tríptico y la prueba del enlace caducado |
+| 1. Generación de imágenes | R1, R2, R3 | Hecho y probado con Bedrock real. Falta la imagen de anime del tríptico |
 | 2. Edición de contenido | R4, R5, R6 | Hecho y probado con Claude real; batería de R5 con Sonnet 4.6 para corregir y Haiku 4.5 para el resto |
 | 3. Colaboración | R7, R8, R9 | Hecho y probado en la aplicación publicada con los cuatro roles, incluido el conflicto entre dos sesiones |
 | 4. Ética y seguridad | R10, R11, R12 | Hecho y probado en real: filtro propio, Guardrails (batería 9/10 sin falsos positivos), prueba de sesgo con mitigación y página de uso responsable. |
@@ -270,7 +270,7 @@ La página Costes, para el administrador y el aprobador, resume el gasto de cada
 |---|---|---|---|
 | R1 | `web/src/paginas/Generar.jsx`, `POST /api/imagenes`, `ventolera/imagenes.py` (Control Structure y Style Guide) | [Generar en la aplicación publicada](evidencias/R1_generar_real.png). Prueba en CloudShell (I10); demo con Bedrock real: [Control Structure](evidencias/R1_control_structure_demo.png) (9,2 s) y [Style Guide](evidencias/R1_style_guide_demo.png) (43,5 s), 0,07 USD cada una | Hecho |
 | R2 | `ventolera/estilos.py`, `web/src/paginas/Generar.jsx` | `tests/test_imagenes.py`; tríptico: [óleo](evidencias/R2_oleo_control_structure.png) y realista hechos, anime bloqueado por el filtro (I15) | Casi hecho |
-| R3 | `web/src/paginas/Galeria.jsx`, `datos.url_firmada` | [Galería en la versión de Streamlit](evidencias/R3_galeria_demo.png); prueba de enlace caducado pendiente | Casi hecho |
+| R3 | `web/src/paginas/Galeria.jsx`, `datos.url_firmada` | [Galería en la versión de Streamlit](evidencias/R3_galeria_demo.png); [enlace caducado a los 15 minutos](evidencias/R3_enlace_caducado_real.png) (22/12) | Hecho |
 | R4 | `web/src/paginas/Textos.jsx`, `ventolera/textos.py` (resumir, expandir, corregir, variaciones) | `tests/test_textos.py`; [propuesta de corrección](evidencias/R4_propuesta_corregir_simulado.png) y [variaciones](evidencias/R4_variaciones_simulado.png) en modo simulado; [corrección con Claude Haiku 4.5 real](evidencias/R4_corregir_haiku45_real.png) y [con Claude Sonnet 4.6](evidencias/R4_corregir_sonnet46_real.png) | Hecho: las cuatro operaciones probadas con Claude real en la batería de R5 |
 | R5 | `textos.revisar` (cifras, fechas, marcas, longitud) y prompts por operación | `tests/test_textos.py`; batería `scripts/bateria_textos.py` con informes en `evidencias/R5_bateria*.json`: 10 de 10 errores corregidos con Sonnet 4.6, sin cifras perdidas al corregir (I17, I18) | Hecho |
 | R6 | `textos.nueva_version`, `textos.revertir`, `datos.guardar_version` | `test_r6_tres_ediciones_comparar_y_revertir`; [historial en la aplicación publicada](evidencias/R6_historial_real.png) | Hecho |
