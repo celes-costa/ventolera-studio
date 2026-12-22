@@ -184,6 +184,9 @@ export default function Generar({ desde = null }) {
   const tocaEnviar = !generando && ultima?.estado === "borrador" && !cambiado;
   const sinCupo = !config.simulado && cuota?.quedan === 0;
 
+  // Nunca los dos a la vez: si toca generar, los botones del resultado lo pierden (I54).
+  const relleno = tocaEnviar || sinCupo ? "filled" : "default";
+
   // Con el límite agotado se vuelve a preguntar cada minuto y al volver a la
   // pestaña, para que los botones se activen solos a medianoche (I54).
   useEffect(() => {
@@ -455,14 +458,14 @@ export default function Generar({ desde = null }) {
                 <Group gap="sm"><EstadoBadge estado={ultima.estado} /><Text size="sm" c="dimmed">{FRASE_ESTADO[ultima.estado]}</Text></Group>
                 <Group gap="sm">
                   {ultima.estado === "borrador" && !ultima.falta_para_enviar && (
-                    <Button leftSection={<Send size={16} />} loading={ocupado} onClick={() => enviar(ultima)}>Enviar a revisión</Button>
+                    <Button variant={relleno} leftSection={<Send size={16} />} loading={ocupado} onClick={() => enviar(ultima)}>Enviar a revisión</Button>
                   )}
                   {ultima.estado === "borrador" && ultima.falta_para_enviar && (
                     <Tooltip label={`Falta ${ultima.falta_para_enviar}. Lo pones aquí mismo y se envía.`}>
-                      <Button leftSection={<Send size={16} />} onClick={() => setCompletar(true)}>Completar y enviar</Button>
+                      <Button variant={relleno} leftSection={<Send size={16} />} onClick={() => setCompletar(true)}>Completar y enviar</Button>
                     </Tooltip>
                   )}
-                  {ultima.puede_descargar && <Button leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(ultima)}>Descargar para publicar</Button>}
+                  {ultima.puede_descargar && <Button variant={relleno} leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(ultima)}>Descargar para publicar</Button>}
                   <Tooltip label="La misma descripción, estilo y formato con otra semilla.">
                     <Button variant="default" leftSection={<RefreshCw size={16} />} disabled={sinCupo} onClick={() => generar(cuerpoUltima)}>Otra variación</Button>
                   </Tooltip>
