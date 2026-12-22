@@ -60,4 +60,4 @@ Problemas que encontramos, por qué pasaron, cómo los resolvimos y dónde está
 
 Resultados del 19/12 (I13): con el negativo nuevo la etiqueta deformada pasa a leerse casi bien ("HORCHATA"), aunque sigue habiendo etiqueta; la referencia no era la misma, así que no es una comparación exacta ([captura](evidencias/I13_negativo_nuevo_style_guide.png)). Con la descripción en inglés desaparecen los limones y naranjas, pero los fartons salen como cruasanes: el modelo no conoce el producto ([captura](evidencias/I13_descripcion_en_ingles.png)). Para D4: el inglés ayuda algo; los productos locales hay que describirlos por su forma o retocarlos en diseño.
 - Hecho el 22/12: el enlace de una imagen [deja de funcionar a los 15 minutos](evidencias/R3_enlace_caducado_real.png) y [sin firma da acceso denegado](evidencias/R10_acceso_sin_firma_real.png) (R3, R10).
-- Saber si Bedrock cobra una imagen que bloquea el filtro de Stability (para los costes de AI First).
+- Saber si Bedrock cobra una imagen que bloquea el filtro de Stability: parece que no. Cost Explorer cobra 43 imágenes, justo las que salieron bien, sin contar la de anime bloqueada (I15).

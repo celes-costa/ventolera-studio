@@ -26,7 +26,7 @@ Para ver la moderación sin gastar, pide en Generar una imagen "al estilo de Pix
 | 2. Edición de contenido | R4, R5, R6 | Hecho y probado con Claude real; batería de R5 con Sonnet 4.6 para corregir y Haiku 4.5 para el resto |
 | 3. Colaboración | R7, R8, R9 | Hecho y probado en la aplicación publicada con los cuatro roles, incluido el conflicto entre dos sesiones |
 | 4. Ética y seguridad | R10, R11, R12 | Hecho y probado en real: filtro propio, Guardrails (batería 9/10 sin falsos positivos), prueba de sesgo con mitigación y página de uso responsable. |
-| 5. Despliegue y medición | R13, R14, R15 | Panel de costes hecho y con datos reales, falta cuadrarlo con Cost Explorer. R14 pendiente de la prueba con dos personas de fuera. R15: reintentos y límite diario hechos |
+| 5. Despliegue y medición | R13, R14, R15 | Panel de costes hecho, con datos reales y cuadrado con Cost Explorer. R14 pendiente de la prueba con dos personas de fuera. R15: reintentos y límite diario hechos |
 
 ## Cómo funciona
 
@@ -248,6 +248,18 @@ Sin mitigar, el modelo dibuja casi siempre a un hombre blanco de 30 a 50 años, 
 
 La página Costes, para el administrador y el aprobador, resume el gasto de cada mes por día, por operación y por persona, con la media por imagen y por edición de texto, y se descarga en CSV. Sale del registro de eventos, donde cada llamada guarda sus tokens o su imagen y su coste con los precios de lista de AWS ([captura real del 22/12](evidencias/R13_costes_real.png): 0,7082 USD, con 10 imágenes a 0,07 USD, 4 correcciones a 0,0018 USD de media y la moderación de una imagen a 0,0010 USD). No es la factura: no cuenta las pruebas hechas con scripts, el almacenamiento ni los impuestos.
 
+**Cuadre con AWS (22/12).** Cost Explorer da 3,15 USD en diciembre, sin restar los créditos de la cuenta ([total](evidencias/R13_cost_explorer_total.png), [por servicio](evidencias/R13_cost_explorer_servicios.png)). Lo comparo con lo que registraron la app y los scripts:
+
+| Servicio | Lo registrado | USD registrados | Cost Explorer |
+|---|---|---|---|
+| Stability | 43 imágenes: 32 de la prueba de sesgo, 9 de la app y 2 de la primera prueba en CloudShell | 3,01 | 3,01 |
+| Claude Sonnet 4.6 | Batería de textos (0,0850) y 3 correcciones en la app (0,0065) | 0,09 | 0,09 |
+| Claude Haiku 4.5 | Dos baterías de textos (0,0344) y 1 corrección en la app (0,0007) | 0,04 | 0,04 |
+| Guardrails (Bedrock) | Dos baterías de moderación | 0,01 | 0,01 |
+| **Total** | | **3,15** | **3,15** |
+
+Las 3 imágenes de la mañana del 22/12 no están en la tabla: AWS tarda hasta 24 horas en actualizar los datos y la cuenta sale exacta sin ellas. Lambda, S3, DynamoDB y el resto de servicios salen a 0,00 USD con este uso.
+
 ## Roles y permisos (R8)
 
 | Acción | Administrador | Diseñador | Redactor | Aprobador |
@@ -280,7 +292,7 @@ La página Costes, para el administrador y el aprobador, resume el gasto de cada
 | R10 | Bucket SSE-KMS, tablas con aws/dynamodb, bcrypt, secretos fuera del repo | `tests/test_auth.py`; [tablas cifradas con KMS](evidencias/R10_tablas_dynamodb_cifradas.png) (18/12); [imágenes cifradas con SSE-KMS](evidencias/R10_s3_cifrado_kms_real.png) y [acceso sin firma denegado](evidencias/R10_acceso_sin_firma_real.png) (22/12) | Hecho |
 | R11 | Metadatos "Generado con IA" en cada PNG; "Descargar para publicar" solo en piezas aprobadas (`revision.puede_descargar_para_publicar`) | `tests/test_imagenes.py`, `tests/test_revision.py`; [imagen sin aprobar](evidencias/R11_imagen_sin_aprobar_simulado.png) y [aprobada con descarga](evidencias/R11_imagen_aprobada_descarga_simulado.png) ; [página Uso responsable](evidencias/R11_uso_responsable_real.png), filtro propio de derechos de autor, [prueba de sesgo](evidencias/R11_sesgo_sin_mitigar.jpg) y [casilla de variedad](evidencias/I45_casilla_diversidad.png) (bloque 4) | Hecho |
 | R12 | `ventolera/moderacion.py` (filtro propio y guardrail), guardrail en `api/template.yaml`, evento `contenido_bloqueado` | `tests/test_moderacion.py`, pruebas de API; [batería v1: 8/10](evidencias/R12_bateria_moderacion_1.png); [v2: 9/10, 0 falsos positivos, 2/3 casos nuevos](evidencias/R12_bateria_moderacion_2.png) (I44) ; en la app real: [aviso de bloqueo](evidencias/R12_bloqueo_real_generar.png) y [línea en el registro del administrador](evidencias/R12_registro_admin_bloqueo_real.png) | Hecho, con la limitación de la suplantación sin nombre |
-| R13 | `GET /api/costes`, `ventolera/gasto.py`, `web/src/paginas/Costes.jsx` | `tests/test_gasto.py`, `tests/test_api.py`; [panel con el gasto real](evidencias/R13_costes_real.png); falta el cuadre con Cost Explorer | Casi hecho |
+| R13 | `GET /api/costes`, `ventolera/gasto.py`, `web/src/paginas/Costes.jsx` | `tests/test_gasto.py`, `tests/test_api.py`; [panel con el gasto real](evidencias/R13_costes_real.png); cuadra con [Cost Explorer](evidencias/R13_cost_explorer_servicios.png) (ver Costes) | Hecho |
 | R14 | Aplicación publicada en Amplify y guía de prueba de este README | Falta la prueba con dos personas de fuera | Pendiente |
 | R15 | Reintentos de botocore, mensajes de error, límite diario | Pendiente de error provocado | Parcial |
 
