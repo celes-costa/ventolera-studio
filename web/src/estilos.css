@@ -390,6 +390,26 @@ body {
 }
 
 /* Generar: estilo y formato en rejilla, y barra fija con el botón (I37) */
+/* Lo elegido (opciones, filtros, pestañas y páginas) va en azul claro con borde
+   en toda la app. El relleno oscuro se reserva para el botón principal (I53). */
+.mantine-Chip-label[data-checked],
+.mantine-Chip-label[data-checked]:hover,
+.mantine-Tabs-tab[data-variant="pills"][data-active],
+.mantine-Tabs-tab[data-variant="pills"][data-active]:hover,
+.mantine-Pagination-control[data-active],
+.mantine-Pagination-control[data-active]:hover,
+.mantine-SegmentedControl-indicator {
+  background: var(--mantine-color-cielo-0);
+  border: 1px solid var(--mantine-color-cielo-8);
+  color: var(--mantine-color-noche-8);
+  box-shadow: none;
+}
+.mantine-Chip-label[data-checked] {
+  font-weight: 600;
+}
+.mantine-Chip-label[data-checked] .mantine-Chip-checkIcon {
+  color: var(--mantine-color-cielo-8);
+}
 .rejilla-opciones .mantine-Chip-root,
 .rejilla-opciones .mantine-Chip-label {
   width: 100%;
@@ -398,7 +418,7 @@ body {
   justify-content: flex-start;
   padding-inline: 12px !important;
 }
-/* El relleno oscuro ya marca la opción elegida; el check sobra y descuadra. */
+/* El borde y el fondo azul claro ya marcan la elegida; el check descuadra. */
 .rejilla-opciones .mantine-Chip-iconWrapper {
   display: none;
 }

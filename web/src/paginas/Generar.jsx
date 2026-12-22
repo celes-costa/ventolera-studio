@@ -176,6 +176,12 @@ export default function Generar({ desde = null }) {
     setPrevio(null);
   }
   const hayAlgo = Boolean(form.descripcion.trim() || form.cliente.trim() || form.encargo.trim() || form.negativo.trim() || referencia || ultima);
+  // Con una imagen sin enviar y el formulario igual, lo siguiente es enviarla: el
+  // botón de generar pierde el relleno. Si se cambia algo, lo recupera (I53).
+  const cambiado = Boolean(referencia) !== Boolean(cuerpoUltima?.referencia)
+    || ["descripcion", "estilo", "aspecto", "negativo", "diversidad"].some((c) => form[c] !== cuerpoUltima?.[c])
+    || (Number(form.semilla) || 0) !== (cuerpoUltima?.semilla || 0);
+  const tocaEnviar = !generando && ultima?.estado === "borrador" && !cambiado;
   const sinCupo = !config.simulado && cuota?.quedan === 0;
   const precio = formatoUsd(Object.values(cfg.modelos)[0].precio_imagen);
 
@@ -410,7 +416,7 @@ export default function Generar({ desde = null }) {
                   {precio}, de 10 a 45 s
                   <br /><Anchor href="#/uso" size="xs">Pautas de uso</Anchor>
                 </Text>
-                <Button size="md" className="boton-generar" style={{ flexShrink: 0 }} loading={Boolean(generando)} disabled={sinCupo} onClick={() => generar()}>
+                <Button size="md" variant={tocaEnviar ? "default" : "filled"} className="boton-generar" style={{ flexShrink: 0 }} loading={Boolean(generando)} disabled={sinCupo} onClick={() => generar()}>
                   Generar imagen
                 </Button>
               </Group>
