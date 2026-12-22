@@ -87,7 +87,7 @@ Todo se hace desde el navegador: AWS CloudShell para preparar AWS y desplegar la
 Entra en la consola de AWS con tu usuario administrador, comprueba arriba a la derecha que la región es **Oregon (us-west-2)** y abre CloudShell (icono `>_` de la barra superior). Cuando aparezca el terminal, pega:
 
 ```bash
-git clone -b claude/project-thread-mq2j5f https://github.com/celes-costa/ventolera-studio.git
+git clone https://github.com/celes-costa/ventolera-studio.git
 cd ventolera-studio
 python3 scripts/crear_tablas.py
 pip3 install bcrypt

@@ -38,7 +38,7 @@ Errores: 401 sin sesión, 403 sin permiso, 409 conflicto con otra sesión, 422 r
 ## Desplegar desde AWS CloudShell (Oregón)
 
 ```bash
-cd ventolera-studio && git fetch origin claude/project-thread-mq2j5f && git checkout claude/project-thread-mq2j5f
+cd ventolera-studio && git pull
 bash api/desplegar.sh <bucket-de-la-galeria>
 ```
 
