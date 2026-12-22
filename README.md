@@ -294,7 +294,7 @@ Las 3 imágenes de la mañana del 22/12 no están en la tabla: AWS tarda hasta 2
 | R12 | `ventolera/moderacion.py` (filtro propio y guardrail), guardrail en `api/template.yaml`, evento `contenido_bloqueado` | `tests/test_moderacion.py`, pruebas de API; [batería v1: 8/10](evidencias/R12_bateria_moderacion_1.png); [v2: 9/10, 0 falsos positivos, 2/3 casos nuevos](evidencias/R12_bateria_moderacion_2.png) (I44) ; en la app real: [aviso de bloqueo](evidencias/R12_bloqueo_real_generar.png) y [línea en el registro del administrador](evidencias/R12_registro_admin_bloqueo_real.png) | Hecho, con la limitación de la suplantación sin nombre |
 | R13 | `GET /api/costes`, `ventolera/gasto.py`, `web/src/paginas/Costes.jsx` | `tests/test_gasto.py`, `tests/test_api.py`; [panel con el gasto real](evidencias/R13_costes_real.png); cuadra con [Cost Explorer](evidencias/R13_cost_explorer_servicios.png) (ver Costes) | Hecho |
 | R14 | Aplicación publicada en Amplify y guía de prueba de este README | Falta la prueba con dos personas de fuera | Pendiente |
-| R15 | Reintentos de botocore, mensajes de error, límite diario | Pendiente de error provocado | Parcial |
+| R15 | Reintentos de botocore, mensajes de error, límite diario | Error real del filtro de Stability [explicado en pantalla](evidencias/I15_anime_bloqueado.png) (I15), sin cobrarlo ni contarlo para el límite; [contador del límite diario](evidencias/R1_generar_real.png); `tests/test_api.py` | Hecho |
 
 ## Seguridad
 
