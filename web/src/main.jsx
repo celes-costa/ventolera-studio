@@ -12,7 +12,8 @@ import App from "./App.jsx";
 createRoot(document.getElementById("raiz")).render(
   <StrictMode>
     <MantineProvider theme={tema} defaultColorScheme="light">
-      <Notifications position="bottom-right" />
+      {/* Arriba: abajo tapaba los botones que tocan después (I59). */}
+      <Notifications position="top-center" />
       <App />
     </MantineProvider>
   </StrictMode>,

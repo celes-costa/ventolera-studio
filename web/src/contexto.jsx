@@ -20,6 +20,7 @@ export function ProveedorApp({ usuario, children }) {
   // Cuántas piezas esperan algo de este usuario, para el número del menú.
   // Se recalcula al cambiar de página, tras cada acción y cada minuto.
   const [pendientes, setPendientes] = useState(0);
+  const [piezas, setPiezas] = useState([]);
   // Huella de todas las piezas: cuando cambia, las listas abiertas se recargan y no
   // se quedan por detrás del número del menú (I49).
   const [huella, setHuella] = useState("");
@@ -27,6 +28,7 @@ export function ProveedorApp({ usuario, children }) {
     llamar("api/piezas")
       .then((d) => {
         setPendientes(d.piezas.filter((p) => p.me_toca).length);
+        setPiezas(d.piezas);
         setHuella(huellaDe(d.piezas));
       })
       .catch(() => {});
@@ -44,7 +46,7 @@ export function ProveedorApp({ usuario, children }) {
   if (error) return <Alert color="red" m="xl">{error}</Alert>;
   if (!config) return <Cargando />;
   return (
-    <Contexto.Provider value={{ usuario, config, puede, pendientes, huella, refrescarPendientes }}>{children}</Contexto.Provider>
+    <Contexto.Provider value={{ usuario, config, puede, pendientes, piezas, huella, refrescarPendientes }}>{children}</Contexto.Provider>
   );
 }
 
@@ -67,6 +69,7 @@ export function useApp() {
 }
 
 export function avisar(texto, tipo = "ok") {
+  notifications.clean();   // uno cada vez: dos seguidos tapan el título (I59)
   notifications.show({
     message: texto,
     color: tipo === "error" ? "red" : "green",

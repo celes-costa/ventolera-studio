@@ -281,12 +281,11 @@ def descarga(activo_id: str, usuario=Usuario):
     if not revision.puede_descargar_para_publicar(p, usuario):
         raise HTTPException(status_code=403,
                             detail="Solo se descarga para publicar lo que está aprobado.")
-    datos.registrar_evento(usuario["usuario"], "descarga", activo_id=activo_id)
+    datos.anotar_descarga(usuario, p)
+    nombre = datos.nombre_archivo(p)
     if p["tipo"] == "imagen":
-        nombre = f"ventolera_{activo_id[:8]}.png"
         return {"url": datos.url_firmada(p["s3_key"], nombre), "nombre": nombre}
-    return {"texto": p["texto_actual"],
-            "nombre": f"ventolera_{activo_id[:8]}_v{p['version_actual']}.txt"}
+    return {"texto": p["texto_actual"], "nombre": nombre}
 
 
 # --- Generar imagen (bloque 1) ---------------------------------------------------

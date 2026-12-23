@@ -1,7 +1,7 @@
 // Piezas de interfaz que se repiten: cabecera de página, etiqueta de estado,
 // pasos del flujo y la fila de una pieza en las listas.
-import { Button, Chip, Group, MultiSelect, Popover, Stack, Text, Title } from "@mantine/core";
-import { Check, ChevronRight, FileText, Filter, Image as IconoImagen, MessageSquare } from "lucide-react";
+import { Button, Chip, Group, Modal, MultiSelect, Pill, Popover, Stack, Text, Title } from "@mantine/core";
+import { Check, ChevronRight, FileText, Filter, Image as IconoImagen, MessageSquare, ZoomIn } from "lucide-react";
 import { ESTADOS, fechaLocal, nombrePila, rutaDePieza, tituloCorto } from "../util.js";
 
 export function CabeceraPagina({ titulo, subtitulo, children }) {
@@ -27,13 +27,15 @@ export function EstadoBadge({ estado, size = "md" }) {
 }
 
 // Filtro por estado de Textos y Galería: mismo punto de color que en el resto de
-// la app y el número aparte, en gris (I55).
-export function FiltroEstados({ piezas, valor, alCambiar }) {
-  const cuenta = (estado) => piezas.filter((p) => p.estado === estado).length;
+// la app y el número aparte, en gris (I55). El número cuenta "filtradas", las que
+// cumplen la búsqueda y los demás filtros, para que cuadre con la lista (I59).
+export function FiltroEstados({ piezas, filtradas, valor, alCambiar }) {
+  const cuenta = (estado) => filtradas.filter((p) => p.estado === estado).length;
+  const hay = (estado) => piezas.some((p) => p.estado === estado);
   return (
     <Chip.Group multiple value={valor} onChange={alCambiar}>
       <Group gap={6}>
-        {Object.entries(ESTADOS).filter(([e]) => cuenta(e) || valor.includes(e)).map(([e, nombre]) => (
+        {Object.entries(ESTADOS).filter(([e]) => hay(e) || valor.includes(e)).map(([e, nombre]) => (
           <Chip key={e} value={e} size="sm" className="filtro-estado">
             <i className={`punto punto-${e}`} />
             {nombre}
@@ -61,6 +63,41 @@ export function BotonFiltros({ campos }) {
         </Stack>
       </Popover.Dropdown>
     </Popover>
+  );
+}
+
+// Los filtros puestos, a la vista y con su aspa: al volver a la lista siguen ahí y
+// "Filtros (1)" no decía cuál era (I59). Mismos campos que BotonFiltros.
+export function FiltrosPuestos({ campos }) {
+  const puestos = campos.flatMap((c) => c.valor.map((v) => ({
+    clave: `${c.titulo}:${v}`,
+    texto: `${c.titulo}: ${c.opciones.find((o) => o.value === v)?.label ?? v}`,
+    quitar: () => c.alCambiar(c.valor.filter((x) => x !== v)),
+  })));
+  if (!puestos.length) return null;
+  return (
+    <Group gap={6} mb="md">
+      {puestos.map((p) => (
+        <Pill key={p.clave} size="md" withRemoveButton onRemove={p.quitar} className="filtro-puesto" removeButtonProps={{ "aria-label": `Quitar ${p.texto}`, "aria-hidden": false, tabIndex: 0 }}>{p.texto}</Pill>
+      ))}
+      {puestos.length > 1 && <Button size="compact-xs" variant="subtle" onClick={() => campos.forEach((c) => c.alCambiar([]))}>Quitar todos</Button>}
+    </Group>
+  );
+}
+
+export const QUE_MIRAR = "letras o logotipos inventados, manos y caras raras, y gente u objetos que el encargo no pide";
+
+// Imagen a tamaño real (I59): en la ficha se ve reducida y hay fallos que no se notan.
+// Va dentro del marco de la imagen, que debe tener position: relative.
+export function AmpliarImagen({ pieza, abierta, alCambiar, revisar = false }) {
+  return (
+    <>
+      <Button size="compact-sm" variant="default" className="boton-ampliar" leftSection={<ZoomIn size={14} />} onClick={() => alCambiar(true)}>Ampliar</Button>
+      <Modal opened={abierta} onClose={() => alCambiar(false)} fullScreen title="Imagen a tamaño real" padding="md" zIndex={250} classNames={{ content: "ampliada-ventana", body: "ampliada-cuerpo" }}>
+        {revisar && <Text size="sm" ta="center" mb="sm"><b>Antes de aprobar, mira si hay</b> {QUE_MIRAR}.</Text>}
+        <div className="imagen-ampliada"><img src={pieza.url} alt={pieza.descripcion} /></div>
+      </Modal>
+    </>
   );
 }
 

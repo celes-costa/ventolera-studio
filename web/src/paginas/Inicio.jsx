@@ -8,7 +8,7 @@ import { COLOR_ESTADO } from "../tema.js";
 import { coincide, descargarTexto, ESTADOS, fechaLocal, formatoUsd, fraseOrden, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
 
 const PENDIENTES_A_LA_VISTA = 5;
-const ORDEN_ESTADOS = ["borrador", "rechazado", "en_revision", "aprobado"];
+const ORDEN_ESTADOS = Object.keys(ESTADOS);
 
 const NOMBRES_PERMISOS = {
   generar_imagen: "Generar imágenes",
