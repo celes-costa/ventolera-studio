@@ -12,10 +12,10 @@ import {
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
 import { Bloque, CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
-import { BotonFiltros, CabeceraPagina, FiltroEstados, FiltrosPuestos, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
+import { BotonFiltros, CabeceraPagina, FilaPieza, FiltroEstados, FiltrosPuestos, SelectorOrden, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
-import { coincide, distintos, esUnoDe, fechaLocal, formatoSegundos, formatoUsd, fraseCambios, fraseOrden, nombreCliente, ordenPendientes } from "../util.js";
+import { coincide, distintos, esUnoDe, fechaLocal, formatoSegundos, formatoUsd, fraseCambios, fraseOrden, nombreCliente, ordenar, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
 const MOSTRAR_OTROS = 6;
@@ -37,7 +37,7 @@ function NuevoTexto({ abierto, alCerrar }) {
     setError("");
     try {
       const { pieza } = await llamar("api/textos", { metodo: "POST", cuerpo: { ...campos, marcas: marcaEscrita.trim() ? [...campos.marcas, marcaEscrita.trim()] : campos.marcas } });
-      avisar("Texto creado como v1");
+      avisar("Texto creado");
       setMarcaEscrita("");
       setCampos({ titulo: "", cliente: "", texto: "", marcas: [], encargo: "" });
       alCerrar();
@@ -95,6 +95,7 @@ function Lista({ nuevo = false }) {
   const [estados, setEstados] = useRecordado("textos.estados", []);
   const [clientes, setClientes] = useRecordado("textos.clientes", []);
   const [autores, setAutores] = useRecordado("textos.autores", []);
+  const [orden, setOrden] = useRecordado("textos.orden", "recomendado");
   const [verTodos, setVerTodos] = useState(false);
   const [creando, setCreando] = useState(nuevo && puede("editar_texto"));   // #/textos/nuevo, desde Inicio
 
@@ -117,17 +118,22 @@ function Lista({ nuevo = false }) {
   // Quien no escribe ni aprueba textos (el diseñador) nunca tendrá aquí pendientes: ve
   // la lista sin grupos y por fecha, como en la Galería (I60).
   const conPendientes = puede("editar_texto") || puede("aprobar");
-  const pendientes = conPendientes ? ordenPendientes(filtrados.filter((t) => t.me_toca)) : [];
-  const orden = { rechazado: 0, en_revision: 1, borrador: 2, aprobado: 3 };
-  const otros = filtrados
-    .filter((t) => !conPendientes || !t.me_toca)
-    .sort((a, b) => (conPendientes ? orden[a.estado] - orden[b.estado] : 0) || (b.actualizado || "").localeCompare(a.actualizado || ""));
+  const pendientes = conPendientes ? ordenar(filtrados.filter((t) => t.me_toca), orden, ordenPendientes) : [];
+  const prioridad = { rechazado: 0, en_revision: 1, borrador: 2, aprobado: 3 };
+  const porEstado = (textos) => [...textos].sort(
+    (a, b) => (conPendientes ? prioridad[a.estado] - prioridad[b.estado] : 0) || (b.actualizado || "").localeCompare(a.actualizado || ""),
+  );
+  const otros = ordenar(filtrados.filter((t) => !conPendientes || !t.me_toca), orden, porEstado);
+  const frase = orden === "recomendado" ? fraseOrden(pendientes) : "";
+  let subtitulo = "";
+  if (conPendientes) subtitulo = ", primero los que esperan algo de ti";
+  else if (orden === "recomendado") subtitulo = ", del más reciente al más antiguo";
   const visibles = verTodos ? otros : otros.slice(0, MOSTRAR_OTROS);
   const cuantos = `${lista.length} ${lista.length === 1 ? "texto" : "textos"}`;
 
   return (
     <>
-      <CabeceraPagina titulo="Textos" subtitulo={`${cuantos}, ${conPendientes ? "primero los que esperan algo de ti" : "del más reciente al más antiguo"}.`}>
+      <CabeceraPagina titulo="Textos" subtitulo={`${cuantos}${subtitulo}.`}>
         {puede("editar_texto") && <Button leftSection={<FilePlus2 size={18} />} onClick={() => setCreando(true)}>Nuevo texto</Button>}
       </CabeceraPagina>
       <NuevoTexto abierto={creando} alCerrar={() => setCreando(false)} />
@@ -139,6 +145,7 @@ function Lista({ nuevo = false }) {
           <Group mb="md" gap="sm" wrap="wrap">
             <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título, cliente o texto" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} />
             <FiltroEstados piezas={lista} filtradas={sinEstado} valor={estados} alCambiar={setEstados} />
+            <SelectorOrden valor={orden} alCambiar={setOrden} ml="auto" />
             <BotonFiltros campos={campos} />
           </Group>
           <FiltrosPuestos campos={campos} />
@@ -148,10 +155,10 @@ function Lista({ nuevo = false }) {
             <>
               {conPendientes ? (
                 <>
-                  <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
-                  {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
+                  <Title order={2} mb={frase ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+                  {frase && <Text size="sm" c="dimmed" mb="xs">{frase}</Text>}
                   {pendientes.length ? (
-                    <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
+                    <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto orden={orden} />)}</div>
                   ) : (
                     <Text size="sm" c="dimmed">{lista.some((t) => t.me_toca) ? "Ningún pendiente cumple los filtros." : "No tienes nada pendiente."}</Text>
                   )}
@@ -161,7 +168,7 @@ function Lista({ nuevo = false }) {
                 <Text size="sm" c="dimmed" mb="sm">{filtrados.length} de {cuantos}</Text>
               )}
               {otros.length ? (
-                <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
+                <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto orden={orden} />)}</div>
               ) : (
                 <Text c="dimmed" size="sm">No hay más textos.</Text>
               )}
@@ -180,11 +187,10 @@ function Lista({ nuevo = false }) {
 
 // --- Editor con Claude ----------------------------------------------------------
 
-function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
+function Propuesta({ propuesta, alAceptar, alDescartar }) {
   const [elegida, setElegida] = useState("0");
   const [ocupado, setOcupado] = useState("");
   const opcion = propuesta.opciones[Number(elegida)];
-  const v = pieza.version_actual;
 
   async function aceptar() {
     setOcupado("aceptar");
@@ -221,7 +227,7 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
       )}
       <Group mt="md" gap="xs" justify="flex-end">
         <Button variant="default" leftSection={<X size={16} />} disabled={Boolean(ocupado)} onClick={alDescartar}>Descartar</Button>
-        <Button leftSection={<Check size={16} />} loading={ocupado === "aceptar"} onClick={aceptar}>Aceptar como v{v + 1}</Button>
+        <Button leftSection={<Check size={16} />} loading={ocupado === "aceptar"} onClick={aceptar}>Aceptar la propuesta</Button>
       </Group>
     </Card>
   );
@@ -359,7 +365,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     await tratar(
       llamar(`api/textos/${pieza.activo_id}/versiones`, { metodo: "POST", cuerpo: { texto, base_version: v } }),
       texto,
-    ).then(() => avisar(`Guardado como v${v + 1}`)).catch(() => { guardadoAqui.current = null; });
+    ).then(() => avisar("Cambios guardados")).catch(() => { guardadoAqui.current = null; });
     setGuardando(false);
   }
 
@@ -384,7 +390,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
         // se queda guardado y se enseña antes de enviar.
         const ficha = await llamar(`api/piezas/${pieza.activo_id}`);
         if ((ficha.avisos || []).some((a) => !avisos.includes(a))) {
-          avisar(`Guardado como v${v + 1}. Revisa el aviso de arriba antes de enviarlo`);
+          avisar("Cambios guardados. Revisa el aviso de arriba antes de enviarlo");
           alGuardar(guardada);
           setGuardando(false);
           return;
@@ -395,7 +401,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
         metodo: "POST",
         cuerpo: { accion: "enviar", comentario: "", estado: nueva.estado, version: nueva.version_actual ?? null },
       });
-      avisar(`Guardado como v${v + 1} y enviado a revisión`);
+      avisar("Cambios guardados y texto enviado a revisión");
       // La petición se resuelve después de enviar: si la moderación para el texto,
       // sigue a la vista (I56).
       if (devuelta && puedeResolver && resolverAlEnviar) {
@@ -404,7 +410,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
       }
     } catch (e) {
       // Se queda en pantalla, no en un aviso de 4 segundos: explica qué hay que cambiar.
-      setError(`Se ha guardado como v${v + 1}. ${e.message}`);
+      setError(`Los cambios se han guardado. ${e.message}`);
     }
     alGuardar(guardada);
     refrescarPendientes();
@@ -419,7 +425,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
       llamar(`api/textos/${pieza.activo_id}/aceptar`, { metodo: "POST", cuerpo: { propuesta: opcion.token } }),
       opcion.texto,
     ).then(() => {
-      avisar(`Propuesta guardada como v${v + 1}`);
+      avisar("Propuesta aceptada y guardada");
       setPropuesta(null);
     }).catch(() => { guardadoAqui.current = null; });
   }
@@ -434,7 +440,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     return (
       <>
         {error && <Alert color="red" mb="sm">{error}</Alert>}
-        <Propuesta propuesta={propuesta} pieza={pieza} alAceptar={aceptar} alDescartar={descartar} />
+        <Propuesta propuesta={propuesta} alAceptar={aceptar} alDescartar={descartar} />
       </>
     );
   }
@@ -534,7 +540,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
         {cambiado ? (
           <Text size="sm" c="orange.9" style={{ whiteSpace: "nowrap" }}><Group gap={6} component="span" wrap="nowrap"><PenLine size={14} />{devuelta ? "Sin guardar" : "Cambios sin guardar"}</Group></Text>
         ) : (
-          <Text size="sm" c="dimmed">{devuelta ? `v${v} guardada · corrige el texto para reenviarlo` : `v${v} guardada · escribe en el texto o pide ayuda a Claude`}</Text>
+          <Text size="sm" c="dimmed">{devuelta ? `Todo guardado · corrige el texto para reenviarlo` : `Todo guardado · escribe en el texto o pide ayuda a Claude`}</Text>
         )}
         {devuelta ? (
           <Group gap="xs" wrap="nowrap">
@@ -552,7 +558,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
           <Group gap="xs" wrap="nowrap">
             {cambiado && <Button variant="subtle" leftSection={<Undo2 size={16} />} onClick={() => setTexto(original)}>Deshacer</Button>}
             <Button leftSection={<Save size={16} />} variant={cambiado ? "filled" : "default"} disabled={!cambiado || !texto.trim()} loading={guardando} onClick={guardar}>
-              Guardar como v{v + 1}
+              Guardar cambios
             </Button>
           </Group>
         )}
@@ -591,7 +597,7 @@ function Historial({ pieza, versiones, editable, sinGuardar, alGuardar, setConfl
     setRevirtiendo(true);
     try {
       const r = await llamar(`api/textos/${pieza.activo_id}/revertir`, { metodo: "POST", cuerpo: { numero: Number(destino), base_version: actual } });
-      avisar(`Recuperada la v${destino} como v${actual + 1}`);
+      avisar(`Recuperado el texto de la v${destino}`);
       alGuardar(r);
     } catch (e) {
       if (e instanceof ErrorApi && e.estado === 409) setConflicto("");
@@ -656,7 +662,7 @@ function Historial({ pieza, versiones, editable, sinGuardar, alGuardar, setConfl
           <Text size="sm" c="dimmed" mb="sm">No borra nada: crea la v{actual + 1} con el texto de la versión que elijas.</Text>
           <Group gap="sm" align="flex-end">
             <NativeSelect label="Versión" data={opciones.filter((o) => Number(o.value) !== actual)} value={destino} onChange={(e) => setDestino(e.currentTarget.value)} w={110} />
-            <Button variant="default" leftSection={<RotateCcw size={16} />} disabled={Boolean(sinGuardar)} loading={revirtiendo} onClick={revertir}>Recuperar como v{actual + 1}</Button>
+            <Button variant="default" leftSection={<RotateCcw size={16} />} disabled={Boolean(sinGuardar)} loading={revirtiendo} onClick={revertir}>Recuperar este texto</Button>
           </Group>
           {sinGuardar && <Text size="xs" c="orange.9" mt="xs">Tienes cambios sin guardar en Editar: guárdalos o deshazlos antes.</Text>}
         </Card>
@@ -717,7 +723,7 @@ function TextoAbierto({ id }) {
   return (
     <>
       <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href={vuelta} mb="sm" px={6}>{textoVuelta}</Button>
-      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir(vuelta)} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
+      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} titulo={p.titulo} detalle={`versión ${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir(vuelta)} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 7 }}>
           {conflicto !== null && (

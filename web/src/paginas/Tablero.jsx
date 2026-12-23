@@ -3,9 +3,9 @@
 import { Alert, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, TextInput } from "@mantine/core";
 import { FileText, Image as IconoImagen, Search } from "lucide-react";
 import { Cargando, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
-import { CabeceraPagina, ClienteTexto, Contador } from "../componentes/Pieza.jsx";
+import { CabeceraPagina, ClienteTexto, Contador, SelectorOrden } from "../componentes/Pieza.jsx";
 import { useRecordado } from "../ruta.js";
-import { coincide, distintos, esUnoDe, nombreCliente, ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
+import { coincide, distintos, esUnoDe, nombreCliente, ordenar, ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
 
 const COLUMNAS = [
   ["borrador", "Borrador"],
@@ -41,6 +41,7 @@ export default function Tablero() {
   const [cliente, setCliente] = useRecordado("tablero.cliente", TODOS);
   const [tipo, setTipo] = useRecordado("tablero.tipo", "todo");
   const [soloMias, setSoloMias] = useRecordado("tablero.mias", false);
+  const [orden, setOrden] = useRecordado("tablero.orden", "recomendado");
   useListaAlDia(datos?.piezas, recargar);
 
   if (error) return <Alert color="red">{error}</Alert>;
@@ -78,11 +79,12 @@ export default function Tablero() {
           onChange={setTipo}
           data={[{ value: "todo", label: "Todo" }, { value: "texto", label: "Textos" }, { value: "imagen", label: "Imágenes" }]}
         />
+        <SelectorOrden valor={orden} alCambiar={setOrden} />
         <Switch ml="auto" label="Solo lo que me toca" checked={soloMias} onChange={(e) => setSoloMias(e.currentTarget.checked)} />
       </Group>
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
         {COLUMNAS.map(([estado, titulo]) => {
-          const grupo = ordenPendientes(filtradas.filter((p) => p.estado === estado));
+          const grupo = ordenar(filtradas.filter((p) => p.estado === estado), orden, ordenPendientes);
           return (
             <div key={estado} className="columna-tablero">
               <Group gap={8} mb="sm" px={4}>

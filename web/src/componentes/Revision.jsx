@@ -4,11 +4,11 @@
 // y la API las vuelve a comprobar al actuar.
 import { useEffect, useState } from "react";
 import { Accordion, ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Image, Modal, Paper, Stack, Tabs, Text, Textarea, Title, Tooltip } from "@mantine/core";
-import { ArrowRight, Check, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowLeft, Check, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { olvidarCambiosSinGuardar, useSinGuardar } from "../ruta.js";
-import { descargarTexto, fechaLocal, ordenPendientes, ROLES, rutaDePieza } from "../util.js";
+import { descargarTexto, fechaLocal, ROLES } from "../util.js";
 import { CampoCliente, UltimoEncargo } from "./Campos.jsx";
 import { ClienteTexto, Pasos, Trozos } from "./Pieza.jsx";
 
@@ -27,7 +27,7 @@ export function lineaEstado(p) {
   if (p.estado === "en_revision" && p.enviado)
     return `Enviada por ${p.estado_por_nombre || ""} el ${fechaLocal(p.enviado)}. Mientras está en revisión nadie la edita.`;
   if (p.estado === "aprobado")
-    return `${p.aprobado_por_nombre || ""} aprobó ${p.version_aprobada ? `la v${p.version_aprobada}` : "la imagen"} el ${fechaLocal(p.aprobado_fecha)}.`;
+    return `${p.aprobado_por_nombre || ""} aprobó ${p.version_aprobada ? `la versión ${p.version_aprobada}` : "la imagen"} el ${fechaLocal(p.aprobado_fecha)}.`;
   if (p.estado === "rechazado") {
     const texto = `${p.estado_por_nombre || ""} pidió cambios el ${fechaLocal(p.estado_fecha)}.`;
     if (p.sustituida) return `${texto} El autor ya ha enviado otra imagen en su lugar.`;
@@ -158,7 +158,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, hilo = [],
     setTraido(false);
     setPidiendo(false);
   }
-  const nombreVersion = pieza.version_actual ? `la v${pieza.version_actual}` : "la imagen";
+  const nombrePieza = pieza.tipo === "texto" ? "el texto" : "la imagen";
   let frase = pieza.turno.frase;
   if (usuario.rol === "administrador" && acciones.length && !pieza.turno.le_toca) frase += " · puedes actuar como administrador";
 
@@ -202,9 +202,10 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, hilo = [],
   // Un solo botón con relleno a la vez, el del siguiente paso (I53): con cambios sin
   // guardar es el del editor, y en una imagen devuelta, generar la nueva.
   const tocaRehacer = pieza.tipo === "imagen" && pieza.estado === "rechazado" && !pieza.sustituida && pieza.puede_borrar && puede("generar_imagen");
-  // Tras decidir, el siguiente paso es la próxima pieza por revisar (I59).
-  const porRevisar = decidida ? ordenPendientes(piezas.filter((p) => p.me_toca && p.estado === "en_revision" && p.activo_id !== pieza.activo_id)) : [];
-  const relleno = tocaRehacer || sinGuardar === "texto" || porRevisar.length ? "default" : "filled";
+  // Tras decidir, el siguiente paso es volver a la lista y elegir otra pieza. Antes se
+  // abría la siguiente directamente y no se entendía cuál era (I59, I63).
+  const pendientes = decidida ? piezas.filter((p) => p.me_toca && p.activo_id !== pieza.activo_id).length : 0;
+  const relleno = tocaRehacer || sinGuardar === "texto" || pendientes ? "default" : "filled";
   return (
     <Card mb="md">
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
@@ -246,7 +247,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, hilo = [],
               <>
                 <Button variant="default" onClick={abrirPeticion}>Pedir cambios</Button>
                 <Button color="#15803d" leftSection={<Check size={16} />} loading={ocupado === "aprobar"} onClick={() => aplicar("aprobar")}>
-                  Aprobar {nombreVersion}
+                  Aprobar {nombrePieza}
                 </Button>
               </>
             )}
@@ -255,8 +256,8 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, hilo = [],
                 Descargar para publicar
               </Button>
             )}
-            {porRevisar.length > 0 && (
-              <Button component="a" href={rutaDePieza(porRevisar[0])} rightSection={<ArrowRight size={16} />}>Siguiente pendiente ({porRevisar.length})</Button>
+            {pendientes > 0 && (
+              <Button component="a" href="#/" leftSection={<ArrowLeft size={16} />}>Volver a mis pendientes ({pendientes})</Button>
             )}
             {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
           </Group>
@@ -565,7 +566,7 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
   if (!peticion) return null;
   const { evento, comentario } = peticion;
   const quien = evento.autor === usuario.usuario ? "Pediste" : `${evento.autor_nombre} pidió`;
-  const enVersion = vRevisada ? ` en la v${vRevisada}` : "";
+  const enVersion = vRevisada ? ` en la versión ${vRevisada}` : "";
 
   if (segundaRevision) {
     return (
@@ -577,10 +578,10 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
         </Text>
         {esTexto && vRevisada && (
           vRevisada >= pieza.version_actual ? (
-            <Text size="xs" c="dimmed" mt="sm">El texto no ha cambiado desde la v{vRevisada}.</Text>
+            <Text size="xs" c="dimmed" mt="sm">El texto no ha cambiado desde la versión {vRevisada}.</Text>
           ) : comparacion ? (
             <>
-              <Text size="sm" fw={600} mt="md" mb={6}>Qué ha cambiado desde la v{vRevisada} hasta la v{pieza.version_actual}</Text>
+              <Text size="sm" fw={600} mt="md" mb={6}>Qué ha cambiado desde la versión {vRevisada} hasta la versión {pieza.version_actual}</Text>
               <Paper p="sm" bg="gray.0" withBorder><Trozos trozos={comparacion.trozos} /></Paper>
               <Text size="xs" c="dimmed" mt={4}>En rojo tachado, lo que se ha quitado; en verde, lo que se ha añadido.</Text>
             </>

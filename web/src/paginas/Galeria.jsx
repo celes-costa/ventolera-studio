@@ -3,10 +3,10 @@ import { Accordion, Alert, Anchor, Button, Card, Code, Grid, Group, Image, Loade
 import { useMediaQuery } from "@mantine/hooks";
 import { Expand, ImagePlus, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
-import { AmpliarImagen, BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados, FiltrosPuestos, QUE_MIRAR } from "../componentes/Pieza.jsx";
+import { AmpliarImagen, BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados, fechaDeLista, FiltrosPuestos, QUE_MIRAR, SelectorOrden } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, ImagenAnterior, lineaEstado, PeticionCambios } from "../componentes/Revision.jsx";
 import { ir, useRecordado, volverA } from "../ruta.js";
-import { coincide, distintos, esUnoDe, fechaLocal, formatoUsd, nombreCliente, nombrePila } from "../util.js";
+import { coincide, distintos, esUnoDe, fechaLocal, formatoUsd, nombreCliente, nombrePila, ordenar } from "../util.js";
 
 const POR_PAGINA = 12;
 
@@ -113,6 +113,7 @@ export default function Galeria({ abrir }) {
   const [autores, setAutores] = useRecordado("galeria.autores", []);
   const [clientes, setClientes] = useRecordado("galeria.clientes", []);
   const [estilos, setEstilos] = useRecordado("galeria.estilos", []);
+  const [orden, setOrden] = useRecordado("galeria.orden", "recomendado");
   const [pagina, setPagina] = useRecordado("galeria.pagina", 1);
   const movil = useMediaQuery("(max-width: 48em)");
 
@@ -127,7 +128,7 @@ export default function Galeria({ abrir }) {
       (!autores.length || autores.includes(i.autor_nombre)) &&
       (!estilos.length || estilos.includes(i.estilo)),
   );
-  const filtradas = sinEstado.filter((i) => !estados.length || estados.includes(i.estado));
+  const filtradas = ordenar(sinEstado.filter((i) => !estados.length || estados.includes(i.estado)), orden);
   const campos = [
     { titulo: "Cliente", opciones: distintos(imagenes.map(nombreCliente)), valor: clientes, alCambiar: (v) => { setClientes(v); setPagina(1); } },
     { titulo: "Autor", opciones: distintos(imagenes.map((i) => i.autor_nombre)), valor: autores, alCambiar: (v) => { setAutores(v); setPagina(1); } },
@@ -145,7 +146,7 @@ export default function Galeria({ abrir }) {
 
   return (
     <>
-      <CabeceraPagina titulo="Galería" subtitulo={`${n} ${n === 1 ? "imagen" : "imágenes"}, de la más reciente a la más antigua.`}>
+      <CabeceraPagina titulo="Galería" subtitulo={`${n} ${n === 1 ? "imagen" : "imágenes"}${orden === "recomendado" ? ", de la más reciente a la más antigua" : ""}.`}>
         {puede("generar_imagen") && <Button component="a" href="#/generar" leftSection={<ImagePlus size={18} />}>Generar imagen</Button>}
       </CabeceraPagina>
       {!n ? (
@@ -155,6 +156,7 @@ export default function Galeria({ abrir }) {
           <Group mb="md" gap="sm" wrap="wrap">
             <TextInput leftSection={<Search size={16} />} placeholder="Buscar por cliente o descripción" value={busqueda} onChange={(e) => { setBusqueda(e.currentTarget.value); setPagina(1); }} w={300} />
             <FiltroEstados piezas={imagenes} filtradas={sinEstado} valor={estados} alCambiar={(v) => { setEstados(v); setPagina(1); }} />
+            <SelectorOrden valor={orden} alCambiar={(v) => { setOrden(v); setPagina(1); }} ml="auto" />
             <BotonFiltros campos={campos} />
           </Group>
           <FiltrosPuestos campos={campos} />
@@ -175,7 +177,7 @@ export default function Galeria({ abrir }) {
                   <Text fw={600} truncate><ClienteTexto cliente={i.cliente} /></Text>
                   <Text size="sm" c="dimmed" truncate title={i.descripcion}>{i.titulo}</Text>
                   <Group justify="space-between" wrap="nowrap">
-                    <Text size="xs" c="dimmed" className="detalle">{nombrePila(i.autor_nombre)} · {fechaLocal(i.fecha, { soloDia: true })}<Contador pieza={i} /></Text>
+                    <Text size="xs" c="dimmed" className="detalle">{nombrePila(i.autor_nombre)} · {fechaDeLista(i, orden, i.fecha)}<Contador pieza={i} /></Text>
                     <Button component="a" href={`#/galeria/${i.activo_id}`} size="compact-sm" variant="subtle" leftSection={<Expand size={14} />}>Ver</Button>
                   </Group>
                 </Stack>
