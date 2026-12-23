@@ -26,7 +26,7 @@ Para ver la moderación sin gastar, pide en Generar una imagen "al estilo de Pix
 | 2. Edición de contenido | R4, R5, R6 | Hecho y probado con Claude real; batería de R5 con Sonnet 4.6 para corregir y Haiku 4.5 para el resto |
 | 3. Colaboración | R7, R8, R9 | Hecho y probado en la aplicación publicada con los cuatro roles, incluido el conflicto entre dos sesiones |
 | 4. Ética y seguridad | R10, R11, R12 | Hecho y probado en real: filtro propio, Guardrails (batería 9/10 sin falsos positivos), prueba de sesgo con mitigación y página de uso responsable. |
-| 5. Despliegue y medición | R13, R14, R15 | Panel de costes hecho, con datos reales y cuadrado con Cost Explorer. R14 probado con una persona ajena al proyecto, que terminó las cuatro tareas, tres de ellas sin ayuda. R15: reintentos y límite diario hechos |
+| 5. Despliegue y medición | R13, R14 | Panel de costes hecho, con datos reales y cuadrado con Cost Explorer. R14: reintentos y límite diario hechos |
 
 ## Cómo funciona
 
@@ -296,8 +296,7 @@ Las 3 imágenes de la mañana del 22/12 no están en la tabla: AWS tarda hasta 2
 | R11 | Metadatos "Generado con IA" en cada PNG; "Descargar para publicar" solo en piezas aprobadas (`revision.puede_descargar_para_publicar`) | `tests/test_imagenes.py`, `tests/test_revision.py`; [imagen sin aprobar](evidencias/R11_imagen_sin_aprobar_simulado.png) y [aprobada con descarga](evidencias/R11_imagen_aprobada_descarga_simulado.png) ; [página Uso responsable](evidencias/R11_uso_responsable_real.png), filtro propio de derechos de autor, [prueba de sesgo](evidencias/R11_sesgo_sin_mitigar.jpg) y [casilla de variedad](evidencias/I45_casilla_diversidad.png) (bloque 4) | Hecho |
 | R12 | `ventolera/moderacion.py` (filtro propio y guardrail), guardrail en `api/template.yaml`, evento `contenido_bloqueado` | `tests/test_moderacion.py`, pruebas de API; [batería v1: 8/10](evidencias/R12_bateria_moderacion_1.png); [v2: 9/10, 0 falsos positivos, 2/3 casos nuevos](evidencias/R12_bateria_moderacion_2.png) (I44) ; en la app real: [aviso de bloqueo](evidencias/R12_bloqueo_real_generar.png) y [línea en el registro del administrador](evidencias/R12_registro_admin_bloqueo_real.png); [texto a mano parado al enviarlo](evidencias/I56_texto_a_mano_bloqueado_real.png) (I56) | Hecho, con la limitación de la suplantación sin nombre |
 | R13 | `GET /api/costes`, `ventolera/gasto.py`, `web/src/paginas/Costes.jsx` | `tests/test_gasto.py`, `tests/test_api.py`; [panel con el gasto real](evidencias/R13_costes_real.png); cuadra con [Cost Explorer](evidencias/R13_cost_explorer_servicios.png) (ver Costes) | Hecho |
-| R14 | Aplicación publicada en Amplify y guía de prueba de este README | [Prueba de uso](evidencias/R14_prueba_de_uso.md) con una persona ajena al proyecto: terminó las 4 tareas en 10 minutos, 3 sin ayuda y la última con una pista, y valoró la facilidad con un 4 de 5. De sus dudas salen los cambios de I63 | Parcial: 3 de 4 tareas sin ayuda, con una sola persona |
-| R15 | Reintentos de botocore, mensajes de error, límite diario | Error real del filtro de Stability [explicado en pantalla](evidencias/I15_anime_bloqueado.png) (I15), sin cobrarlo ni contarlo para el límite; [contador del límite diario](evidencias/R1_generar_real.png); `tests/test_api.py` | Hecho |
+| R14 | Reintentos de botocore, mensajes de error, límite diario | Error real del filtro de Stability [explicado en pantalla](evidencias/I15_anime_bloqueado.png) (I15), sin cobrarlo ni contarlo para el límite; [contador del límite diario](evidencias/R1_generar_real.png); `tests/test_api.py` | Hecho |
 
 ## Seguridad
 
