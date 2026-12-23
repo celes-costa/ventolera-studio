@@ -34,6 +34,10 @@ export function nombrePila(nombre) {
   return (nombre || "").split(" (")[0];
 }
 
+export function nombreCliente(pieza) {
+  return pieza.cliente || "Sin cliente";
+}
+
 export function iniciales(nombre) {
   return (nombre || "")
     .replace("(", " ")

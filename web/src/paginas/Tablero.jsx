@@ -5,7 +5,7 @@ import { FileText, Image as IconoImagen, Search } from "lucide-react";
 import { Cargando, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador } from "../componentes/Pieza.jsx";
 import { useRecordado } from "../ruta.js";
-import { coincide, ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
+import { coincide, nombreCliente, ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
 
 const COLUMNAS = [
   ["borrador", "Borrador"],
@@ -58,7 +58,6 @@ export default function Tablero() {
     );
   }
 
-  const nombreCliente = (p) => p.cliente || "Sin cliente";
   const clientes = [...new Set(piezas.map(nombreCliente))].sort((a, b) => a.localeCompare(b, "es"));
   const filtradas = piezas.filter(
     (p) =>

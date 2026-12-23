@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
-import { CabeceraPagina, FiltroEstados, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
+import { BotonFiltros, CabeceraPagina, FiltroEstados, FilaPieza, opcionesDe, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
-import { coincide, fechaLocal, formatoSegundos, formatoUsd, fraseOrden, ordenPendientes } from "../util.js";
+import { coincide, fechaLocal, formatoSegundos, formatoUsd, fraseOrden, nombreCliente, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
 const MOSTRAR_OTROS = 6;
@@ -84,6 +84,8 @@ function Lista({ nuevo = false }) {
   useListaAlDia(datos?.piezas, recargar);
   const [busqueda, setBusqueda] = useRecordado("textos.busqueda", "");
   const [estados, setEstados] = useRecordado("textos.estados", []);
+  const [clientes, setClientes] = useRecordado("textos.clientes", []);
+  const [autores, setAutores] = useRecordado("textos.autores", []);
   const [verTodos, setVerTodos] = useState(false);
   const [creando, setCreando] = useState(nuevo && puede("editar_texto"));   // #/textos/nuevo, desde Inicio
 
@@ -92,7 +94,11 @@ function Lista({ nuevo = false }) {
   if (!datos) return <Cargando />;
 
   const filtrados = lista.filter(
-    (t) => coincide(busqueda, t.titulo, t.cliente) && (!estados.length || estados.includes(t.estado)),
+    (t) =>
+      coincide(busqueda, t.titulo, t.cliente, t.texto_actual) &&
+      (!estados.length || estados.includes(t.estado)) &&
+      (!clientes.length || clientes.includes(nombreCliente(t))) &&
+      (!autores.length || autores.includes(t.autor_nombre)),
   );
   const pendientes = ordenPendientes(filtrados.filter((t) => t.me_toca));
   const orden = { rechazado: 0, en_revision: 1, borrador: 2, aprobado: 3 };
@@ -113,21 +119,27 @@ function Lista({ nuevo = false }) {
       ) : (
         <>
           <Group mb="lg" gap="sm" wrap="wrap">
-            <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título o cliente" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} />
+            <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título, cliente o texto" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} />
             <FiltroEstados piezas={lista} valor={estados} alCambiar={setEstados} />
+            <BotonFiltros
+              campos={[
+                { titulo: "Cliente", opciones: opcionesDe(lista, nombreCliente), valor: clientes, alCambiar: setClientes },
+                { titulo: "Autor", opciones: opcionesDe(lista, (t) => t.autor_nombre), valor: autores, alCambiar: setAutores },
+              ]}
+            />
           </Group>
 
           <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
           {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
           {pendientes.length ? (
-            <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} />)}</div>
+            <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
           ) : (
             <Text size="sm" c="dimmed">No tienes nada pendiente.</Text>
           )}
 
           <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>
           {otros.length ? (
-            <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} />)}</div>
+            <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
           ) : (
             <Text c="dimmed" size="sm">{filtrados.length ? "No hay más textos." : "Ningún texto cumple los filtros."}</Text>
           )}

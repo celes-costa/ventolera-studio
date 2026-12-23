@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
-import { Accordion, Alert, Button, Card, Code, Grid, Group, Image, Loader, Modal, MultiSelect, Pagination, Popover, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
+import { Accordion, Alert, Button, Card, Code, Grid, Group, Image, Loader, Modal, Pagination, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { Expand, Filter, ImagePlus, Search } from "lucide-react";
+import { Expand, ImagePlus, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
-import { CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados } from "../componentes/Pieza.jsx";
+import { BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados, opcionesDe } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, ImagenAnterior, lineaEstado, PeticionCambios } from "../componentes/Revision.jsx";
 import { ir, useRecordado, volverA } from "../ruta.js";
-import { coincide, fechaLocal, formatoUsd, nombrePila } from "../util.js";
+import { coincide, fechaLocal, formatoUsd, nombreCliente, nombrePila } from "../util.js";
 
 const POR_PAGINA = 12;
 
@@ -96,6 +96,7 @@ export default function Galeria({ abrir }) {
   const [busqueda, setBusqueda] = useRecordado("galeria.busqueda", "");
   const [estados, setEstados] = useRecordado("galeria.estados", []);
   const [autores, setAutores] = useRecordado("galeria.autores", []);
+  const [clientes, setClientes] = useRecordado("galeria.clientes", []);
   const [estilos, setEstilos] = useRecordado("galeria.estilos", []);
   const [pagina, setPagina] = useRecordado("galeria.pagina", 1);
   const movil = useMediaQuery("(max-width: 48em)");
@@ -108,6 +109,7 @@ export default function Galeria({ abrir }) {
     (i) =>
       coincide(busqueda, i.cliente, i.descripcion) &&
       (!estados.length || estados.includes(i.estado)) &&
+      (!clientes.length || clientes.includes(nombreCliente(i))) &&
       (!autores.length || autores.includes(i.autor_nombre)) &&
       (!estilos.length || estilos.includes(i.estilo)),
   );
@@ -130,17 +132,13 @@ export default function Galeria({ abrir }) {
           <Group mb="md" gap="sm" wrap="wrap">
             <TextInput leftSection={<Search size={16} />} placeholder="Buscar por cliente o descripción" value={busqueda} onChange={(e) => { setBusqueda(e.currentTarget.value); setPagina(1); }} w={300} />
             <FiltroEstados piezas={imagenes} valor={estados} alCambiar={(v) => { setEstados(v); setPagina(1); }} />
-            <Popover width={280} position="bottom-end" shadow="md">
-              <Popover.Target>
-                <Button variant="default" leftSection={<Filter size={16} />} ml="auto">Filtros{autores.length + estilos.length ? ` (${autores.length + estilos.length})` : ""}</Button>
-              </Popover.Target>
-              <Popover.Dropdown>
-                <Stack gap="sm">
-                  <MultiSelect label="Autor" placeholder="Todos" data={[...new Set(imagenes.map((i) => i.autor_nombre))].sort()} value={autores} onChange={setAutores} comboboxProps={{ withinPortal: false }} />
-                  <MultiSelect label="Estilo" placeholder="Todos" data={Object.entries(config.imagen.estilos).map(([value, label]) => ({ value, label }))} value={estilos} onChange={setEstilos} comboboxProps={{ withinPortal: false }} />
-                </Stack>
-              </Popover.Dropdown>
-            </Popover>
+            <BotonFiltros
+              campos={[
+                { titulo: "Cliente", opciones: opcionesDe(imagenes, nombreCliente), valor: clientes, alCambiar: (v) => { setClientes(v); setPagina(1); } },
+                { titulo: "Autor", opciones: opcionesDe(imagenes, (i) => i.autor_nombre), valor: autores, alCambiar: (v) => { setAutores(v); setPagina(1); } },
+                { titulo: "Estilo", opciones: Object.entries(config.imagen.estilos).map(([value, label]) => ({ value, label })), valor: estilos, alCambiar: (v) => { setEstilos(v); setPagina(1); } },
+              ]}
+            />
           </Group>
           {filtradas.length !== n && <Text size="sm" c="dimmed" mb="sm">{filtradas.length} de {n} imágenes</Text>}
           {!filtradas.length && <Alert color="gray">Ninguna imagen cumple los filtros.</Alert>}
