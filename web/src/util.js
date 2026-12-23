@@ -87,6 +87,19 @@ export function ordenPendientes(piezas) {
   );
 }
 
+// El mismo orden, dicho en pantalla: solo nombra los estados que hay en la lista (I55).
+export function fraseOrden(piezas) {
+  const hay = (estado) => piezas.some((p) => p.estado === estado);
+  if (piezas.length < 2) return "";
+  const grupos = [
+    hay("rechazado") && "los cambios pedidos",
+    hay("en_revision") && "lo que lleva más tiempo en revisión",
+    hay("borrador") && "los borradores, con el último que has tocado arriba",
+  ].filter(Boolean);
+  if (grupos.length === 1) return hay("borrador") ? "Arriba, el último que has tocado." : "Arriba, lo que lleva más tiempo esperando.";
+  return `Primero, ${grupos[0]}; después, ${grupos.slice(1).join(", y al final, ")}.`;
+}
+
 export function rutaDePieza(pieza) {
   return pieza.tipo === "texto" ? `#/textos/${pieza.activo_id}` : `#/galeria/${pieza.activo_id}`;
 }

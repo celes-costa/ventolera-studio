@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Menu, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { ChevronDown, ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
@@ -267,6 +267,7 @@ export default function Generar({ desde = null }) {
 
   return (
     <>
+      <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href="#/galeria" mb="sm" px={6}>Volver a la galería</Button>
       <CabeceraPagina titulo="Generar imagen" subtitulo="Cada imagen se guarda en la galería como borrador.">
         {config.simulado ? (
           <Badge color="gray" variant="outline" leftSection={<FlaskConical size={12} />}>Modo simulado: sin Bedrock ni coste</Badge>
@@ -373,7 +374,7 @@ export default function Generar({ desde = null }) {
                     {referencia ? (
                       <Group justify="space-between" mb="sm">
                         <Text size="sm" truncate>{referencia.name}</Text>
-                        <Button size="compact-sm" variant="subtle" color="red" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
+                        <Button size="compact-sm" variant="subtle" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
                       </Group>
                     ) : (
                       <Dropzone
