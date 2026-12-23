@@ -107,16 +107,20 @@ function Lista({ nuevo = false }) {
     { titulo: "Autor", opciones: distintos(lista.map((t) => t.autor_nombre)), valor: autores, alCambiar: setAutores },
   ];
   const quitarTodo = () => { setBusqueda(""); setEstados([]); setClientes([]); setAutores([]); };
-  const pendientes = ordenPendientes(filtrados.filter((t) => t.me_toca));
+  // Quien no escribe ni aprueba textos (el diseñador) nunca tendrá aquí pendientes: ve
+  // la lista sin grupos y por fecha, como en la Galería (I60).
+  const conPendientes = puede("editar_texto") || puede("aprobar");
+  const pendientes = conPendientes ? ordenPendientes(filtrados.filter((t) => t.me_toca)) : [];
   const orden = { rechazado: 0, en_revision: 1, borrador: 2, aprobado: 3 };
   const otros = filtrados
-    .filter((t) => !t.me_toca)
-    .sort((a, b) => orden[a.estado] - orden[b.estado] || (b.actualizado || "").localeCompare(a.actualizado || ""));
+    .filter((t) => !conPendientes || !t.me_toca)
+    .sort((a, b) => (conPendientes ? orden[a.estado] - orden[b.estado] : 0) || (b.actualizado || "").localeCompare(a.actualizado || ""));
   const visibles = verTodos ? otros : otros.slice(0, MOSTRAR_OTROS);
+  const cuantos = `${lista.length} ${lista.length === 1 ? "texto" : "textos"}`;
 
   return (
     <>
-      <CabeceraPagina titulo="Textos" subtitulo="Cada cambio guardado crea una versión nueva.">
+      <CabeceraPagina titulo="Textos" subtitulo={`${cuantos}, ${conPendientes ? "primero los que esperan algo de ti" : "del más reciente al más antiguo"}.`}>
         {puede("editar_texto") && <Button leftSection={<FilePlus2 size={18} />} onClick={() => setCreando(true)}>Nuevo texto</Button>}
       </CabeceraPagina>
       <NuevoTexto abierto={creando} alCerrar={() => setCreando(false)} />
@@ -135,15 +139,20 @@ function Lista({ nuevo = false }) {
             <Alert color="gray">Ningún texto cumple los filtros. <Anchor component="button" type="button" size="sm" onClick={quitarTodo}>Quitar la búsqueda y los filtros</Anchor></Alert>
           ) : (
             <>
-              <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
-              {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
-              {pendientes.length ? (
-                <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
-              ) : (
-                <Text size="sm" c="dimmed">{lista.some((t) => t.me_toca) ? "Ningún pendiente cumple los filtros." : "No tienes nada pendiente."}</Text>
+              {conPendientes ? (
+                <>
+                  <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+                  {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
+                  {pendientes.length ? (
+                    <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
+                  ) : (
+                    <Text size="sm" c="dimmed">{lista.some((t) => t.me_toca) ? "Ningún pendiente cumple los filtros." : "No tienes nada pendiente."}</Text>
+                  )}
+                  <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>
+                </>
+              ) : filtrados.length !== lista.length && (
+                <Text size="sm" c="dimmed" mb="sm">{filtrados.length} de {cuantos}</Text>
               )}
-
-              <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>
               {otros.length ? (
                 <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
               ) : (
