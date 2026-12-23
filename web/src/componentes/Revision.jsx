@@ -3,8 +3,8 @@
 // Las reglas vienen calculadas por la API (acciones, turno, falta_para_enviar)
 // y la API las vuelve a comprobar al actuar.
 import { useEffect, useState } from "react";
-import { Accordion, Alert, Anchor, Badge, Button, Card, Group, Image, Menu, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
-import { Check, ChevronDown, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { Accordion, ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Image, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
+import { Check, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { olvidarCambiosSinGuardar, useSinGuardar } from "../ruta.js";
@@ -44,16 +44,15 @@ export async function descargarParaPublicar(pieza) {
 
 // Borrar (I35): solo autor o admin, y solo en borrador o con cambios pedidos.
 // La API vuelve a comprobarlo y responde 409 si la pieza ha cambiado.
-// Va siempre dentro del menú "Más", lejos del botón principal; el rojo fuerte se
-// reserva para la confirmación (I55).
-// disparador: para usar otro menú, como el de Generar. Recibe la función que abre la
-// confirmación, o null si esta persona no puede borrar la pieza.
-export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
+// Es una papelera en gris, la última de los botones en todas las pantallas; se pone
+// roja al pasar por encima y al confirmar (I57).
+export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
   const { refrescarPendientes } = useApp();
   const [abierto, setAbierto] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState("");
-  if (!pieza.puede_borrar) return disparador ? disparador(null) : null;
+  if (!pieza.puede_borrar) return null;
+  const nombre = pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen";
   const que = pieza.tipo === "texto" ? "el texto, todas sus versiones y sus comentarios" : "la imagen y sus comentarios";
 
   async function borrar() {
@@ -79,17 +78,10 @@ export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   const abrir = () => { setError(""); setAbierto(true); };
   return (
     <>
-      {disparador ? disparador(abrir) : (
-        <Menu position="bottom-end" withinPortal>
-          <Menu.Target>
-            <Button variant="subtle" rightSection={<ChevronDown size={16} />}>Más</Button>
-          </Menu.Target>
-          <Menu.Dropdown>
-            <Menu.Item color="red.8" leftSection={<Trash2 size={16} />} onClick={abrir}>{pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"}</Menu.Item>
-          </Menu.Dropdown>
-        </Menu>
-      )}
-      <Modal opened={abierto} onClose={() => setAbierto(false)} title={pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"} centered>
+      <Tooltip label={nombre}>
+        <ActionIcon variant="default" size={36} className="boton-borrar" aria-label={nombre} onClick={abrir}><Trash2 size={16} /></ActionIcon>
+      </Tooltip>
+      <Modal opened={abierto} onClose={() => setAbierto(false)} title={nombre} centered>
         <Text size="sm">Se borra {que}. No se puede deshacer.</Text>
         <Text size="sm" c="dimmed" mt="xs">En el registro de actividad queda constancia de quién la borró y cuándo, y su coste sigue contando en el gasto.</Text>
         {error && <Alert color="orange" mt="sm">{error}</Alert>}
@@ -206,7 +198,6 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
         <Stack gap={8} align="flex-end" style={{ flex: "0 1 auto" }}>
           <Text size="sm" fw={600} c={pieza.turno.le_toca ? "cielo.9" : "dimmed"} ta="right">{frase}</Text>
           <Group gap="xs" justify="flex-end">
-            {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
             {tocaRehacer && (
               <Button component="a" href={`#/generar/${pieza.activo_id}`} leftSection={<ImagePlus size={16} />}>
                 Generar otra con los cambios
@@ -244,6 +235,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
                 Descargar para publicar
               </Button>
             )}
+            {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
           </Group>
           {acciones.includes("enviar") && pieza.falta_para_enviar && (
             <Text size="xs" c="orange.9" ta="right">Para enviarla falta {pieza.falta_para_enviar}: añádelo en Encargo del cliente.</Text>
