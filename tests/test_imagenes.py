@@ -1,4 +1,4 @@
-"""Pruebas del bloque de imágenes que no llaman a AWS (R1, R2, R15)."""
+"""Pruebas del bloque de imágenes que no llaman a AWS (R1, R2, R14)."""
 
 import base64
 import io

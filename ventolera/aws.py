@@ -15,7 +15,7 @@ from botocore.config import Config
 
 from ventolera import config
 
-# Reintentos con espera creciente si Bedrock limita las peticiones (R15).
+# Reintentos con espera creciente si Bedrock limita las peticiones (R14).
 # El modo "standard" de botocore reintenta los errores de cuota, como
 # ThrottlingException, hasta el número de intentos indicado.
 _REINTENTOS = Config(
