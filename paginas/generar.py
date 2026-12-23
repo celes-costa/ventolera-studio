@@ -1,4 +1,4 @@
-"""Página Generar imagen (R1, R2, R15).
+"""Página Generar imagen (R1, R2, R14).
 
 Streamlit vuelve a ejecutar la página entera con cada clic. Para no repetir
 llamadas de pago, Bedrock solo se llama al enviar el formulario o al pulsar
