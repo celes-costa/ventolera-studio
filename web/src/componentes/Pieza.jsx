@@ -1,8 +1,8 @@
 // Piezas de interfaz que se repiten: cabecera de página, etiqueta de estado,
 // pasos del flujo y la fila de una pieza en las listas.
-import { Button, Chip, Group, Modal, MultiSelect, Pill, Popover, Stack, Text, Title } from "@mantine/core";
+import { Button, Chip, Group, Modal, MultiSelect, NativeSelect, Pill, Popover, Stack, Text, Title } from "@mantine/core";
 import { Check, ChevronRight, FileText, Filter, Image as IconoImagen, MessageSquare, ZoomIn } from "lucide-react";
-import { ESTADOS, fechaLocal, nombrePila, rutaDePieza, tituloCorto } from "../util.js";
+import { ESTADOS, fechaLocal, nombrePila, ORDENES, rutaDePieza, tituloCorto } from "../util.js";
 
 export function CabeceraPagina({ titulo, subtitulo, children }) {
   return (
@@ -47,13 +47,24 @@ export function FiltroEstados({ piezas, filtradas, valor, alCambiar }) {
   );
 }
 
+// Elegir el orden de una lista (I63).
+export function SelectorOrden({ valor, alCambiar, ...resto }) {
+  return <NativeSelect aria-label="Ordenar la lista" data={ORDENES} value={valor} onChange={(e) => alCambiar(e.currentTarget.value)} w={250} maw="100%" {...resto} />;
+}
+
+// La fecha que se enseña es la misma por la que se ordena (I63).
+export function fechaDeLista(pieza, orden, porDefecto, prefijo = "") {
+  if (!orden?.startsWith("envio")) return fechaLocal(porDefecto, { soloDia: true });
+  return pieza.enviado ? `${prefijo}${fechaLocal(pieza.enviado, { soloDia: true })}` : "sin enviar";
+}
+
 // Botón "Filtros" de Textos y Galería (I58). Cada campo: { titulo, opciones, valor, alCambiar }.
 export function BotonFiltros({ campos }) {
   const puestos = campos.reduce((n, c) => n + c.valor.length, 0);
   return (
     <Popover width={280} position="bottom-end" shadow="md">
       <Popover.Target>
-        <Button variant="default" leftSection={<Filter size={16} />} ml="auto">Filtros{puestos ? ` (${puestos})` : ""}</Button>
+        <Button variant="default" leftSection={<Filter size={16} />}>Filtros{puestos ? ` (${puestos})` : ""}</Button>
       </Popover.Target>
       <Popover.Dropdown>
         <Stack gap="sm">
@@ -152,7 +163,7 @@ export function Pasos({ estado }) {
 // Una fila: qué pieza es, para qué cliente, su estado y a quién le toca. Toda
 // la fila abre la pieza. La comparten Inicio y Textos (I29). Con conTexto se ve
 // también cómo empieza el texto y de quién es, para distinguir títulos parecidos (I58).
-export function FilaPieza({ pieza, mostrarTipo = false, conTexto = false }) {
+export function FilaPieza({ pieza, mostrarTipo = false, conTexto = false, orden }) {
   const IconoTipo = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
     <a className={`fila${pieza.me_toca ? " fila-mia" : ""}`} href={rutaDePieza(pieza)}>
@@ -169,8 +180,8 @@ export function FilaPieza({ pieza, mostrarTipo = false, conTexto = false }) {
           {mostrarTipo && <span className="fila-tipo-nombre">{pieza.tipo === "texto" ? "Texto" : "Imagen"} ·</span>}
           <ClienteTexto cliente={pieza.cliente} />
           {conTexto && pieza.autor_nombre && <span>· {nombrePila(pieza.autor_nombre)}</span>}
-          {pieza.version_actual ? <span>· v{pieza.version_actual}</span> : null}
-          <span className="fila-fecha">· {fechaLocal(pieza.actualizado || pieza.fecha, { soloDia: true })}</span>
+          {pieza.version_actual ? <span>· versión {pieza.version_actual}</span> : null}
+          <span className="fila-fecha">· {fechaDeLista(pieza, orden, pieza.actualizado || pieza.fecha, "envío: ")}</span>
           <Contador pieza={pieza} />
         </Text>
       </div>
