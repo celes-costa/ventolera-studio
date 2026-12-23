@@ -2,7 +2,7 @@
 // Claude a la izquierda y el encargo y los comentarios a la derecha (I29, I31).
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActionIcon, Alert, Badge, Button, Card, Checkbox, Chip, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
+  ActionIcon, Alert, Badge, Button, Card, Checkbox, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
   TagsInput, Text, Textarea, TextInput, Title, Tooltip,
 } from "@mantine/core";
 import {
@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
-import { CabeceraPagina, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
+import { CabeceraPagina, FiltroEstados, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
-import { coincide, ESTADOS, fechaLocal, formatoSegundos, formatoUsd, ordenPendientes } from "../util.js";
+import { coincide, fechaLocal, formatoSegundos, formatoUsd, fraseOrden, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
 const MOSTRAR_OTROS = 6;
@@ -100,7 +100,6 @@ function Lista({ nuevo = false }) {
     .filter((t) => !t.me_toca)
     .sort((a, b) => orden[a.estado] - orden[b.estado] || (b.actualizado || "").localeCompare(a.actualizado || ""));
   const visibles = verTodos ? otros : otros.slice(0, MOSTRAR_OTROS);
-  const cuenta = Object.fromEntries(Object.keys(ESTADOS).map((e) => [e, lista.filter((t) => t.estado === e).length]));
 
   return (
     <>
@@ -115,16 +114,11 @@ function Lista({ nuevo = false }) {
         <>
           <Group mb="lg" gap="sm" wrap="wrap">
             <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título o cliente" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} />
-            <Chip.Group multiple value={estados} onChange={setEstados}>
-              <Group gap={6}>
-                {Object.entries(ESTADOS).filter(([e]) => cuenta[e]).map(([e, nombre]) => (
-                  <Chip key={e} value={e} size="sm">{nombre} · {cuenta[e]}</Chip>
-                ))}
-              </Group>
-            </Chip.Group>
+            <FiltroEstados piezas={lista} valor={estados} alCambiar={setEstados} />
           </Group>
 
-          <Title order={2} mb="xs">Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+          <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+          {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
           {pendientes.length ? (
             <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} />)}</div>
           ) : (

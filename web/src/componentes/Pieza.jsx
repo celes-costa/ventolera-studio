@@ -1,6 +1,6 @@
 // Piezas de interfaz que se repiten: cabecera de página, etiqueta de estado,
 // pasos del flujo y la fila de una pieza en las listas.
-import { Group, Text, Title } from "@mantine/core";
+import { Chip, Group, Text, Title } from "@mantine/core";
 import { Check, ChevronRight, FileText, Image as IconoImagen, MessageSquare } from "lucide-react";
 import { ESTADOS, fechaLocal, rutaDePieza, tituloCorto } from "../util.js";
 
@@ -23,6 +23,25 @@ export function EstadoBadge({ estado, size = "md" }) {
       <i className={`punto punto-${estado}`} />
       {ESTADOS[estado]}
     </span>
+  );
+}
+
+// Filtro por estado de Textos y Galería: mismo punto de color que en el resto de
+// la app y el número aparte, en gris (I55).
+export function FiltroEstados({ piezas, valor, alCambiar }) {
+  const cuenta = (estado) => piezas.filter((p) => p.estado === estado).length;
+  return (
+    <Chip.Group multiple value={valor} onChange={alCambiar}>
+      <Group gap={6}>
+        {Object.entries(ESTADOS).filter(([e]) => cuenta(e) || valor.includes(e)).map(([e, nombre]) => (
+          <Chip key={e} value={e} size="sm" className="filtro-estado">
+            <i className={`punto punto-${e}`} />
+            {nombre}
+            <span className="filtro-cuenta">{cuenta(e)}</span>
+          </Chip>
+        ))}
+      </Group>
+    </Chip.Group>
   );
 }
 

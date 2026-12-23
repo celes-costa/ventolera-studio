@@ -410,6 +410,21 @@ body {
 .mantine-Chip-label[data-checked] .mantine-Chip-checkIcon {
   color: var(--mantine-color-cielo-8);
 }
+/* Filtro por estado (I55): fondo blanco para que no parezca desactivado. */
+.filtro-estado .mantine-Chip-label:not([data-checked]) {
+  background: white;
+  border: 1px solid var(--borde);
+}
+.filtro-estado .mantine-Chip-label:not([data-checked]):hover { background: #f5f7fa; }
+.filtro-estado .mantine-Chip-label { padding-inline: 12px; }
+.filtro-estado .mantine-Chip-iconWrapper { display: none; }
+.filtro-estado .punto { margin-right: 7px; }
+.filtro-cuenta {
+  margin-left: 7px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #5b6573;
+}
 .rejilla-opciones .mantine-Chip-root,
 .rejilla-opciones .mantine-Chip-label {
   width: 100%;
@@ -446,14 +461,21 @@ body {
 }
 
 /* Ficha de imagen: hueco reservado con su proporción mientras carga (I38) */
+/* La imagen ocupa el alto que deja libre la ficha (márgenes, título y cabecera), para
+   verla entera sin hacer scroll. "con-linea" es la frase de estado de la cabecera (I55). */
 .imagen-ficha {
+  --alto-ficha: max(280px, calc(100dvh - 262px));
   position: relative;
-  max-height: 65vh;
+  max-height: var(--alto-ficha);
   max-width: 100%;
   margin-inline: auto;
   background: #eef1f4;
   border-radius: var(--mantine-radius-md);
   overflow: hidden;
+}
+.imagen-ficha.con-linea { --alto-ficha: max(280px, calc(100dvh - 294px)); }
+@media (max-width: 48em) {
+  .imagen-ficha, .imagen-ficha.con-linea { --alto-ficha: 65vh; }
 }
 .imagen-ficha img {
   width: 100%;

@@ -3,8 +3,8 @@
 // Las reglas vienen calculadas por la API (acciones, turno, falta_para_enviar)
 // y la API las vuelve a comprobar al actuar.
 import { useEffect, useState } from "react";
-import { Accordion, Alert, Anchor, Badge, Button, Card, Group, Image, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
-import { Check, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { Accordion, Alert, Anchor, Badge, Button, Card, Group, Image, Menu, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
+import { Check, ChevronDown, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { olvidarCambiosSinGuardar, useSinGuardar } from "../ruta.js";
@@ -19,7 +19,7 @@ const AVISOS = {
   deshacer_aprobacion: "Aprobación deshecha: la pieza vuelve a revisión",
 };
 
-function lineaEstado(p) {
+export function lineaEstado(p) {
   // Al enviar, las dos fechas son la misma; si no coinciden, se ha deshecho una aprobación (I49).
   if (p.estado === "en_revision" && p.enviado && p.estado_fecha && p.estado_fecha !== p.enviado)
     return `${p.estado_por_nombre || ""} deshizo la aprobación el ${fechaLocal(p.estado_fecha)}. Vuelve a estar en revisión.`;
@@ -44,8 +44,10 @@ export async function descargarParaPublicar(pieza) {
 
 // Borrar (I35): solo autor o admin, y solo en borrador o con cambios pedidos.
 // La API vuelve a comprobarlo y responde 409 si la pieza ha cambiado.
-// disparador: para abrirlo desde otro sitio, por ejemplo un menú. Recibe la función
-// que abre la confirmación, o null si esta persona no puede borrar la pieza.
+// Va siempre dentro del menú "Más", lejos del botón principal; el rojo fuerte se
+// reserva para la confirmación (I55).
+// disparador: para usar otro menú, como el de Generar. Recibe la función que abre la
+// confirmación, o null si esta persona no puede borrar la pieza.
 export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   const { refrescarPendientes } = useApp();
   const [abierto, setAbierto] = useState(false);
@@ -78,7 +80,14 @@ export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   return (
     <>
       {disparador ? disparador(abrir) : (
-        <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={abrir}>Borrar</Button>
+        <Menu position="bottom-end" withinPortal>
+          <Menu.Target>
+            <Button variant="subtle" rightSection={<ChevronDown size={16} />}>Más</Button>
+          </Menu.Target>
+          <Menu.Dropdown>
+            <Menu.Item color="red.8" leftSection={<Trash2 size={16} />} onClick={abrir}>{pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"}</Menu.Item>
+          </Menu.Dropdown>
+        </Menu>
       )}
       <Modal opened={abierto} onClose={() => setAbierto(false)} title={pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"} centered>
         <Text size="sm">Se borra {que}. No se puede deshacer.</Text>
@@ -195,7 +204,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
           <Pasos estado={pieza.estado} />
         </Stack>
         <Stack gap={8} align="flex-end" style={{ flex: "0 1 auto" }}>
-          <Text size="sm" fw={600} c={pieza.turno.le_toca ? "orange.9" : "dimmed"} ta="right">{frase}</Text>
+          <Text size="sm" fw={600} c={pieza.turno.le_toca ? "cielo.9" : "dimmed"} ta="right">{frase}</Text>
           <Group gap="xs" justify="flex-end">
             {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
             {tocaRehacer && (
@@ -266,7 +275,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
             data-autofocus
           />
           <Group mt="sm" gap="xs">
-            <Button color="red" loading={ocupado === "pedir_cambios"} disabled={!comentario.trim()} onClick={() => aplicar("pedir_cambios")}>
+            <Button loading={ocupado === "pedir_cambios"} disabled={!comentario.trim()} onClick={() => aplicar("pedir_cambios")}>
               Enviar la petición de cambios
             </Button>
             <Button variant="subtle" onClick={cancelarPeticion}>Cancelar</Button>
