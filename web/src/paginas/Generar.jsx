@@ -481,7 +481,7 @@ export default function Generar({ desde = null }) {
               <Stack gap="sm">
                 <div className="marco-resultado">
                   <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onClick={() => setAmpliada(true)} onError={() => renovarImagen(ultima.activo_id)} />
-                  <AmpliarImagen pieza={ultima} abierta={ampliada} alCambiar={setAmpliada} />
+                  <AmpliarImagen pieza={ultima} abierta={ampliada} alCambiar={setAmpliada} alFallar={() => renovarImagen(ultima.activo_id)} />
                 </div>
                 <Group gap="xs">
                   <Text size="xs" c="dimmed">
