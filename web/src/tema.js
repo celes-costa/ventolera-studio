@@ -29,6 +29,8 @@ export const tema = createTheme({
     Card: { defaultProps: { withBorder: true, radius: "md", shadow: "none", padding: "lg" } },
     Paper: { defaultProps: { radius: "md" } },
     Button: { defaultProps: { radius: "md" } },
+    // El nombre del campo, más discreto que el título de su bloque (I62).
+    InputWrapper: { styles: { label: { fontWeight: 500, color: "#46505e" } } },
     TextInput: { defaultProps: { radius: "md" } },
     Textarea: { defaultProps: { radius: "md" } },
     Badge: { defaultProps: { radius: "sm", variant: "light" }, styles: { root: { textTransform: "none", fontWeight: 600, letterSpacing: 0 } } },

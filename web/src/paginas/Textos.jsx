@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
-import { CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
+import { Bloque, CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
 import { BotonFiltros, CabeceraPagina, FiltroEstados, FiltrosPuestos, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
@@ -52,23 +52,31 @@ function NuevoTexto({ abierto, alCerrar }) {
 
   return (
     <Modal opened={abierto} onClose={alCerrar} title="Nuevo texto" size="lg">
-      <Stack gap="sm">
+      <Stack gap="lg">
         {/* Primero para quién es y qué pidió, como en Generar imagen (I61). */}
-        <CampoCliente required value={campos.cliente} onChange={poner("cliente")} data-autofocus />
-        <UltimoEncargo tipo="texto" cliente={campos.cliente} encargo={campos.encargo} alUsar={poner("encargo")} />
-        <Textarea label="Qué pidió el cliente" description={`${config.revision.ayuda_encargo} Hace falta para enviarlo a revisión, pero puedes escribirlo después.`} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
-        <TextInput label="Título" placeholder="Por ejemplo: Post de lanzamiento" maxLength={80} required value={campos.titulo} onChange={poner("titulo")} />
-        <Textarea label="Texto" placeholder="Pega o escribe el borrador" autosize minRows={5} maxRows={14} maxLength={config.texto.max_caracteres} required value={campos.texto} onChange={poner("texto")} />
-        <TagsInput
-          label="Marcas y nombres que no se pueden perder"
-          description="Si una propuesta de Claude los quita, te aviso. El cliente ya se comprueba solo."
-          placeholder={campos.marcas.length ? "Añade otro" : "Escribe y pulsa Intro"}
-          maxTags={20}
-          value={campos.marcas}
-          searchValue={marcaEscrita}
-          onSearchChange={setMarcaEscrita}
-          onChange={poner("marcas")}
-        />
+        <Bloque titulo="1. Cliente y encargo" ayuda="El encargo hace falta para enviarlo a revisión, pero puedes escribirlo después.">
+          <Stack gap="sm">
+            <CampoCliente required value={campos.cliente} onChange={poner("cliente")} data-autofocus />
+            <UltimoEncargo tipo="texto" cliente={campos.cliente} encargo={campos.encargo} alUsar={poner("encargo")} />
+            <Textarea label="Qué pidió el cliente" description={config.revision.ayuda_encargo} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
+          </Stack>
+        </Bloque>
+        <Bloque titulo="2. Título y texto">
+          <Stack gap="sm">
+            <TextInput label="Título" placeholder="Por ejemplo: Post de lanzamiento" maxLength={80} required value={campos.titulo} onChange={poner("titulo")} />
+            <Textarea label="Texto" placeholder="Pega o escribe el borrador" autosize minRows={5} maxRows={14} maxLength={config.texto.max_caracteres} required value={campos.texto} onChange={poner("texto")} />
+            <TagsInput
+              label="Marcas y nombres que no se pueden perder"
+              description="Si una propuesta de Claude los quita, te aviso. El cliente ya se comprueba solo."
+              placeholder={campos.marcas.length ? "Añade otro" : "Escribe y pulsa Intro"}
+              maxTags={20}
+              value={campos.marcas}
+              searchValue={marcaEscrita}
+              onSearchChange={setMarcaEscrita}
+              onChange={poner("marcas")}
+            />
+          </Stack>
+        </Bloque>
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
           <Button variant="subtle" onClick={alCerrar}>Cancelar</Button>

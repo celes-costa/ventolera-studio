@@ -4,7 +4,7 @@ import { Dropzone } from "@mantine/dropzone";
 import { ArrowLeft, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, PinOff, RefreshCw, Send, Settings2, TriangleAlert, Undo2, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
-import { CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
+import { Bloque, CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
 import { AmpliarImagen, CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
 import { BotonBorrar, descargarParaPublicar, ultimaPeticion } from "../componentes/Revision.jsx";
 import { useSinGuardar } from "../ruta.js";
@@ -298,7 +298,7 @@ export default function Generar({ desde = null }) {
       <Grid gutter="xl">
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Card className="tarjeta-formulario">
-            <Stack gap="md">
+            <Stack gap="lg">
               {errorOrigen && <Alert color="red">No se ha podido abrir la imagen que querías rehacer: {errorOrigen}</Alert>}
               {origen && (
                 <Paper withBorder p="sm" className="peticion">
@@ -316,16 +316,15 @@ export default function Generar({ desde = null }) {
                 </Paper>
               )}
               {/* Lo primero, como en Nuevo texto (I61). No es obligatorio para generar. */}
-              <div>
-                <Group justify="space-between" mb={2} mih={26}>
-                  <Text size="sm" fw={500}>1. Cliente y encargo</Text>
-                  {!desde && !generando && (hayAlgo ? (
-                    <Button size="compact-sm" variant="subtle" leftSection={<Eraser size={14} />} onClick={empezarDeCero}>Empezar de cero</Button>
-                  ) : previo && (
-                    <Button size="compact-sm" variant="subtle" leftSection={<Undo2 size={14} />} onClick={recuperar}>Recuperar lo anterior</Button>
-                  ))}
-                </Group>
-                <Text size="xs" c="dimmed" mb="xs">Hacen falta para enviarla a revisión. Para probar una idea puedes dejarlos en blanco.</Text>
+              <Bloque
+                titulo="1. Cliente y encargo"
+                ayuda="Hacen falta para enviarla a revisión. Para probar una idea puedes dejarlos en blanco."
+                accion={!desde && !generando && (hayAlgo ? (
+                  <Button size="compact-sm" variant="subtle" leftSection={<Eraser size={14} />} onClick={empezarDeCero}>Empezar de cero</Button>
+                ) : previo && (
+                  <Button size="compact-sm" variant="subtle" leftSection={<Undo2 size={14} />} onClick={recuperar}>Recuperar lo anterior</Button>
+                ))}
+              >
                 <Stack gap="sm">
                   <CampoCliente value={form.cliente} onChange={cambiar("cliente")} />
                   <UltimoEncargo tipo="imagen" cliente={form.cliente} encargo={form.encargo} alUsar={cambiar("encargo")} />
@@ -339,9 +338,8 @@ export default function Generar({ desde = null }) {
                     onChange={cambiar("encargo")}
                   />
                 </Stack>
-              </div>
-              <div>
-                <Text component="label" htmlFor="descripcion" size="sm" fw={500} display="block" mb={6}>2. Describe la imagen</Text>
+              </Bloque>
+              <Bloque titulo="2. Describe la imagen" campo="descripcion">
                 <Textarea
                   id="descripcion"
                   placeholder="Qué sale, dónde, con qué luz y colores. Por ejemplo: botella de horchata sobre una mesa de madera, luz de mañana"
@@ -364,17 +362,15 @@ export default function Generar({ desde = null }) {
                     </>
                   )}
                 </Group>
-              </div>
-              <div>
-                <Text size="sm" fw={500} mb={6}>3. Estilo</Text>
+              </Bloque>
+              <Bloque titulo="3. Estilo">
                 <Chip.Group value={form.estilo} onChange={cambiar("estilo")}>
                   <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
                     {Object.entries(cfg.estilos).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}
                   </SimpleGrid>
                 </Chip.Group>
-              </div>
-              <div>
-                <Text size="sm" fw={500} mb={6}>4. Formato</Text>
+              </Bloque>
+              <Bloque titulo="4. Formato">
                 <Chip.Group value={form.aspecto} onChange={cambiar("aspecto")}>
                   <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
                     {Object.entries(FORMATOS).map(([id, nombre]) => (
@@ -382,72 +378,75 @@ export default function Generar({ desde = null }) {
                     ))}
                   </SimpleGrid>
                 </Chip.Group>
-              </div>
-              <Checkbox
-                label="Si salen personas, pedir variedad de género, edad y origen"
-                description="Solo se aplica si la descripción habla de personas. Sin esto, el modelo dibuja casi siempre al mismo perfil."
-                checked={form.diversidad}
-                onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
-              />
-              <Accordion variant="contained" chevronPosition="right">
-                <Accordion.Item value="referencia">
-                  <Accordion.Control icon={<Palette size={16} />}>
-                    {referencia ? <>Copiando el estilo de <b>{tituloCorto(referencia.name, 30)}</b></> : "Copiar el estilo de una imagen (opcional)"}
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    {referencia ? (
-                      <Group justify="space-between" mb="sm">
-                        <Text size="sm" truncate>{referencia.name}</Text>
-                        <Button size="compact-sm" variant="subtle" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
-                      </Group>
-                    ) : (
-                      <Dropzone
-                        onDrop={(f) => setReferencia(f[0])}
-                        onReject={() => avisar("Sube un PNG, JPG o WEBP de hasta 4 MB.", "error")}
-                        maxSize={cfg.max_bytes_referencia}
-                        accept={["image/png", "image/jpeg", "image/webp"]}
-                        multiple={false}
-                        mb="sm"
-                      >
-                        <Group justify="center" gap="sm" mih={80} style={{ pointerEvents: "none" }}>
-                          <ImagePlus size={26} className="icono-suave" />
-                          <div>
-                            <Text size="sm">Arrastra una imagen o haz clic para elegirla</Text>
-                            <Text size="xs" c="dimmed">Un moodboard o una pieza de la campaña. Se copia su estilo y sus colores, no su contenido. No se guarda.</Text>
-                          </div>
+              </Bloque>
+              <Bloque titulo="Más opciones">
+                <Checkbox
+                  mb="md"
+                  label="Si salen personas, pedir variedad de género, edad y origen"
+                  description="Solo se aplica si la descripción habla de personas. Sin esto, el modelo dibuja casi siempre al mismo perfil."
+                  checked={form.diversidad}
+                  onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
+                />
+                <Accordion variant="contained" chevronPosition="right">
+                  <Accordion.Item value="referencia">
+                    <Accordion.Control icon={<Palette size={16} />}>
+                      {referencia ? <>Copiando el estilo de <b>{tituloCorto(referencia.name, 30)}</b></> : "Copiar el estilo de una imagen (opcional)"}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      {referencia ? (
+                        <Group justify="space-between" mb="sm">
+                          <Text size="sm" truncate>{referencia.name}</Text>
+                          <Button size="compact-sm" variant="subtle" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
                         </Group>
-                      </Dropzone>
-                    )}
-                    <Text size="sm" mb={4}>Cuánto se parece al estilo de la referencia</Text>
-                    <Slider min={0} max={1} step={0.1} value={form.fidelidad} onChange={cambiar("fidelidad")} marks={[{ value: 0, label: "0" }, { value: 1, label: "1" }]} mb="md" />
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <Accordion.Item value="avanzadas">
-                  <Accordion.Control icon={<Settings2 size={16} />}>
-                    Opciones avanzadas{semilla > 0 && <>: <b>semilla {semilla} fijada</b></>}{form.negativo.trim() && (semilla > 0 ? " y prompt negativo" : ": con prompt negativo")}
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Stack gap="sm">
-                      <NumberInput
-                        label="Semilla (0 = al azar)"
-                        description="Con la misma descripción, estilo y semilla sale la misma imagen. Sirve para comparar estilos."
-                        min={0}
-                        max={cfg.semilla_max}
-                        allowDecimal={false}
-                        value={form.semilla}
-                        onChange={cambiar("semilla")}
-                      />
-                      <TextInput
-                        label="Lo que no quieres que salga (prompt negativo)"
-                        description={`Mejor en inglés. Siempre se añade "${cfg.negativo_base}".`}
-                        placeholder="people, logo"
-                        value={form.negativo}
-                        onChange={cambiar("negativo")}
-                      />
-                    </Stack>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              </Accordion>
+                      ) : (
+                        <Dropzone
+                          onDrop={(f) => setReferencia(f[0])}
+                          onReject={() => avisar("Sube un PNG, JPG o WEBP de hasta 4 MB.", "error")}
+                          maxSize={cfg.max_bytes_referencia}
+                          accept={["image/png", "image/jpeg", "image/webp"]}
+                          multiple={false}
+                          mb="sm"
+                        >
+                          <Group justify="center" gap="sm" mih={80} style={{ pointerEvents: "none" }}>
+                            <ImagePlus size={26} className="icono-suave" />
+                            <div>
+                              <Text size="sm">Arrastra una imagen o haz clic para elegirla</Text>
+                              <Text size="xs" c="dimmed">Un moodboard o una pieza de la campaña. Se copia su estilo y sus colores, no su contenido. No se guarda.</Text>
+                            </div>
+                          </Group>
+                        </Dropzone>
+                      )}
+                      <Text size="sm" mb={4}>Cuánto se parece al estilo de la referencia</Text>
+                      <Slider min={0} max={1} step={0.1} value={form.fidelidad} onChange={cambiar("fidelidad")} marks={[{ value: 0, label: "0" }, { value: 1, label: "1" }]} mb="md" />
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                  <Accordion.Item value="avanzadas">
+                    <Accordion.Control icon={<Settings2 size={16} />}>
+                      Opciones avanzadas{semilla > 0 && <>: <b>semilla {semilla} fijada</b></>}{form.negativo.trim() && (semilla > 0 ? " y prompt negativo" : ": con prompt negativo")}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      <Stack gap="sm">
+                        <NumberInput
+                          label="Semilla (0 = al azar)"
+                          description="Con la misma descripción, estilo y semilla sale la misma imagen. Sirve para comparar estilos."
+                          min={0}
+                          max={cfg.semilla_max}
+                          allowDecimal={false}
+                          value={form.semilla}
+                          onChange={cambiar("semilla")}
+                        />
+                        <TextInput
+                          label="Lo que no quieres que salga (prompt negativo)"
+                          description={`Mejor en inglés. Siempre se añade "${cfg.negativo_base}".`}
+                          placeholder="people, logo"
+                          value={form.negativo}
+                          onChange={cambiar("negativo")}
+                        />
+                      </Stack>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
+              </Bloque>
             </Stack>
             {/* Barra fija: el botón principal se ve siempre, aunque el formulario sea largo (I37). */}
             <div className="pie-generar">
