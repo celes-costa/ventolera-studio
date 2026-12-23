@@ -126,6 +126,30 @@ export function fraseOrden(piezas) {
   return `Primero, ${grupos[0]}; después, ${grupos.slice(1).join(", y al final, ")}.`;
 }
 
+// Órdenes que se pueden elegir en las listas (I63). El recomendado es el de cada
+// lista: ordenPendientes o, en la Galería, de la más reciente a la más antigua.
+export const ORDENES = [
+  { value: "recomendado", label: "Orden recomendado" },
+  { value: "envio_nuevo", label: "Enviado: más reciente primero" },
+  { value: "envio_viejo", label: "Enviado: más antiguo primero" },
+  { value: "titulo_az", label: "Título: A-Z" },
+  { value: "titulo_za", label: "Título: Z-A" },
+];
+
+// Lo que nunca se ha enviado a revisión va al final en los dos órdenes por fecha.
+export function ordenar(piezas, orden, recomendado = (lista) => lista) {
+  if (orden === "recomendado") return recomendado(piezas);
+  const titulo = (a, b) => (a.titulo || "").localeCompare(b.titulo || "", "es", { numeric: true });
+  const envio = (a, b) => (a.enviado || "").localeCompare(b.enviado || "");
+  const comparar = {
+    envio_nuevo: (a, b) => !a.enviado - !b.enviado || envio(b, a) || titulo(a, b),
+    envio_viejo: (a, b) => !a.enviado - !b.enviado || envio(a, b) || titulo(a, b),
+    titulo_az: titulo,
+    titulo_za: (a, b) => titulo(b, a),
+  }[orden];
+  return [...piezas].sort(comparar);
+}
+
 export function rutaDePieza(pieza) {
   return pieza.tipo === "texto" ? `#/textos/${pieza.activo_id}` : `#/galeria/${pieza.activo_id}`;
 }

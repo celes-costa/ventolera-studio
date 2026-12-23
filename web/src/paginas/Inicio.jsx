@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Accordion, Alert, Anchor, Button, Card, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, TextInput, Title, Tooltip } from "@mantine/core";
 import { BadgeCheck, ChevronDown, FilePlus2, ImagePlus, ReceiptText, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
-import { CabeceraPagina, FilaPieza } from "../componentes/Pieza.jsx";
+import { CabeceraPagina, FilaPieza, SelectorOrden } from "../componentes/Pieza.jsx";
 import { useRecordado } from "../ruta.js";
 import { COLOR_ESTADO } from "../tema.js";
-import { coincide, descargarTexto, ESTADOS, fechaLocal, formatoUsd, fraseOrden, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
+import { coincide, descargarTexto, ESTADOS, fechaLocal, formatoUsd, fraseOrden, hoyLargo, nombrePila, ordenar, ordenPendientes, ROLES, tituloCorto } from "../util.js";
 
 const PENDIENTES_A_LA_VISTA = 5;
 const ORDEN_ESTADOS = Object.keys(ESTADOS);
@@ -184,17 +184,18 @@ export default function Inicio() {
   useListaAlDia(datos?.piezas, recargar);
   const [verTodo, setVerTodo] = useState(false);
   const [busqueda, setBusqueda] = useRecordado("inicio.busqueda", "");
+  const [orden, setOrden] = useRecordado("inicio.orden", "recomendado");
 
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;
 
-  const pendientes = ordenPendientes(datos.piezas.filter((p) => p.me_toca));
+  const pendientes = ordenar(datos.piezas.filter((p) => p.me_toca), orden, ordenPendientes);
   // Con pocos pendientes el buscador sobra (I55).
   const conBuscador = pendientes.length > PENDIENTES_A_LA_VISTA;
   const buscando = conBuscador && Boolean(busqueda.trim());
   const encontrados = buscando ? pendientes.filter((p) => coincide(busqueda, p.titulo, p.descripcion, p.cliente)) : pendientes;
   const visibles = verTodo || buscando ? encontrados : pendientes.slice(0, PENDIENTES_A_LA_VISTA);
-  const orden = fraseOrden(pendientes);
+  const frase = orden === "recomendado" ? fraseOrden(pendientes) : "";
   const imagenes = datos.piezas.filter((p) => p.tipo === "imagen");
 
   return (
@@ -205,16 +206,19 @@ export default function Inicio() {
         <Group justify="space-between" align="flex-end" mb="xs" gap="sm">
           <div>
             <Title order={2}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({buscando ? `${encontrados.length} de ${pendientes.length}` : pendientes.length})</Text></Title>
-            {orden && <Text size="sm" c="dimmed" mt={2}>{orden}</Text>}
+            {frase && <Text size="sm" c="dimmed" mt={2}>{frase}</Text>}
           </div>
-          {conBuscador && (
-            <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título o cliente" aria-label="Buscar en tus pendientes" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} maw="100%" />
+          {pendientes.length > 1 && (
+            <Group gap="sm">
+              {conBuscador && <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título o cliente" aria-label="Buscar en tus pendientes" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={260} maw="100%" />}
+              <SelectorOrden valor={orden} alCambiar={setOrden} />
+            </Group>
           )}
         </Group>
         {buscando && !encontrados.length ? (
           <Text size="sm" c="dimmed">Ningún pendiente coincide con la búsqueda.</Text>
         ) : pendientes.length ? (
-          <div className="lista">{visibles.map((p) => <FilaPieza key={p.activo_id} pieza={p} mostrarTipo />)}</div>
+          <div className="lista">{visibles.map((p) => <FilaPieza key={p.activo_id} pieza={p} mostrarTipo orden={orden} />)}</div>
         ) : (
           <Text size="sm" c="dimmed">No tienes nada pendiente.</Text>
         )}
