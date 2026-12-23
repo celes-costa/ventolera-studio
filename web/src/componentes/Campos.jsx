@@ -1,9 +1,26 @@
 // Cliente y encargo, iguales en Nuevo texto, Generar y la ficha (I59): se sugieren
 // los clientes que ya existen y se puede reutilizar el último encargo de cada uno.
-import { Autocomplete, Button, Text } from "@mantine/core";
+import { useId } from "react";
+import { Autocomplete, Button, Group, Text, Title } from "@mantine/core";
 import { CopyPlus } from "lucide-react";
 import { useApp } from "../contexto.jsx";
 import { coincide, distintos, esUnoDe } from "../util.js";
+
+// Bloque de un formulario, igual en Generar y Nuevo texto (I62). `campo` es el id del
+// único campo del bloque, si lo hay: el título le sirve de etiqueta.
+export function Bloque({ titulo, ayuda, accion, campo, children }) {
+  const id = useId();
+  return (
+    <section className="bloque" aria-labelledby={id}>
+      <Group justify="space-between" mb={ayuda ? 2 : "xs"} mih={26}>
+        <Title order={2} id={id} fz="lg">{campo ? <label htmlFor={campo}>{titulo}</label> : titulo}</Title>
+        {accion}
+      </Group>
+      {ayuda && <Text size="xs" c="dimmed" mb="sm">{ayuda}</Text>}
+      {children}
+    </section>
+  );
+}
 
 export function CampoCliente(props) {
   const { piezas } = useApp();

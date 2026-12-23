@@ -455,6 +455,11 @@ body {
   opacity: 0.7;
   flex-shrink: 0;
 }
+/* Bloques de un formulario: título, espacio y línea fina entre ellos (I62). */
+.bloque + .bloque {
+  padding-top: var(--mantine-spacing-lg);
+  border-top: 1px solid #e5e8ec;
+}
 .tarjeta-formulario {
   overflow: visible;
 }
