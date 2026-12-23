@@ -3,12 +3,13 @@
 // Las reglas vienen calculadas por la API (acciones, turno, falta_para_enviar)
 // y la API las vuelve a comprobar al actuar.
 import { useEffect, useState } from "react";
-import { Accordion, Alert, Anchor, Badge, Button, Card, Group, Image, Modal, Paper, Stack, Tabs, Text, Textarea, TextInput, Title, Tooltip } from "@mantine/core";
-import { Check, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { Accordion, ActionIcon, Alert, Anchor, Badge, Button, Card, Group, Image, Modal, Paper, Stack, Tabs, Text, Textarea, Title, Tooltip } from "@mantine/core";
+import { ArrowRight, Check, ClipboardList, Download, History, MessageSquarePlus, ImagePlus, Pencil, Plus, RefreshCcw, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { olvidarCambiosSinGuardar, useSinGuardar } from "../ruta.js";
-import { descargarTexto, fechaLocal, ROLES } from "../util.js";
+import { descargarTexto, fechaLocal, ordenPendientes, ROLES, rutaDePieza } from "../util.js";
+import { CampoCliente, UltimoEncargo } from "./Campos.jsx";
 import { ClienteTexto, Pasos, Trozos } from "./Pieza.jsx";
 
 const AVISOS = {
@@ -19,7 +20,7 @@ const AVISOS = {
   deshacer_aprobacion: "Aprobación deshecha: la pieza vuelve a revisión",
 };
 
-function lineaEstado(p) {
+export function lineaEstado(p) {
   // Al enviar, las dos fechas son la misma; si no coinciden, se ha deshecho una aprobación (I49).
   if (p.estado === "en_revision" && p.enviado && p.estado_fecha && p.estado_fecha !== p.enviado)
     return `${p.estado_por_nombre || ""} deshizo la aprobación el ${fechaLocal(p.estado_fecha)}. Vuelve a estar en revisión.`;
@@ -44,14 +45,15 @@ export async function descargarParaPublicar(pieza) {
 
 // Borrar (I35): solo autor o admin, y solo en borrador o con cambios pedidos.
 // La API vuelve a comprobarlo y responde 409 si la pieza ha cambiado.
-// disparador: para abrirlo desde otro sitio, por ejemplo un menú. Recibe la función
-// que abre la confirmación, o null si esta persona no puede borrar la pieza.
-export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
+// Es una papelera en gris, la última de los botones en todas las pantallas; se pone
+// roja al pasar por encima y al confirmar (I57).
+export function BotonBorrar({ pieza, alBorrar, alCambiar }) {
   const { refrescarPendientes } = useApp();
   const [abierto, setAbierto] = useState(false);
   const [borrando, setBorrando] = useState(false);
   const [error, setError] = useState("");
-  if (!pieza.puede_borrar) return disparador ? disparador(null) : null;
+  if (!pieza.puede_borrar) return null;
+  const nombre = pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen";
   const que = pieza.tipo === "texto" ? "el texto, todas sus versiones y sus comentarios" : "la imagen y sus comentarios";
 
   async function borrar() {
@@ -77,10 +79,10 @@ export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   const abrir = () => { setError(""); setAbierto(true); };
   return (
     <>
-      {disparador ? disparador(abrir) : (
-        <Button variant="subtle" color="red" leftSection={<Trash2 size={16} />} onClick={abrir}>Borrar</Button>
-      )}
-      <Modal opened={abierto} onClose={() => setAbierto(false)} title={pieza.tipo === "texto" ? "Borrar el texto" : "Borrar la imagen"} centered>
+      <Tooltip label={nombre}>
+        <ActionIcon variant="default" size={36} className="boton-borrar" aria-label={nombre} onClick={abrir}><Trash2 size={16} /></ActionIcon>
+      </Tooltip>
+      <Modal opened={abierto} onClose={() => setAbierto(false)} title={nombre} centered>
         <Text size="sm">Se borra {que}. No se puede deshacer.</Text>
         <Text size="sm" c="dimmed" mt="xs">En el registro de actividad queda constancia de quién la borró y cuándo, y su coste sigue contando en el gasto.</Text>
         {error && <Alert color="orange" mt="sm">{error}</Alert>}
@@ -93,14 +95,29 @@ export function BotonBorrar({ pieza, alBorrar, alCambiar, disparador }) {
   );
 }
 
-function BotonDeshacerAprobacion({ pieza, ocupado, alConfirmar }) {
+// Quién ha descargado lo que está aprobado ahora, para avisarle si se deshace (I59).
+function descargasVigentes(hilo) {
+  const desde = hilo.findLastIndex((e) => e.tipo === "evento" && e.accion === "aprobar");
+  const descargas = hilo.slice(desde + 1).filter((e) => e.tipo === "evento" && e.accion === "descargar");
+  return [...new Map(descargas.map((e) => [e.autor, e])).values()];
+}
+
+function BotonDeshacerAprobacion({ pieza, hilo, ocupado, alConfirmar }) {
   const [abierto, setAbierto] = useState(false);
+  const descargas = descargasVigentes(hilo);
   return (
     <>
       <Button variant="default" leftSection={<Undo2 size={16} />} loading={ocupado} onClick={() => setAbierto(true)}>Deshacer aprobación</Button>
       <Modal opened={abierto} onClose={() => setAbierto(false)} title="Deshacer la aprobación" centered>
         <Text size="sm">{pieza.tipo === "texto" ? "El texto" : "La imagen"} vuelve a revisión y no se podrá descargar hasta que decidas otra vez.</Text>
-        <Text size="sm" c="dimmed" mt="xs">Si alguien ya la ha descargado para publicar, avísale: la app no puede retirar esa copia.</Text>
+        {descargas.length ? (
+          <Alert color="orange" mt="sm" icon={<TriangleAlert size={18} />}>
+            {descargas.length > 1 ? "Ya tienen" : "Ya tiene"} una copia {descargas.map((e) => `${e.autor_nombre}, desde el ${fechaLocal(e.fecha)}`).join("; ")}.
+            {descargas.length > 1 ? " Avísales" : " Avísale"}: la app no puede retirarla.
+          </Alert>
+        ) : (
+          <Text size="sm" c="dimmed" mt="xs">En la actividad no consta ninguna descarga para publicar.</Text>
+        )}
         <Group justify="flex-end" mt="lg" gap="xs">
           <Button variant="default" onClick={() => setAbierto(false)} data-autofocus>Cancelar</Button>
           <Button onClick={() => { setAbierto(false); alConfirmar(); }}>Deshacer aprobación</Button>
@@ -112,10 +129,11 @@ function BotonDeshacerAprobacion({ pieza, ocupado, alConfirmar }) {
 
 // nota: lo que hay escrito en la caja de comentarios. Si el aprobador pulsa "Pedir
 // cambios" con algo escrito ahí, pasa a la petición para no escribirlo dos veces (I49).
-export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, detalle, avisos = [], alCambiar, alBorrar, sinGuardar = "", guardarYEnviar }) {
+export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, hilo = [], titulo, detalle, avisos = [], alCambiar, alBorrar, sinGuardar = "", guardarYEnviar }) {
   // sinGuardar: "texto" (cambios en el editor), "propuesta" (de Claude, sin decidir) o "".
-  const { usuario, puede, refrescarPendientes } = useApp();
+  const { usuario, puede, piezas, refrescarPendientes } = useApp();
   const [error, setError] = useState(null);
+  const [decidida, setDecidida] = useState(false);   // se acaba de aprobar o devolver aquí
   const [pidiendo, setPidiendo] = useState(false);
   const [comentario, setComentario] = useState("");
   const [ocupado, setOcupado] = useState("");
@@ -166,6 +184,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
       setPidiendo(false);
       setComentario("");
       setTraido(false);
+      setDecidida(["aprobar", "pedir_cambios"].includes(accion));
       alCambiar();
       refrescarPendientes();
     } catch (e) {
@@ -183,7 +202,9 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
   // Un solo botón con relleno a la vez, el del siguiente paso (I53): con cambios sin
   // guardar es el del editor, y en una imagen devuelta, generar la nueva.
   const tocaRehacer = pieza.tipo === "imagen" && pieza.estado === "rechazado" && !pieza.sustituida && pieza.puede_borrar && puede("generar_imagen");
-  const relleno = tocaRehacer || sinGuardar === "texto" ? "default" : "filled";
+  // Tras decidir, el siguiente paso es la próxima pieza por revisar (I59).
+  const porRevisar = decidida ? ordenPendientes(piezas.filter((p) => p.me_toca && p.estado === "en_revision" && p.activo_id !== pieza.activo_id)) : [];
+  const relleno = tocaRehacer || sinGuardar === "texto" || porRevisar.length ? "default" : "filled";
   return (
     <Card mb="md">
       <Group justify="space-between" align="flex-start" wrap="wrap" gap="md">
@@ -195,9 +216,8 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
           <Pasos estado={pieza.estado} />
         </Stack>
         <Stack gap={8} align="flex-end" style={{ flex: "0 1 auto" }}>
-          <Text size="sm" fw={600} c={pieza.turno.le_toca ? "orange.9" : "dimmed"} ta="right">{frase}</Text>
+          <Text size="sm" fw={600} c={pieza.turno.le_toca ? "cielo.9" : "dimmed"} ta="right">{frase}</Text>
           <Group gap="xs" justify="flex-end">
-            {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
             {tocaRehacer && (
               <Button component="a" href={`#/generar/${pieza.activo_id}`} leftSection={<ImagePlus size={16} />}>
                 Generar otra con los cambios
@@ -205,7 +225,7 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
             )}
             {pieza.sustituida && <Button component="a" variant="default" href={`#/galeria/${pieza.sustituida_por}`}>Ver la imagen nueva</Button>}
             {acciones.includes("deshacer_aprobacion") && (
-              <BotonDeshacerAprobacion pieza={pieza} ocupado={ocupado === "deshacer_aprobacion"} alConfirmar={() => aplicar("deshacer_aprobacion")} />
+              <BotonDeshacerAprobacion pieza={pieza} hilo={hilo} ocupado={ocupado === "deshacer_aprobacion"} alConfirmar={() => aplicar("deshacer_aprobacion")} />
             )}
             {acciones.includes("retirar") && (
               <Button variant="default" leftSection={<Undo2 size={16} />} loading={ocupado === "retirar"} onClick={() => aplicar("retirar")}>
@@ -225,16 +245,20 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
             {acciones.includes("aprobar") && !pidiendo && (
               <>
                 <Button variant="default" onClick={abrirPeticion}>Pedir cambios</Button>
-                <Button color="green" leftSection={<Check size={16} />} loading={ocupado === "aprobar"} onClick={() => aplicar("aprobar")}>
+                <Button color="#15803d" leftSection={<Check size={16} />} loading={ocupado === "aprobar"} onClick={() => aplicar("aprobar")}>
                   Aprobar {nombreVersion}
                 </Button>
               </>
             )}
             {pieza.puede_descargar && (
-              <Button variant={relleno} leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).catch((e) => setError(e))}>
+              <Button variant={relleno} leftSection={<Download size={16} />} onClick={() => descargarParaPublicar(pieza).then(alCambiar).catch((e) => setError(e))}>
                 Descargar para publicar
               </Button>
             )}
+            {porRevisar.length > 0 && (
+              <Button component="a" href={rutaDePieza(porRevisar[0])} rightSection={<ArrowRight size={16} />}>Siguiente pendiente ({porRevisar.length})</Button>
+            )}
+            {alBorrar && <BotonBorrar pieza={pieza} alBorrar={alBorrar} alCambiar={alCambiar} />}
           </Group>
           {acciones.includes("enviar") && pieza.falta_para_enviar && (
             <Text size="xs" c="orange.9" ta="right">Para enviarla falta {pieza.falta_para_enviar}: añádelo en Encargo del cliente.</Text>
@@ -257,16 +281,16 @@ export function CabeceraPieza({ nota = "", setNota = () => {}, pieza, titulo, de
         <Paper mt="md" p="md" bg="gray.0" withBorder>
           <Textarea
             label="Qué hay que cambiar"
-            placeholder="El autor lo verá en Comentarios. Por ejemplo: falta la llamada a la acción con el enlace"
+            placeholder={`El autor lo verá en Comentarios. Por ejemplo: ${pieza.tipo === "imagen" ? "quita la gente del fondo y las letras de la etiqueta" : "falta la llamada a la acción con el enlace"}`}
             autosize
             minRows={3}
             maxLength={1000}
             value={comentario}
             onChange={(e) => setComentario(e.currentTarget.value)}
-            data-autofocus
+            autoFocus
           />
           <Group mt="sm" gap="xs">
-            <Button color="red" loading={ocupado === "pedir_cambios"} disabled={!comentario.trim()} onClick={() => aplicar("pedir_cambios")}>
+            <Button loading={ocupado === "pedir_cambios"} disabled={!comentario.trim()} onClick={() => aplicar("pedir_cambios")}>
               Enviar la petición de cambios
             </Button>
             <Button variant="subtle" onClick={cancelarPeticion}>Cancelar</Button>
@@ -323,7 +347,9 @@ export function Encargo({ pieza, alCambiar, sinGuardar }) {
       </Group>
       {editando ? (
         <Stack gap="sm">
-          <TextInput label="Cliente" placeholder="Nombre del cliente" maxLength={60} value={cliente} onChange={(e) => setCliente(e.currentTarget.value)} />
+          {/* El cursor va a lo que falta. Al enfocarse solo, el campo no abre la lista de clientes. */}
+          <CampoCliente value={cliente} onChange={setCliente} autoFocus={!pieza.cliente} />
+          <UltimoEncargo tipo={pieza.tipo} cliente={cliente} encargo={encargo} alUsar={setEncargo} />
           <Textarea
             label="Qué pidió el cliente"
             placeholder="Objetivo, público, tono y palabras que evitar"
@@ -332,6 +358,7 @@ export function Encargo({ pieza, alCambiar, sinGuardar }) {
             maxLength={config.revision.max_encargo}
             value={encargo}
             onChange={(e) => setEncargo(e.currentTarget.value)}
+            autoFocus={Boolean(pieza.cliente)}
           />
           {error && <Alert color="red">{error}</Alert>}
           <Group gap="xs">
@@ -420,7 +447,7 @@ export function Comentarios({ pieza, hilo, alCambiar, nota: texto, setNota: setT
         </Tabs.List>
         <Tabs.Panel value="comentarios">
           <Stack gap="sm">
-            {abiertos.length > 0 && <Badge color="orange" w="fit-content">{abiertos.length} sin resolver</Badge>}
+            {abiertos.length > 0 && <Badge color="orange" c="#9a3412" w="fit-content">{abiertos.length} sin resolver</Badge>}
             {!comentarios.length && <Text size="sm" c="dimmed">Nadie ha comentado todavía.</Text>}
             {abiertos.map((c) => <UnComentario key={c.fecha_id} c={c} pieza={pieza} alCambiar={alCambiar} arriba={c.fecha_id === peticion?.comentario.fecha_id} />)}
             {resueltos.length > 0 && (
@@ -569,7 +596,11 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
     <Alert color="red" variant="light" mb="md" icon={<TriangleAlert size={18} />} title={`${quien} cambios${enVersion}`}>
       <Text size="sm" className="peticion-cita">{comentario.texto}</Text>
       {esTexto && (
-        <Text size="xs" c="dimmed" mt="sm">Corrige el texto y pulsa "Guardar y reenviar a revisión": se marca como resuelta al enviarlo.</Text>
+        <Text size="xs" c="dimmed" mt="sm">
+          {pieza.estado === "rechazado"
+            ? 'Corrige el texto y pulsa "Guardar y reenviar a revisión": se marca como resuelta al enviarlo.'
+            : "Cuando hayas hecho el cambio, márcala como resuelta en Comentarios y envía el texto a revisión."}
+        </Text>
       )}
     </Alert>
   );

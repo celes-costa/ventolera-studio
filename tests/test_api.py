@@ -100,7 +100,7 @@ def almacen(cliente, monkeypatch):
                "briefing": "Verano", "marcas": []},
         "i1": {"activo_id": "i1", "tipo": "imagen", "titulo": "Botella", "autor": "disenador",
                "autor_nombre": "Marta", "fecha": "2026-12-20", "estado": "aprobado",
-               "s3_key": "imagenes/i1.png", "cliente": "Brisa", "briefing": "x"},
+               "aspecto": "4:5", "s3_key": "imagenes/i1.png", "cliente": "Brisa", "briefing": "x"},
     }
     monkeypatch.setattr(main.datos, "listar_piezas", lambda: list(piezas.values()))
     monkeypatch.setattr(main.datos, "obtener_activo", lambda i: piezas.get(i))
@@ -136,17 +136,34 @@ def test_limite_diario_429(cliente, almacen, monkeypatch):
     assert cliente.eventos[-1] == ("disenador", "limite_alcanzado")
 
 
-def test_descarga_solo_si_aprobada(cliente, almacen):
+def test_descarga_solo_si_aprobada_y_queda_en_la_actividad(cliente, almacen, monkeypatch):
+    hilo = []
+    monkeypatch.setattr(main.datos, "_poner_comentario", hilo.append)
     cabecera = _token(cliente, REDACTORA)
     assert cliente.get("/api/piezas/t1/descarga", headers=cabecera).status_code == 403
+    assert not hilo
     r = cliente.get("/api/piezas/i1/descarga", headers=cabecera).json()
-    assert r["nombre"] == "ventolera_i1.png" and "ventolera_i1.png" in r["url"]
+    assert r["nombre"] == "brisa_botella_4-5.png" and r["nombre"] in r["url"]
+    # Se ve en la ficha quién la ha descargado (I59).
+    assert hilo[0]["autor"] == "redactor" and hilo[0]["texto"] == "descargó la imagen para publicar"
+    assert cliente.eventos[-1] == ("redactor", "descarga")
+
+
+@pytest.mark.parametrize("pieza, nombre", [
+    ({"tipo": "texto", "cliente": "Horchatería Ñu & Cía.", "titulo": "Post: ¡verano!", "version_actual": 3},
+     "horchateria-nu-cia_post-verano_v3.txt"),
+    ({"tipo": "imagen", "cliente": "", "titulo": "Botella de horchata artesanal sobre una mesa de madera…",
+      "aspecto": "1:1"}, "botella-de-horchata-artesanal-sobre-una_1-1.png"),
+    ({"tipo": "imagen", "cliente": None, "titulo": "¿?", "aspecto": "16:9"}, "16-9.png"),
+])
+def test_nombre_del_archivo_descargado(pieza, nombre):
+    assert main.datos.nombre_archivo(pieza) == nombre
 
 
 def test_cambio_de_estado_usa_lo_que_vio_el_usuario(cliente, almacen, monkeypatch):
     vistos = []
 
-    def cambiar(usuario, pieza, accion, comentario=""):
+    def cambiar(usuario, pieza, accion, comentario="", **_):
         vistos.append((pieza["estado"], pieza["version_actual"], accion))
         raise main.datos.Conflicto("cambió")
 
@@ -264,6 +281,73 @@ def test_guardrail_bloquea_la_propuesta_de_claude(cliente, almacen, monkeypatch)
     assert r.status_code == 422
     assert r.json()["detail"].startswith("Se ha descartado la propuesta de Claude")
     assert cliente.eventos[-1] == ("redactor", "contenido_bloqueado")
+
+
+def _enviar(cliente, usuario=REDACTORA, version=1):
+    return cliente.post("/api/piezas/t1/estado", headers=_token(cliente, usuario),
+                        json={"accion": "enviar", "estado": "borrador", "version": version})
+
+
+@pytest.fixture
+def envio(almacen, monkeypatch):
+    """Guardrail y cambio de estado de prueba; guarda lo que recibe cada uno."""
+    llamadas = {"revisados": [], "enviados": [],
+                "respuesta": main.moderacion.Revision(coste_usd=0.0003)}
+
+    def revisar(texto, fuente="INPUT"):
+        llamadas["revisados"].append((texto, fuente))
+        return llamadas["respuesta"]
+
+    monkeypatch.setattr(main.moderacion, "revisar_texto", revisar)
+    monkeypatch.setattr(main.datos, "cambiar_estado",
+                        lambda u, p, accion, comentario="", coste_moderacion_usd=None:
+                        llamadas["enviados"].append((accion, coste_moderacion_usd)))
+    return llamadas
+
+
+def test_un_texto_a_mano_se_modera_al_enviarlo(cliente, envio):
+    assert _enviar(cliente).status_code == 200
+    assert envio["revisados"] == [("Hola", "INPUT")]
+    assert envio["enviados"] == [("enviar", 0.0003)]   # el coste queda registrado
+
+
+def test_un_texto_bloqueado_no_llega_al_aprobador(cliente, envio):
+    envio["respuesta"] = main.moderacion.Revision(
+        bloqueado=True, motivos=["insultos"], capa="guardrail", coste_usd=0.0003)
+    r = _enviar(cliente)
+    assert r.status_code == 422 and r.json()["bloqueo"] is True
+    assert r.json()["detail"].startswith("No se ha enviado a revisión")
+    assert "insultos" in r.json()["detail"]
+    assert envio["enviados"] == []
+    assert cliente.eventos[-1] == ("redactor", "contenido_bloqueado")
+
+
+def test_si_el_guardrail_falla_el_texto_no_se_envia(cliente, envio, monkeypatch):
+    def falla(*a, **k):
+        raise main.moderacion.ErrorModeracion("No se ha podido revisar el contenido.")
+
+    monkeypatch.setattr(main.moderacion, "revisar_texto", falla)
+    assert _enviar(cliente).status_code == 502
+    assert envio["enviados"] == []
+
+
+def test_no_se_paga_la_moderacion_si_no_se_puede_enviar(cliente, almacen, envio):
+    assert _enviar(cliente, APROBADOR).status_code == 403
+    assert _enviar(cliente, version=7).status_code == 409   # otra persona ha guardado
+    almacen["t1"]["briefing"] = ""
+    assert _enviar(cliente).status_code == 422
+    assert envio["revisados"] == []
+
+
+def test_solo_se_modera_al_enviar_textos(cliente, almacen, envio):
+    almacen["t1"]["estado"] = "en_revision"
+    r = cliente.post("/api/piezas/t1/estado", headers=_token(cliente, APROBADOR),
+                     json={"accion": "aprobar", "estado": "en_revision", "version": 1})
+    almacen["i1"]["estado"] = "borrador"
+    i = cliente.post("/api/piezas/i1/estado", headers=_token(cliente, DISENADORA),
+                     json={"accion": "enviar", "estado": "borrador"})
+    assert (r.status_code, i.status_code) == (200, 200)
+    assert envio["revisados"] == []   # la imagen ya se revisó al generarla
 
 
 def test_si_el_guardrail_falla_no_se_genera(cliente, almacen, monkeypatch):

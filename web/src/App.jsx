@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppShell, Avatar, Badge, Burger, Button, Group, Modal, NavLink, Stack, Text, UnstyledButton } from "@mantine/core";
 import { useDisclosure } from "@mantine/hooks";
-import { FileText, Home, Images, KanbanSquare, LogOut, ImagePlus, ReceiptText, ShieldCheck } from "lucide-react";
+import { FileText, Home, Images, KanbanSquare, LogOut, ReceiptText, ShieldCheck } from "lucide-react";
 import { cuandoCaduque, salir, sesionGuardada } from "./api.js";
 import { ProveedorApp, useApp } from "./contexto.jsx";
 import { alIntentarSalir, hayCambiosSinGuardar, olvidarCambiosSinGuardar, olvidarRecordado, useRuta } from "./ruta.js";
@@ -36,12 +36,13 @@ export default function App() {
   );
 }
 
+// Una entrada por tipo de contenido: las dos abren su lista y crear es el botón de
+// arriba. Generar imagen es una página dentro de la Galería (I55).
 const MENU = [
   { pagina: "inicio", nombre: "Inicio", icono: Home, seccion: "General" },
   { pagina: "tablero", nombre: "Tablero", icono: KanbanSquare, seccion: "General" },
-  { pagina: "generar", nombre: "Generar imagen", icono: ImagePlus, seccion: "Estudio", permiso: "generar_imagen" },
-  { pagina: "textos", nombre: "Textos", icono: FileText, seccion: "Estudio", permiso: "ver_textos" },
-  { pagina: "galeria", nombre: "Galería", icono: Images, seccion: "Biblioteca", permiso: "ver_galeria" },
+  { pagina: "galeria", nombre: "Galería", icono: Images, seccion: "Contenido", permiso: "ver_galeria" },
+  { pagina: "textos", nombre: "Textos", icono: FileText, seccion: "Contenido", permiso: "ver_textos" },
   { pagina: "costes", nombre: "Costes", icono: ReceiptText, seccion: "Seguimiento", permiso: "ver_costes" },
   { pagina: "uso", nombre: "Uso responsable", icono: ShieldCheck, seccion: "Ayuda" },
 ];
@@ -79,7 +80,8 @@ function Marco({ alSalir }) {
     else window.location.hash = destino;
   }
   const opciones = MENU.filter((m) => !m.permiso || puede(m.permiso));
-  const actual = opciones.some((m) => m.pagina === pagina) ? pagina : "inicio";
+  const actual = pagina === "generar" ? (puede("generar_imagen") ? "generar" : "inicio") : opciones.some((m) => m.pagina === pagina) ? pagina : "inicio";
+  const marcada = actual === "generar" ? "galeria" : actual;
 
   useEffect(close, [pagina, close]);
 
@@ -113,7 +115,7 @@ function Marco({ alSalir }) {
                 href={`#/${m.pagina === "inicio" ? "" : m.pagina}`}
                 label={m.nombre}
                 leftSection={<m.icono size={18} strokeWidth={1.8} />}
-                active={actual === m.pagina}
+                active={marcada === m.pagina}
                 rightSection={m.pagina === "inicio" && pendientes > 0 ? (
                   <Badge size="sm" color="cielo.3" variant="filled" c="noche.9" title={`${pendientes} piezas esperan algo de ti`}>{pendientes}</Badge>
                 ) : null}

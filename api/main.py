@@ -281,12 +281,11 @@ def descarga(activo_id: str, usuario=Usuario):
     if not revision.puede_descargar_para_publicar(p, usuario):
         raise HTTPException(status_code=403,
                             detail="Solo se descarga para publicar lo que está aprobado.")
-    datos.registrar_evento(usuario["usuario"], "descarga", activo_id=activo_id)
+    datos.anotar_descarga(usuario, p)
+    nombre = datos.nombre_archivo(p)
     if p["tipo"] == "imagen":
-        nombre = f"ventolera_{activo_id[:8]}.png"
         return {"url": datos.url_firmada(p["s3_key"], nombre), "nombre": nombre}
-    return {"texto": p["texto_actual"],
-            "nombre": f"ventolera_{activo_id[:8]}_v{p['version_actual']}.txt"}
+    return {"texto": p["texto_actual"], "nombre": nombre}
 
 
 # --- Generar imagen (bloque 1) ---------------------------------------------------
@@ -615,13 +614,35 @@ class Encargo(BaseModel):
     cliente: str | None = Field(default=None, max_length=60)
 
 
+def _moderar_envio(usuario, p, vista_usuario):
+    """Pasa un texto por el guardrail antes de enviarlo a revisión (I56).
+
+    Lo escrito a mano no pasa por Claude, así que este es su único filtro
+    automático. Devuelve el coste para guardarlo con el cambio de estado.
+    """
+    # Primero las reglas y la versión: si no se puede enviar, no se paga la revisión.
+    revision.comprobar(vista_usuario, usuario, "enviar")
+    if (vista_usuario["estado"], vista_usuario["version_actual"]) != (
+            p["estado"], p["version_actual"]):
+        raise datos.Conflicto("La pieza ha cambiado mientras la mirabas.")
+    resultado = moderacion.revisar_texto(p["texto_actual"], "INPUT")
+    if resultado.bloqueado:
+        _bloquear(usuario, resultado, "revision", activo_id=p["activo_id"],
+                  version=p["version_actual"])
+    return resultado.coste_usd or None
+
+
 @app.post("/api/piezas/{activo_id}/estado")
 def cambiar_estado(activo_id: str, cambio: CambioEstado, usuario=Usuario):
     p = _cargar(activo_id, usuario)
     vista_usuario = {**p, "estado": cambio.estado}
     if p["tipo"] == "texto":
         vista_usuario["version_actual"] = cambio.version
-    datos.cambiar_estado(usuario, vista_usuario, cambio.accion, cambio.comentario)
+    coste = None
+    if p["tipo"] == "texto" and cambio.accion == "enviar":
+        coste = _moderar_envio(usuario, p, vista_usuario)
+    datos.cambiar_estado(usuario, vista_usuario, cambio.accion, cambio.comentario,
+                         coste_moderacion_usd=coste)
     return {"pieza": vista.pieza(datos.obtener_activo(activo_id), usuario)}
 
 

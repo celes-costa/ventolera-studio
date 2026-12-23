@@ -13,7 +13,9 @@ URL prefirmadas que caducan a los 15 minutos.
 """
 
 import logging
+import re
 import time
+import unicodedata
 import uuid
 from datetime import datetime, timezone
 
@@ -46,6 +48,26 @@ def titulo_corto(texto, maximo=70):
     if len(texto) <= maximo:
         return texto
     return texto[:maximo].rsplit(" ", 1)[0].rstrip(",.;:") + "…"
+
+
+def nombre_archivo(pieza):
+    """Nombre con el que se descarga una pieza: cliente, título y formato o versión (I59).
+
+    Solo letras sin tilde, números y guiones, para que valga en cualquier sistema.
+    """
+    def limpio(texto, maximo):
+        texto = unicodedata.normalize("NFD", (texto or "").lower())
+        texto = "".join(c for c in texto if unicodedata.category(c) != "Mn")
+        texto = re.sub(r"[^a-z0-9]+", "-", texto).strip("-")
+        # Sin cortar una palabra por la mitad, salvo que sea una sola.
+        return texto if len(texto) <= maximo else texto[:maximo + 1].rsplit("-", 1)[0][:maximo]
+
+    if pieza["tipo"] == "imagen":
+        final, extension = limpio(pieza.get("aspecto"), 10), "png"
+    else:
+        final, extension = f"v{pieza['version_actual']}", "txt"
+    partes = [limpio(pieza.get("cliente"), 30), limpio(pieza.get("titulo"), 40), final]
+    return "_".join(p for p in partes if p) + f".{extension}"
 
 
 # --- Usuarios ----------------------------------------------------------------
@@ -472,12 +494,13 @@ def listar_piezas():
     return _listar_activos()
 
 
-def cambiar_estado(usuario, pieza, accion, comentario=""):
+def cambiar_estado(usuario, pieza, accion, comentario="", coste_moderacion_usd=None):
     """Aplica una acción del flujo de revisión (R9) y la deja registrada.
 
     `pieza` es la ficha tal como la vio el usuario. La escritura solo se acepta
     si la pieza sigue en ese estado (y, en los textos, en esa versión): si otra
     persona la ha movido mientras tanto, lanza Conflicto y no cambia nada (R7).
+    `coste_moderacion_usd` es lo que ha costado revisar el texto al enviarlo (I56).
     """
     revision.comprobar(pieza, usuario, accion, comentario)
     regla = revision.ACCIONES[accion]
@@ -521,7 +544,7 @@ def cambiar_estado(usuario, pieza, accion, comentario=""):
         comentar(usuario, pieza, comentario, version)
     registrar_evento(usuario["usuario"], "estado_cambiado", activo_id=pieza["activo_id"],
                      accion=accion, desde=regla["desde"], hacia=regla["hacia"],
-                     version=version)
+                     version=version, coste_moderacion_usd=coste_moderacion_usd)
     return {**pieza, "estado": regla["hacia"]}
 
 
@@ -672,6 +695,15 @@ def guardar_briefing(usuario, pieza, briefing, cliente=None):
     except dynamodb.exceptions.ConditionalCheckFailedException as error:
         raise Conflicto("La pieza ha cambiado mientras editabas el encargo.") from error
     registrar_evento(usuario["usuario"], "briefing_editado", activo_id=pieza["activo_id"])
+
+
+def anotar_descarga(usuario, pieza):
+    """La descarga queda en el registro y en la actividad de la pieza (I59).
+
+    Si después se deshace la aprobación, así se sabe a quién hay que avisar.
+    """
+    _anotar(pieza, usuario, "descargar", pieza.get("version_actual"))
+    registrar_evento(usuario["usuario"], "descarga", activo_id=pieza["activo_id"])
 
 
 def _anotar(pieza, usuario, accion, version):

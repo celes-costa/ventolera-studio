@@ -1,8 +1,8 @@
 // Piezas de interfaz que se repiten: cabecera de página, etiqueta de estado,
 // pasos del flujo y la fila de una pieza en las listas.
-import { Group, Text, Title } from "@mantine/core";
-import { Check, ChevronRight, FileText, Image as IconoImagen, MessageSquare } from "lucide-react";
-import { ESTADOS, fechaLocal, rutaDePieza, tituloCorto } from "../util.js";
+import { Button, Chip, Group, Modal, MultiSelect, Pill, Popover, Stack, Text, Title } from "@mantine/core";
+import { Check, ChevronRight, FileText, Filter, Image as IconoImagen, MessageSquare, ZoomIn } from "lucide-react";
+import { ESTADOS, fechaLocal, nombrePila, rutaDePieza, tituloCorto } from "../util.js";
 
 export function CabeceraPagina({ titulo, subtitulo, children }) {
   return (
@@ -23,6 +23,81 @@ export function EstadoBadge({ estado, size = "md" }) {
       <i className={`punto punto-${estado}`} />
       {ESTADOS[estado]}
     </span>
+  );
+}
+
+// Filtro por estado de Textos y Galería: mismo punto de color que en el resto de
+// la app y el número aparte, en gris (I55). El número cuenta "filtradas", las que
+// cumplen la búsqueda y los demás filtros, para que cuadre con la lista (I59).
+export function FiltroEstados({ piezas, filtradas, valor, alCambiar }) {
+  const cuenta = (estado) => filtradas.filter((p) => p.estado === estado).length;
+  const hay = (estado) => piezas.some((p) => p.estado === estado);
+  return (
+    <Chip.Group multiple value={valor} onChange={alCambiar}>
+      <Group gap={6}>
+        {Object.entries(ESTADOS).filter(([e]) => hay(e) || valor.includes(e)).map(([e, nombre]) => (
+          <Chip key={e} value={e} size="sm" className="filtro-estado">
+            <i className={`punto punto-${e}`} />
+            {nombre}
+            <span className="filtro-cuenta">{cuenta(e)}</span>
+          </Chip>
+        ))}
+      </Group>
+    </Chip.Group>
+  );
+}
+
+// Botón "Filtros" de Textos y Galería (I58). Cada campo: { titulo, opciones, valor, alCambiar }.
+export function BotonFiltros({ campos }) {
+  const puestos = campos.reduce((n, c) => n + c.valor.length, 0);
+  return (
+    <Popover width={280} position="bottom-end" shadow="md">
+      <Popover.Target>
+        <Button variant="default" leftSection={<Filter size={16} />} ml="auto">Filtros{puestos ? ` (${puestos})` : ""}</Button>
+      </Popover.Target>
+      <Popover.Dropdown>
+        <Stack gap="sm">
+          {campos.map((c) => (
+            <MultiSelect key={c.titulo} label={c.titulo} placeholder={c.valor.length ? "" : "Todos"} data={c.opciones} value={c.valor} onChange={c.alCambiar} clearable clearButtonProps={{ "aria-label": `Quitar ${c.titulo.toLowerCase()}` }} comboboxProps={{ withinPortal: false }} />
+          ))}
+        </Stack>
+      </Popover.Dropdown>
+    </Popover>
+  );
+}
+
+// Los filtros puestos, a la vista y con su aspa: al volver a la lista siguen ahí y
+// "Filtros (1)" no decía cuál era (I59). Mismos campos que BotonFiltros.
+export function FiltrosPuestos({ campos }) {
+  const puestos = campos.flatMap((c) => c.valor.map((v) => ({
+    clave: `${c.titulo}:${v}`,
+    texto: `${c.titulo}: ${c.opciones.find((o) => o.value === v)?.label ?? v}`,
+    quitar: () => c.alCambiar(c.valor.filter((x) => x !== v)),
+  })));
+  if (!puestos.length) return null;
+  return (
+    <Group gap={6} mb="md">
+      {puestos.map((p) => (
+        <Pill key={p.clave} size="md" withRemoveButton onRemove={p.quitar} className="filtro-puesto" removeButtonProps={{ "aria-label": `Quitar ${p.texto}`, "aria-hidden": false, tabIndex: 0 }}>{p.texto}</Pill>
+      ))}
+      {puestos.length > 1 && <Button size="compact-xs" variant="subtle" onClick={() => campos.forEach((c) => c.alCambiar([]))}>Quitar todos</Button>}
+    </Group>
+  );
+}
+
+export const QUE_MIRAR = "letras o logotipos inventados, manos y caras raras, y gente u objetos que el encargo no pide";
+
+// Imagen a tamaño real (I59): en la ficha se ve reducida y hay fallos que no se notan.
+// Va dentro del marco de la imagen, que debe tener position: relative.
+export function AmpliarImagen({ pieza, abierta, alCambiar, alFallar, revisar = false }) {
+  return (
+    <>
+      <Button size="compact-sm" variant="default" className="boton-ampliar" leftSection={<ZoomIn size={14} />} onClick={() => alCambiar(true)}>Ampliar</Button>
+      <Modal opened={abierta} onClose={() => alCambiar(false)} fullScreen title="Imagen a tamaño real" padding="md" zIndex={250} classNames={{ content: "ampliada-ventana", body: "ampliada-cuerpo" }}>
+        {revisar && <Text size="sm" ta="center" mb="sm"><b>Antes de aprobar, mira si hay</b> {QUE_MIRAR}.</Text>}
+        <div className="imagen-ampliada"><img src={pieza.url} alt={pieza.descripcion} onError={alFallar} /></div>
+      </Modal>
+    </>
   );
 }
 
@@ -75,8 +150,9 @@ export function Pasos({ estado }) {
 }
 
 // Una fila: qué pieza es, para qué cliente, su estado y a quién le toca. Toda
-// la fila abre la pieza. La comparten Inicio y Textos (I29).
-export function FilaPieza({ pieza, mostrarTipo = false }) {
+// la fila abre la pieza. La comparten Inicio y Textos (I29). Con conTexto se ve
+// también cómo empieza el texto y de quién es, para distinguir títulos parecidos (I58).
+export function FilaPieza({ pieza, mostrarTipo = false, conTexto = false }) {
   const IconoTipo = pieza.tipo === "texto" ? FileText : IconoImagen;
   return (
     <a className={`fila${pieza.me_toca ? " fila-mia" : ""}`} href={rutaDePieza(pieza)}>
@@ -88,9 +164,11 @@ export function FilaPieza({ pieza, mostrarTipo = false }) {
       )}
       <div className="fila-texto">
         <Text fw={600} size="sm" truncate>{tituloCorto(pieza.titulo)}</Text>
+        {conTexto && pieza.texto_actual && <Text size="sm" c="dimmed" truncate>{tituloCorto(pieza.texto_actual, 200)}</Text>}
         <Text size="xs" c="dimmed" className="detalle">
           {mostrarTipo && <span className="fila-tipo-nombre">{pieza.tipo === "texto" ? "Texto" : "Imagen"} ·</span>}
           <ClienteTexto cliente={pieza.cliente} />
+          {conTexto && pieza.autor_nombre && <span>· {nombrePila(pieza.autor_nombre)}</span>}
           {pieza.version_actual ? <span>· v{pieza.version_actual}</span> : null}
           <span className="fila-fecha">· {fechaLocal(pieza.actualizado || pieza.fecha, { soloDia: true })}</span>
           <Contador pieza={pieza} />

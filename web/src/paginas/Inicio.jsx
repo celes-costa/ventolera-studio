@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Accordion, Alert, Anchor, Button, Card, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, Title, Tooltip } from "@mantine/core";
-import { BadgeCheck, ChevronDown, FilePlus2, ImagePlus, ReceiptText } from "lucide-react";
+import { Accordion, Alert, Anchor, Button, Card, Group, Image, List, Progress, SimpleGrid, Stack, Table, Text, TextInput, Title, Tooltip } from "@mantine/core";
+import { BadgeCheck, ChevronDown, FilePlus2, ImagePlus, ReceiptText, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, FilaPieza } from "../componentes/Pieza.jsx";
+import { useRecordado } from "../ruta.js";
 import { COLOR_ESTADO } from "../tema.js";
-import { descargarTexto, ESTADOS, fechaLocal, formatoUsd, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
+import { coincide, descargarTexto, ESTADOS, fechaLocal, formatoUsd, fraseOrden, hoyLargo, nombrePila, ordenPendientes, ROLES, tituloCorto } from "../util.js";
 
-const ORDEN_ESTADOS = ["borrador", "rechazado", "en_revision", "aprobado"];
+const PENDIENTES_A_LA_VISTA = 5;
+const ORDEN_ESTADOS = Object.keys(ESTADOS);
 
 const NOMBRES_PERMISOS = {
   generar_imagen: "Generar imágenes",
@@ -24,12 +26,15 @@ const NOMBRES_PERMISOS = {
 // Cabecera sencilla: quién eres, la fecha y los atajos de tu rol.
 function Cabecera() {
   const { usuario, puede } = useApp();
+  // El relleno marca la tarea del rol. Quien puede hacer las dos (el admin) no tiene
+  // una principal, así que sus dos botones van iguales (I55).
+  const variante = puede("generar_imagen") && puede("editar_texto") ? "default" : "filled";
   return (
     <CabeceraPagina titulo={`Hola, ${nombrePila(usuario.nombre)}`} subtitulo={`${ROLES[usuario.rol]} · ${hoyLargo()}`}>
       <Group gap="xs">
-        {puede("generar_imagen") && <Button component="a" href="#/generar" leftSection={<ImagePlus size={16} />}>Generar imagen</Button>}
+        {puede("generar_imagen") && <Button component="a" href="#/generar" variant={variante} leftSection={<ImagePlus size={16} />}>Generar imagen</Button>}
         {puede("editar_texto") && (
-          <Button component="a" href="#/textos/nuevo" variant={puede("generar_imagen") ? "default" : "filled"} leftSection={<FilePlus2 size={16} />}>Nuevo texto</Button>
+          <Button component="a" href="#/textos/nuevo" variant={variante} leftSection={<FilePlus2 size={16} />}>Nuevo texto</Button>
         )}
       </Group>
     </CabeceraPagina>
@@ -93,6 +98,7 @@ const BLOQUEO = {
   imagen: "imagen generada descartada",
   texto: "texto bloqueado antes de Claude",
   propuesta: "propuesta de Claude descartada",
+  revision: "texto bloqueado al enviarlo a revisión",
 };
 
 function fraseEvento(e) {
@@ -155,7 +161,8 @@ function Actividad({ eventos, piezas, nombresUsuarios = {} }) {
       <Accordion.Item value="actividad">
         <Accordion.Control icon={<ReceiptText size={18} />}>Registro de actividad de hoy ({filas.length} eventos)</Accordion.Control>
         <Accordion.Panel>
-          <Table.ScrollContainer minWidth={600} mah={360}>
+          {/* maxHeight y no mah: mah recortaba la tabla sin dejar bajar (I61). */}
+          <Table.ScrollContainer minWidth={600} maxHeight={360} scrollAreaProps={{ type: "auto" }}>
             <Table striped highlightOnHover stickyHeader fz="sm">
               <Table.Thead><Table.Tr>{Object.keys(filas[0]).map((k) => <Table.Th key={k}>{k}</Table.Th>)}</Table.Tr></Table.Thead>
               <Table.Tbody>
@@ -176,12 +183,18 @@ export default function Inicio() {
   const renovar = useRenovarImagenes(recargar);
   useListaAlDia(datos?.piezas, recargar);
   const [verTodo, setVerTodo] = useState(false);
+  const [busqueda, setBusqueda] = useRecordado("inicio.busqueda", "");
 
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;
 
   const pendientes = ordenPendientes(datos.piezas.filter((p) => p.me_toca));
-  const visibles = verTodo ? pendientes : pendientes.slice(0, 5);
+  // Con pocos pendientes el buscador sobra (I55).
+  const conBuscador = pendientes.length > PENDIENTES_A_LA_VISTA;
+  const buscando = conBuscador && Boolean(busqueda.trim());
+  const encontrados = buscando ? pendientes.filter((p) => coincide(busqueda, p.titulo, p.descripcion, p.cliente)) : pendientes;
+  const visibles = verTodo || buscando ? encontrados : pendientes.slice(0, PENDIENTES_A_LA_VISTA);
+  const orden = fraseOrden(pendientes);
   const imagenes = datos.piezas.filter((p) => p.tipo === "imagen");
 
   return (
@@ -189,13 +202,23 @@ export default function Inicio() {
       <Cabecera />
 
       <div>
-        <Title order={2} mb="xs">Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
-        {pendientes.length ? (
+        <Group justify="space-between" align="flex-end" mb="xs" gap="sm">
+          <div>
+            <Title order={2}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({buscando ? `${encontrados.length} de ${pendientes.length}` : pendientes.length})</Text></Title>
+            {orden && <Text size="sm" c="dimmed" mt={2}>{orden}</Text>}
+          </div>
+          {conBuscador && (
+            <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título o cliente" aria-label="Buscar en tus pendientes" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} maw="100%" />
+          )}
+        </Group>
+        {buscando && !encontrados.length ? (
+          <Text size="sm" c="dimmed">Ningún pendiente coincide con la búsqueda.</Text>
+        ) : pendientes.length ? (
           <div className="lista">{visibles.map((p) => <FilaPieza key={p.activo_id} pieza={p} mostrarTipo />)}</div>
         ) : (
           <Text size="sm" c="dimmed">No tienes nada pendiente.</Text>
         )}
-        {visibles.length < pendientes.length && (
+        {!buscando && visibles.length < pendientes.length && (
           <Button variant="subtle" mt="xs" size="compact-sm" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodo(true)}>
             Ver {pendientes.length - visibles.length} más
           </Button>

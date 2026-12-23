@@ -1,11 +1,11 @@
 // Tablero (I30): todas las piezas del equipo por estado, en columnas. Solo lee;
 // para actuar sobre una pieza se abre en Textos o en su ficha de la Galería.
-import { Alert, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text } from "@mantine/core";
-import { FileText, Image as IconoImagen } from "lucide-react";
+import { Alert, Card, Group, Image, Paper, SegmentedControl, Select, SimpleGrid, Stack, Switch, Text, TextInput } from "@mantine/core";
+import { FileText, Image as IconoImagen, Search } from "lucide-react";
 import { Cargando, useDatos, useListaAlDia, useRenovarImagenes } from "../contexto.jsx";
 import { CabeceraPagina, ClienteTexto, Contador } from "../componentes/Pieza.jsx";
 import { useRecordado } from "../ruta.js";
-import { ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
+import { coincide, distintos, esUnoDe, nombreCliente, ordenPendientes, rutaDePieza, tituloCorto } from "../util.js";
 
 const COLUMNAS = [
   ["borrador", "Borrador"],
@@ -37,6 +37,7 @@ function Mini({ pieza, renovar }) {
 export default function Tablero() {
   const { datos, error, recargar } = useDatos("api/piezas");
   const renovar = useRenovarImagenes(recargar);
+  const [busqueda, setBusqueda] = useRecordado("tablero.busqueda", "");
   const [cliente, setCliente] = useRecordado("tablero.cliente", TODOS);
   const [tipo, setTipo] = useRecordado("tablero.tipo", "todo");
   const [soloMias, setSoloMias] = useRecordado("tablero.mias", false);
@@ -57,11 +58,11 @@ export default function Tablero() {
     );
   }
 
-  const nombreCliente = (p) => p.cliente || "Sin cliente";
-  const clientes = [...new Set(piezas.map(nombreCliente))].sort((a, b) => a.localeCompare(b, "es"));
+  const clientes = distintos(piezas.map(nombreCliente));
   const filtradas = piezas.filter(
     (p) =>
-      (cliente === TODOS || nombreCliente(p) === cliente) &&
+      coincide(busqueda, p.titulo, p.descripcion, p.cliente) &&
+      (cliente === TODOS || esUnoDe(nombreCliente(p), [cliente])) &&
       (tipo === "todo" || p.tipo === tipo) &&
       (!soloMias || p.me_toca),
   );
@@ -70,7 +71,8 @@ export default function Tablero() {
     <>
       {cabecera}
       <Group mb="lg" gap="sm" wrap="wrap">
-        <Select data={[TODOS, ...clientes]} value={cliente} onChange={(v) => setCliente(v || TODOS)} allowDeselect={false} w={240} aria-label="Cliente" searchable />
+        <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título o cliente" aria-label="Buscar en el Tablero" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={260} />
+        <Select data={[TODOS, ...clientes]} value={cliente} onChange={(v) => setCliente(v || TODOS)} allowDeselect={false} w={200} aria-label="Cliente" searchable />
         <SegmentedControl
           value={tipo}
           onChange={setTipo}

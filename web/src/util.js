@@ -34,6 +34,10 @@ export function nombrePila(nombre) {
   return (nombre || "").split(" (")[0];
 }
 
+export function nombreCliente(pieza) {
+  return pieza.cliente || "Sin cliente";
+}
+
 export function iniciales(nombre) {
   return (nombre || "")
     .replace("(", " ")
@@ -49,10 +53,26 @@ export function tituloCorto(texto, maximo = 70) {
   return limpio.length > maximo ? `${limpio.slice(0, maximo - 1).trimEnd()}…` : limpio;
 }
 
-// Búsqueda sin tildes ni mayúsculas y por palabras sueltas: "horchateria"
-// encuentra "Horchatería" y "zapatillas brisa", las zapatillas de Brisa (I49).
-function normal(texto) {
+// Sin tildes, eñes ni mayúsculas: "Diseñador" es "disenador", el nombre de usuario.
+// En las búsquedas se comparan palabras sueltas: "horchateria" encuentra
+// "Horchatería" y "zapatillas brisa", las zapatillas de Brisa (I49).
+export function normal(texto) {
   return (texto || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+// Valores distintos de una lista, en orden alfabético. "brisa calzado" y "Brisa
+// Calzado" son el mismo cliente: se enseña la forma con mayúsculas (I58).
+export function distintos(valores) {
+  const vistos = new Map();
+  valores.forEach((v) => {
+    const visto = vistos.get(normal(v));
+    if (visto === undefined || visto === visto.toLowerCase()) vistos.set(normal(v), v);
+  });
+  return [...vistos.values()].sort((a, b) => a.localeCompare(b, "es"));
+}
+
+export function esUnoDe(valor, elegidos) {
+  return elegidos.some((e) => normal(e) === normal(valor));
 }
 
 export function coincide(busqueda, ...campos) {
@@ -60,10 +80,16 @@ export function coincide(busqueda, ...campos) {
   return normal(busqueda).split(/\s+/).filter(Boolean).every((palabra) => donde.includes(palabra));
 }
 
+// "1 palabra quitada y 3 añadidas".
+export function fraseCambios({ quitadas, anadidas }) {
+  return `${quitadas} ${quitadas === 1 ? "palabra quitada" : "palabras quitadas"} y ${anadidas} ${anadidas === 1 ? "añadida" : "añadidas"}`;
+}
+
+// En el orden en que se enseñan en toda la app.
 export const ESTADOS = {
   borrador: "Borrador",
-  en_revision: "En revisión",
   rechazado: "Cambios pedidos",
+  en_revision: "En revisión",
   aprobado: "Aprobado",
 };
 
@@ -85,6 +111,19 @@ export function ordenPendientes(piezas) {
       (prioridad[a.estado] ?? 3) - (prioridad[b.estado] ?? 3) ||
       (a.estado === "borrador" ? tocado(b).localeCompare(tocado(a)) : llegada(a).localeCompare(llegada(b))),
   );
+}
+
+// El mismo orden, dicho en pantalla: solo nombra los estados que hay en la lista (I55).
+export function fraseOrden(piezas) {
+  const hay = (estado) => piezas.some((p) => p.estado === estado);
+  if (piezas.length < 2) return "";
+  const grupos = [
+    hay("rechazado") && "los cambios pedidos",
+    hay("en_revision") && "lo que lleva más tiempo en revisión",
+    hay("borrador") && "los borradores, con el último que has tocado arriba",
+  ].filter(Boolean);
+  if (grupos.length === 1) return hay("borrador") ? "Arriba, el último que has tocado." : "Arriba, lo que lleva más tiempo esperando.";
+  return `Primero, ${grupos[0]}; después, ${grupos.slice(1).join(", y al final, ")}.`;
 }
 
 export function rutaDePieza(pieza) {

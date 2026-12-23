@@ -1,13 +1,14 @@
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
-import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Menu, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { ChevronDown, ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { ArrowLeft, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, PinOff, RefreshCw, Send, Settings2, TriangleAlert, Undo2, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
-import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
+import { Bloque, CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
+import { AmpliarImagen, CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
 import { BotonBorrar, descargarParaPublicar, ultimaPeticion } from "../componentes/Revision.jsx";
 import { useSinGuardar } from "../ruta.js";
-import { formatoSegundos, formatoUsd } from "../util.js";
+import { formatoSegundos, formatoUsd, tituloCorto } from "../util.js";
 
 // Los seis formatos que más usa la agencia (I12).
 // Rectángulo pequeño con la proporción del formato, para verla sin leer los números.
@@ -41,10 +42,11 @@ function Generando({ aspecto, inicio, servicio }) {
 
 const FORMATOS = { "1:1": "Post 1:1", "4:5": "Feed 4:5", "9:16": "Stories 9:16", "16:9": "Banner 16:9", "2:3": "Cartel 2:3", "21:9": "Web 21:9" };
 
+// Cada ejemplo rellena también el estilo y el formato que le van (I59).
 const EJEMPLOS = {
-  Producto: "Botella de horchata artesanal sobre una mesa de madera clara, luz de mañana, fondo de huerta desenfocado",
-  Lifestyle: "Grupo de amigos brindando con horchata en una terraza junto al mar al atardecer, ambiente de verano",
-  Cartel: "Ilustración para un festival de música en la playa, palmeras, sol grande y colores cálidos",
+  Producto: { descripcion: "Botella de horchata artesanal sobre una mesa de madera clara, luz de mañana, fondo de huerta desenfocado", estilo: "realismo", aspecto: "1:1" },
+  Lifestyle: { descripcion: "Grupo de amigos brindando con horchata en una terraza junto al mar al atardecer, ambiente de verano", estilo: "realismo", aspecto: "1:1" },
+  Cartel: { descripcion: "Ilustración para un festival de música en la playa, palmeras, sol grande y colores cálidos", estilo: "plano", aspecto: "2:3" },
 };
 
 const FRASE_ESTADO = {
@@ -66,7 +68,7 @@ function leerBase64(archivo) {
 // Resultado de Generar por persona e imagen que se rehace. Vive fuera del componente
 // para que siga ahí al ir a otra página y volver, también si la imagen llega
 // mientras tanto (I49). Se borra al recargar.
-const VACIO = { ultima: null, cuerpo: null, historial: [], generando: 0, error: "", bloqueo: false };
+const VACIO = { ultima: null, cuerpo: null, archivo: null, historial: [], generando: 0, error: "", bloqueo: false };
 const resultados = new Map();
 const oyentes = new Set();
 function suscribir(f) {
@@ -113,8 +115,9 @@ export default function Generar({ desde = null }) {
   const [cuota, setCuota] = useState(null);
   // generando: hora de inicio (o 0); cuerpo: la petición que generó la última;
   // bloqueo: 422, la ha parado la moderación.
-  const [{ ultima, cuerpo: cuerpoUltima, historial, generando, aspecto, conReferencia, error, bloqueo }, ponerResultado] = useResultado(`${usuario.usuario}/${desde || ""}`);
+  const [{ ultima, cuerpo: cuerpoUltima, archivo: archivoUltima, historial, generando, aspecto, conReferencia, error, bloqueo }, ponerResultado] = useResultado(`${usuario.usuario}/${desde || ""}`);
   const [completar, setCompletar] = useState(false);
+  const [ampliada, setAmpliada] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [previo, setPrevio] = useState(null);   // lo que había antes de "Empezar de cero"
   const zonaResultado = useRef(null);
@@ -125,19 +128,26 @@ export default function Generar({ desde = null }) {
 
   // Al volver, la última imagen puede haber cambiado de estado o estar borrada.
   // Si ya se envió a revisión, ese trabajo está hecho y se empieza en blanco (I51).
+  // Se guarda también su id, porque al recargar el resultado se pierde y el formulario
+  // no: sin él volvían el cliente y el encargo de una imagen ya enviada (I61).
+  const idUltima = useRef(guardado?.id || "");
   useEffect(() => {
-    if (!ultima || generando) return;
+    const id = ultima?.activo_id || idUltima.current;
+    if (!id || generando) return;
     const enviada = (p) => !desde && p && p.estado !== "borrador";
     if (enviada(ultima)) vaciar();
-    else renovarImagen(ultima.activo_id).then((p) => enviada(p) && vaciar());
+    else renovarImagen(id).then((p) => enviada(p) && vaciar());
     // Solo al abrir la página.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (desde && !origen) return;   // aún no se han copiado los datos de la imagen
-    sessionStorage.setItem(clave, JSON.stringify({ form }));
-  }, [form, desde, origen, clave]);
+    if (ultima) idUltima.current = ultima.estado === "borrador" ? ultima.activo_id : "";
+    sessionStorage.setItem(clave, JSON.stringify({ form, id: idUltima.current }));
+    // Solo el id: al enviarla cambia el estado y no hay que volver a guardar el formulario.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, ultima?.activo_id, desde, origen, clave]);
 
   useEffect(() => {
     if (!desde) return;
@@ -161,27 +171,33 @@ export default function Generar({ desde = null }) {
     setForm((f) => ({ ...f, [campo]: nuevo }));
   };
   function vaciar() {
+    idUltima.current = "";
     setForm(enBlanco);
     setReferencia(null);
-    ponerResultado({ ultima: null, cuerpo: null, error: "", bloqueo: false });
+    ponerResultado({ ultima: null, cuerpo: null, archivo: null, error: "", bloqueo: false });
   }
   function empezarDeCero() {
-    setPrevio({ form, referencia, ultima, cuerpo: cuerpoUltima });
+    setPrevio({ form, referencia, ultima, cuerpo: cuerpoUltima, archivo: archivoUltima });
     vaciar();
   }
   function recuperar() {
     setForm(previo.form);
     setReferencia(previo.referencia);
-    ponerResultado({ ultima: previo.ultima, cuerpo: previo.cuerpo });
+    ponerResultado({ ultima: previo.ultima, cuerpo: previo.cuerpo, archivo: previo.archivo });
     setPrevio(null);
   }
   const hayAlgo = Boolean(form.descripcion.trim() || form.cliente.trim() || form.encargo.trim() || form.negativo.trim() || referencia || ultima);
   // Con una imagen sin enviar y el formulario igual, lo siguiente es enviarla: el
   // botón de generar pierde el relleno. Si se cambia algo, lo recupera (I53).
-  const cambiado = Boolean(referencia) !== Boolean(cuerpoUltima?.referencia)
-    || ["descripcion", "estilo", "aspecto", "negativo", "diversidad"].some((c) => form[c] !== cuerpoUltima?.[c])
-    || (Number(form.semilla) || 0) !== (cuerpoUltima?.semilla || 0);
-  const tocaEnviar = !generando && ultima?.estado === "borrador" && !cambiado;
+  const semilla = Number(form.semilla) || 0;
+  const otraReceta = referencia !== archivoUltima
+    || (referencia && form.fidelidad !== cuerpoUltima?.fidelidad)
+    || ["descripcion", "estilo", "aspecto", "negativo", "diversidad"].some((c) => form[c] !== cuerpoUltima?.[c]);
+  // Con la semilla de la imagen que se ve y sin cambiar nada más, saldría la misma y se
+  // pagaría otra vez: se avisa junto al botón (I59).
+  const repetiria = Boolean(ultima) && !generando && !otraReceta && semilla > 0 && semilla === ultima.semilla;
+  const cambiado = otraReceta || semilla !== (cuerpoUltima?.semilla || 0);
+  const tocaEnviar = !generando && ultima?.estado === "borrador" && (!cambiado || repetiria);
   const sinCupo = !config.simulado && cuota?.quedan === 0;
 
   // Nunca los dos a la vez: si toca generar, los botones del resultado lo pierden (I54).
@@ -213,7 +229,7 @@ export default function Generar({ desde = null }) {
       const cuerpo = { ...peticion, semilla: Number(peticion.semilla) || 0, sustituye_a: desde || "" };
       if (!anterior && referencia) cuerpo.referencia = await leerBase64(referencia);
       const r = await llamar("api/imagenes", { metodo: "POST", cuerpo });
-      ponerResultado(({ historial: h }) => ({ ultima: r.pieza, cuerpo, historial: [r.pieza, ...h].slice(0, 6) }));
+      ponerResultado(({ historial: h, archivo: a }) => ({ ultima: r.pieza, cuerpo, archivo: anterior ? a : referencia, historial: [r.pieza, ...h].slice(0, 6) }));
       setCuota(r.cuota);
       avisar("Imagen guardada en la galería como borrador");
     } catch (e) {
@@ -267,6 +283,7 @@ export default function Generar({ desde = null }) {
 
   return (
     <>
+      <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href="#/galeria" mb="sm" px={6}>Volver a la galería</Button>
       <CabeceraPagina titulo="Generar imagen" subtitulo="Cada imagen se guarda en la galería como borrador.">
         {config.simulado ? (
           <Badge color="gray" variant="outline" leftSection={<FlaskConical size={12} />}>Modo simulado: sin Bedrock ni coste</Badge>
@@ -281,7 +298,7 @@ export default function Generar({ desde = null }) {
       <Grid gutter="xl">
         <Grid.Col span={{ base: 12, md: 5 }}>
           <Card className="tarjeta-formulario">
-            <Stack gap="md">
+            <Stack gap="lg">
               {errorOrigen && <Alert color="red">No se ha podido abrir la imagen que querías rehacer: {errorOrigen}</Alert>}
               {origen && (
                 <Paper withBorder p="sm" className="peticion">
@@ -298,40 +315,62 @@ export default function Generar({ desde = null }) {
                   </Text>
                 </Paper>
               )}
-              <div>
-                <Group justify="space-between" mb={6} mih={26}>
-                  <Text size="sm" fw={500}>Ejemplos</Text>
-                  {!desde && !generando && (hayAlgo ? (
-                    <Button size="compact-sm" variant="subtle" leftSection={<Eraser size={14} />} onClick={empezarDeCero}>Empezar de cero</Button>
-                  ) : previo && (
-                    <Button size="compact-sm" variant="subtle" leftSection={<Undo2 size={14} />} onClick={recuperar}>Recuperar lo anterior</Button>
-                  ))}
+              {/* Lo primero, como en Nuevo texto (I61). No es obligatorio para generar. */}
+              <Bloque
+                titulo="1. Cliente y encargo"
+                ayuda="Hacen falta para enviarla a revisión. Para probar una idea puedes dejarlos en blanco."
+                accion={!desde && !generando && (hayAlgo ? (
+                  <Button size="compact-sm" variant="subtle" leftSection={<Eraser size={14} />} onClick={empezarDeCero}>Empezar de cero</Button>
+                ) : previo && (
+                  <Button size="compact-sm" variant="subtle" leftSection={<Undo2 size={14} />} onClick={recuperar}>Recuperar lo anterior</Button>
+                ))}
+              >
+                <Stack gap="sm">
+                  <CampoCliente value={form.cliente} onChange={cambiar("cliente")} />
+                  <UltimoEncargo tipo="imagen" cliente={form.cliente} encargo={form.encargo} alUsar={cambiar("encargo")} />
+                  <Textarea
+                    label="Qué pidió el cliente"
+                    placeholder="Objetivo, público, tono y palabras que evitar"
+                    autosize
+                    minRows={2}
+                    maxLength={config.revision.max_encargo}
+                    value={form.encargo}
+                    onChange={cambiar("encargo")}
+                  />
+                </Stack>
+              </Bloque>
+              <Bloque titulo="2. Describe la imagen" campo="descripcion">
+                <Textarea
+                  id="descripcion"
+                  placeholder="Qué sale, dónde, con qué luz y colores. Por ejemplo: botella de horchata sobre una mesa de madera, luz de mañana"
+                  autosize
+                  minRows={4}
+                  maxLength={cfg.max_caracteres}
+                  value={form.descripcion}
+                  onChange={cambiar("descripcion")}
+                />
+                {/* Los ejemplos solo salen con la caja vacía: antes borraban lo escrito (I59). */}
+                <Group gap="xs" mt={8} mih={26}>
+                  {form.descripcion.trim() ? (
+                    <Text size="xs" c="dimmed">Si no sale lo que pides, prueba a escribirlo en inglés.</Text>
+                  ) : (
+                    <>
+                      <Text size="xs" c="dimmed">Ejemplos:</Text>
+                      {Object.entries(EJEMPLOS).map(([nombre, ejemplo]) => (
+                        <Button key={nombre} size="compact-sm" variant="default" onClick={() => setForm((f) => ({ ...f, ...ejemplo }))}>{nombre}</Button>
+                      ))}
+                    </>
+                  )}
                 </Group>
-                <Group gap="xs">
-                  {Object.entries(EJEMPLOS).map(([nombre, texto]) => (
-                    <Button key={nombre} size="compact-sm" variant="default" onClick={() => cambiar("descripcion")(texto)}>{nombre}</Button>
-                  ))}
-                </Group>
-              </div>
-              <Textarea
-                label="1. Describe la imagen"
-                placeholder="Qué sale, dónde, con qué luz y colores. Por ejemplo: botella de horchata sobre una mesa de madera, luz de mañana"
-                autosize
-                minRows={4}
-                maxLength={cfg.max_caracteres}
-                value={form.descripcion}
-                onChange={cambiar("descripcion")}
-              />
-              <div>
-                <Text size="sm" fw={500} mb={6}>2. Estilo</Text>
+              </Bloque>
+              <Bloque titulo="3. Estilo">
                 <Chip.Group value={form.estilo} onChange={cambiar("estilo")}>
                   <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
                     {Object.entries(cfg.estilos).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}
                   </SimpleGrid>
                 </Chip.Group>
-              </div>
-              <div>
-                <Text size="sm" fw={500} mb={6}>3. Formato</Text>
+              </Bloque>
+              <Bloque titulo="4. Formato">
                 <Chip.Group value={form.aspecto} onChange={cambiar("aspecto")}>
                   <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
                     {Object.entries(FORMATOS).map(([id, nombre]) => (
@@ -339,91 +378,84 @@ export default function Generar({ desde = null }) {
                     ))}
                   </SimpleGrid>
                 </Chip.Group>
-              </div>
-              <Checkbox
-                label="Si salen personas, pedir variedad de género, edad y origen"
-                description="Solo se aplica si la descripción habla de personas. Sin esto, el modelo dibuja casi siempre al mismo perfil."
-                checked={form.diversidad}
-                onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
-              />
-              <Accordion variant="contained" chevronPosition="right">
-                <Accordion.Item value="cliente">
-                  <Accordion.Control icon={<ClipboardList size={16} />}>
-                    {form.cliente.trim() ? <>Cliente: <b>{form.cliente.trim()}</b>{form.encargo.trim() ? "" : " (falta el encargo)"}</> : "Cliente y encargo (para enviarla)"}
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Stack gap="sm">
-                      <Text size="xs" c="dimmed">Hacen falta para enviarla a revisión. Puedes ponerlos ahora o después de generar.</Text>
-                      <TextInput label="Cliente" placeholder="Nombre del cliente" maxLength={60} value={form.cliente} onChange={cambiar("cliente")} />
-                      <Textarea
-                        label="Qué pidió el cliente"
-                        placeholder="Objetivo, público, tono y palabras que evitar"
-                        autosize
-                        minRows={2}
-                        maxLength={config.revision.max_encargo}
-                        value={form.encargo}
-                        onChange={cambiar("encargo")}
-                      />
-                    </Stack>
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <Accordion.Item value="referencia">
-                  <Accordion.Control icon={<Palette size={16} />}>Copiar el estilo de una imagen (opcional)</Accordion.Control>
-                  <Accordion.Panel>
-                    {referencia ? (
-                      <Group justify="space-between" mb="sm">
-                        <Text size="sm" truncate>{referencia.name}</Text>
-                        <Button size="compact-sm" variant="subtle" color="red" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
-                      </Group>
-                    ) : (
-                      <Dropzone
-                        onDrop={(f) => setReferencia(f[0])}
-                        onReject={() => avisar("Sube un PNG, JPG o WEBP de hasta 4 MB.", "error")}
-                        maxSize={cfg.max_bytes_referencia}
-                        accept={["image/png", "image/jpeg", "image/webp"]}
-                        multiple={false}
-                        mb="sm"
-                      >
-                        <Group justify="center" gap="sm" mih={80} style={{ pointerEvents: "none" }}>
-                          <ImagePlus size={26} className="icono-suave" />
-                          <div>
-                            <Text size="sm">Arrastra una imagen o haz clic para elegirla</Text>
-                            <Text size="xs" c="dimmed">Un moodboard o una pieza de la campaña. Se copia su estilo y sus colores, no su contenido. No se guarda.</Text>
-                          </div>
+              </Bloque>
+              <Bloque titulo="Más opciones">
+                <Checkbox
+                  mb="md"
+                  label="Si salen personas, pedir variedad de género, edad y origen"
+                  description="Solo se aplica si la descripción habla de personas. Sin esto, el modelo dibuja casi siempre al mismo perfil."
+                  checked={form.diversidad}
+                  onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
+                />
+                <Accordion variant="contained" chevronPosition="right">
+                  <Accordion.Item value="referencia">
+                    <Accordion.Control icon={<Palette size={16} />}>
+                      {referencia ? <>Copiando el estilo de <b>{tituloCorto(referencia.name, 30)}</b></> : "Copiar el estilo de una imagen (opcional)"}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      {referencia ? (
+                        <Group justify="space-between" mb="sm">
+                          <Text size="sm" truncate>{referencia.name}</Text>
+                          <Button size="compact-sm" variant="subtle" leftSection={<X size={14} />} onClick={() => setReferencia(null)}>Quitar</Button>
                         </Group>
-                      </Dropzone>
-                    )}
-                    <Text size="sm" mb={4}>Cuánto se parece al estilo de la referencia</Text>
-                    <Slider min={0} max={1} step={0.1} value={form.fidelidad} onChange={cambiar("fidelidad")} marks={[{ value: 0, label: "0" }, { value: 1, label: "1" }]} mb="md" />
-                  </Accordion.Panel>
-                </Accordion.Item>
-                <Accordion.Item value="avanzadas">
-                  <Accordion.Control icon={<Settings2 size={16} />}>Opciones avanzadas</Accordion.Control>
-                  <Accordion.Panel>
-                    <Stack gap="sm">
-                      <NumberInput
-                        label="Semilla (0 = al azar)"
-                        description="Con la misma descripción, estilo y semilla sale la misma imagen. Sirve para comparar estilos."
-                        min={0}
-                        max={cfg.semilla_max}
-                        allowDecimal={false}
-                        value={form.semilla}
-                        onChange={cambiar("semilla")}
-                      />
-                      <TextInput
-                        label="Lo que no quieres que salga (prompt negativo)"
-                        description={`Mejor en inglés. Siempre se añade "${cfg.negativo_base}".`}
-                        placeholder="people, logo"
-                        value={form.negativo}
-                        onChange={cambiar("negativo")}
-                      />
-                    </Stack>
-                  </Accordion.Panel>
-                </Accordion.Item>
-              </Accordion>
+                      ) : (
+                        <Dropzone
+                          onDrop={(f) => setReferencia(f[0])}
+                          onReject={() => avisar("Sube un PNG, JPG o WEBP de hasta 4 MB.", "error")}
+                          maxSize={cfg.max_bytes_referencia}
+                          accept={["image/png", "image/jpeg", "image/webp"]}
+                          multiple={false}
+                          mb="sm"
+                        >
+                          <Group justify="center" gap="sm" mih={80} style={{ pointerEvents: "none" }}>
+                            <ImagePlus size={26} className="icono-suave" />
+                            <div>
+                              <Text size="sm">Arrastra una imagen o haz clic para elegirla</Text>
+                              <Text size="xs" c="dimmed">Un moodboard o una pieza de la campaña. Se copia su estilo y sus colores, no su contenido. No se guarda.</Text>
+                            </div>
+                          </Group>
+                        </Dropzone>
+                      )}
+                      <Text size="sm" mb={4}>Cuánto se parece al estilo de la referencia</Text>
+                      <Slider min={0} max={1} step={0.1} value={form.fidelidad} onChange={cambiar("fidelidad")} marks={[{ value: 0, label: "0" }, { value: 1, label: "1" }]} mb="md" />
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                  <Accordion.Item value="avanzadas">
+                    <Accordion.Control icon={<Settings2 size={16} />}>
+                      Opciones avanzadas{semilla > 0 && <>: <b>semilla {semilla} fijada</b></>}{form.negativo.trim() && (semilla > 0 ? " y prompt negativo" : ": con prompt negativo")}
+                    </Accordion.Control>
+                    <Accordion.Panel>
+                      <Stack gap="sm">
+                        <NumberInput
+                          label="Semilla (0 = al azar)"
+                          description="Con la misma descripción, estilo y semilla sale la misma imagen. Sirve para comparar estilos."
+                          min={0}
+                          max={cfg.semilla_max}
+                          allowDecimal={false}
+                          value={form.semilla}
+                          onChange={cambiar("semilla")}
+                        />
+                        <TextInput
+                          label="Lo que no quieres que salga (prompt negativo)"
+                          description={`Mejor en inglés. Siempre se añade "${cfg.negativo_base}".`}
+                          placeholder="people, logo"
+                          value={form.negativo}
+                          onChange={cambiar("negativo")}
+                        />
+                      </Stack>
+                    </Accordion.Panel>
+                  </Accordion.Item>
+                </Accordion>
+              </Bloque>
             </Stack>
             {/* Barra fija: el botón principal se ve siempre, aunque el formulario sea largo (I37). */}
             <div className="pie-generar">
+              {repetiria && !sinCupo && (
+                <Text size="xs" c="orange.9" mb={8} role="status">
+                  Con la semilla fijada y sin cambiar nada más saldrá la misma imagen, y cuesta lo mismo que una nueva.{" "}
+                  <Anchor component="button" type="button" size="xs" onClick={() => cambiar("semilla")(0)}>Quitar la semilla</Anchor>
+                </Text>
+              )}
               <Group justify="space-between" gap="sm" wrap="nowrap">
                 <Text size="xs" c={sinCupo ? "orange.9" : "dimmed"}>
                   {sinCupo ? `Has usado las ${cuota.limite} imágenes de hoy. Podrás generar más a partir de medianoche.` : `${precio}, de 10 a 45 s`}
@@ -451,10 +483,22 @@ export default function Generar({ desde = null }) {
               </Stack>
             ) : ultima ? (
               <Stack gap="sm">
-                <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onError={() => renovarImagen(ultima.activo_id)} />
-                <Text size="xs" c="dimmed">
-                  {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
-                </Text>
+                <div className="marco-resultado">
+                  <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onClick={() => setAmpliada(true)} onError={() => renovarImagen(ultima.activo_id)} />
+                  <AmpliarImagen pieza={ultima} abierta={ampliada} alCambiar={setAmpliada} alFallar={() => renovarImagen(ultima.activo_id)} />
+                </div>
+                <Group gap="xs">
+                  <Text size="xs" c="dimmed">
+                    {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
+                  </Text>
+                  {semilla === ultima.semilla ? (
+                    <Button size="compact-xs" variant="subtle" leftSection={<PinOff size={12} />} onClick={() => cambiar("semilla")(0)}>Quitar la semilla fijada</Button>
+                  ) : (
+                    <Tooltip label="Usa la misma semilla en la próxima imagen, para comparar estilos con la misma base.">
+                      <Button size="compact-xs" variant="subtle" leftSection={<Pin size={12} />} onClick={() => cambiar("semilla")(ultima.semilla)}>Fijar semilla</Button>
+                    </Tooltip>
+                  )}
+                </Group>
                 <Group gap="sm"><EstadoBadge estado={ultima.estado} /><Text size="sm" c="dimmed">{FRASE_ESTADO[ultima.estado]}</Text></Group>
                 <Group gap="sm">
                   {ultima.estado === "borrador" && !ultima.falta_para_enviar && (
@@ -469,25 +513,7 @@ export default function Generar({ desde = null }) {
                   <Tooltip label="La misma descripción, estilo y formato con otra semilla.">
                     <Button variant="default" leftSection={<RefreshCw size={16} />} disabled={sinCupo} onClick={() => generar(cuerpoUltima)}>Otra variación</Button>
                   </Tooltip>
-                  {/* Lo que se usa poco va en un menú, y Borrar queda lejos de los botones principales (I52). */}
-                  <BotonBorrar
-                    pieza={ultima}
-                    alBorrar={() => quitarImagen(ultima.activo_id)}
-                    disparador={(borrar) => (
-                      <Menu position="bottom-end" withinPortal>
-                        <Menu.Target>
-                          <Button variant="subtle" rightSection={<ChevronDown size={16} />}>Más</Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          <Menu.Item leftSection={<Pin size={16} />} onClick={() => { cambiar("semilla")(ultima.semilla); avisar(`Semilla ${ultima.semilla} fijada`); }}>
-                            Fijar semilla
-                            <Text size="xs" c="dimmed">Para comparar estilos con la misma base</Text>
-                          </Menu.Item>
-                          {borrar && <Menu.Item color="red.8" leftSection={<Trash2 size={16} />} onClick={borrar}>Borrar la imagen</Menu.Item>}
-                        </Menu.Dropdown>
-                      </Menu>
-                    )}
-                  />
+                  <BotonBorrar pieza={ultima} alBorrar={() => quitarImagen(ultima.activo_id)} />
                 </Group>
                 {sinCupo && ultima.estado === "borrador" && (
                   <Text size="sm" c="dimmed">
@@ -526,22 +552,30 @@ export default function Generar({ desde = null }) {
         </Grid.Col>
       </Grid>
 
-      {ultima && <CompletarYEnviar key={ultima.activo_id} abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} enviar={enviar} ocupado={ocupado} />}
+      {ultima && <CompletarYEnviar key={ultima.activo_id} abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} form={form} enviar={enviar} ocupado={ocupado} />}
     </>
   );
 }
 
-function CompletarYEnviar({ abierto, cerrar, pieza, enviar, ocupado }) {
+function CompletarYEnviar({ abierto, cerrar, pieza, form, enviar, ocupado }) {
   const { config } = useApp();
   const [cliente, setCliente] = useState(pieza.cliente || "");
   const [encargo, setEncargo] = useState(pieza.briefing || "");
+  // Lo que se escriba en el formulario después de generar no se pide otra vez (I61).
+  useEffect(() => {
+    if (!abierto) return;
+    setCliente((c) => c || form.cliente);
+    setEncargo((e) => e || form.encargo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto]);
   useSinGuardar("completar", abierto && (cliente !== (pieza.cliente || "") || encargo !== (pieza.briefing || "")));
   return (
     <Modal opened={abierto} onClose={cerrar} title="Completar y enviar a revisión" centered>
       <Stack>
         <Text size="sm" c="dimmed">El aprobador necesita saber para quién es y qué pidió el cliente.</Text>
-        <TextInput label="Cliente" maxLength={60} value={cliente} onChange={(e) => setCliente(e.currentTarget.value)} data-autofocus />
-        <Textarea label="Qué pidió el cliente" description={config.revision.ayuda_encargo} autosize minRows={3} maxLength={config.revision.max_encargo} value={encargo} onChange={(e) => setEncargo(e.currentTarget.value)} />
+        <CampoCliente value={cliente} onChange={setCliente} data-autofocus={!cliente || undefined} />
+        <UltimoEncargo tipo="imagen" cliente={cliente} encargo={encargo} alUsar={setEncargo} />
+        <Textarea label="Qué pidió el cliente" description={config.revision.ayuda_encargo} autosize minRows={3} maxLength={config.revision.max_encargo} value={encargo} onChange={(e) => setEncargo(e.currentTarget.value)} data-autofocus={pieza.cliente ? true : undefined} />
         <Group justify="flex-end">
           <Button variant="subtle" onClick={cerrar}>Cancelar</Button>
           <Button leftSection={<Send size={16} />} loading={ocupado} disabled={!cliente.trim() || !encargo.trim()} onClick={() => enviar(pieza, { cliente, encargo })}>
