@@ -3,10 +3,10 @@ import { Accordion, Alert, Button, Card, Code, Grid, Group, Image, Loader, Modal
 import { useMediaQuery } from "@mantine/hooks";
 import { Expand, ImagePlus, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
-import { BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados, opcionesDe } from "../componentes/Pieza.jsx";
+import { BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, ImagenAnterior, lineaEstado, PeticionCambios } from "../componentes/Revision.jsx";
 import { ir, useRecordado, volverA } from "../ruta.js";
-import { coincide, fechaLocal, formatoUsd, nombreCliente, nombrePila } from "../util.js";
+import { coincide, distintos, esUnoDe, fechaLocal, formatoUsd, nombreCliente, nombrePila } from "../util.js";
 
 const POR_PAGINA = 12;
 
@@ -109,7 +109,7 @@ export default function Galeria({ abrir }) {
     (i) =>
       coincide(busqueda, i.cliente, i.descripcion) &&
       (!estados.length || estados.includes(i.estado)) &&
-      (!clientes.length || clientes.includes(nombreCliente(i))) &&
+      (!clientes.length || esUnoDe(nombreCliente(i), clientes)) &&
       (!autores.length || autores.includes(i.autor_nombre)) &&
       (!estilos.length || estilos.includes(i.estilo)),
   );
@@ -134,8 +134,8 @@ export default function Galeria({ abrir }) {
             <FiltroEstados piezas={imagenes} valor={estados} alCambiar={(v) => { setEstados(v); setPagina(1); }} />
             <BotonFiltros
               campos={[
-                { titulo: "Cliente", opciones: opcionesDe(imagenes, nombreCliente), valor: clientes, alCambiar: (v) => { setClientes(v); setPagina(1); } },
-                { titulo: "Autor", opciones: opcionesDe(imagenes, (i) => i.autor_nombre), valor: autores, alCambiar: (v) => { setAutores(v); setPagina(1); } },
+                { titulo: "Cliente", opciones: distintos(imagenes.map(nombreCliente)), valor: clientes, alCambiar: (v) => { setClientes(v); setPagina(1); } },
+                { titulo: "Autor", opciones: distintos(imagenes.map((i) => i.autor_nombre)), valor: autores, alCambiar: (v) => { setAutores(v); setPagina(1); } },
                 { titulo: "Estilo", opciones: Object.entries(config.imagen.estilos).map(([value, label]) => ({ value, label })), valor: estilos, alCambiar: (v) => { setEstilos(v); setPagina(1); } },
               ]}
             />

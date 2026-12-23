@@ -11,10 +11,10 @@ import {
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
-import { BotonFiltros, CabeceraPagina, FiltroEstados, FilaPieza, opcionesDe, Trozos } from "../componentes/Pieza.jsx";
+import { BotonFiltros, CabeceraPagina, FiltroEstados, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
-import { coincide, fechaLocal, formatoSegundos, formatoUsd, fraseOrden, nombreCliente, ordenPendientes } from "../util.js";
+import { coincide, distintos, esUnoDe, fechaLocal, formatoSegundos, formatoUsd, fraseOrden, nombreCliente, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
 const MOSTRAR_OTROS = 6;
@@ -97,7 +97,7 @@ function Lista({ nuevo = false }) {
     (t) =>
       coincide(busqueda, t.titulo, t.cliente, t.texto_actual) &&
       (!estados.length || estados.includes(t.estado)) &&
-      (!clientes.length || clientes.includes(nombreCliente(t))) &&
+      (!clientes.length || esUnoDe(nombreCliente(t), clientes)) &&
       (!autores.length || autores.includes(t.autor_nombre)),
   );
   const pendientes = ordenPendientes(filtrados.filter((t) => t.me_toca));
@@ -123,8 +123,8 @@ function Lista({ nuevo = false }) {
             <FiltroEstados piezas={lista} valor={estados} alCambiar={setEstados} />
             <BotonFiltros
               campos={[
-                { titulo: "Cliente", opciones: opcionesDe(lista, nombreCliente), valor: clientes, alCambiar: setClientes },
-                { titulo: "Autor", opciones: opcionesDe(lista, (t) => t.autor_nombre), valor: autores, alCambiar: setAutores },
+                { titulo: "Cliente", opciones: distintos(lista.map(nombreCliente)), valor: clientes, alCambiar: setClientes },
+                { titulo: "Autor", opciones: distintos(lista.map((t) => t.autor_nombre)), valor: autores, alCambiar: setAutores },
               ]}
             />
           </Group>
@@ -134,7 +134,7 @@ function Lista({ nuevo = false }) {
           {pendientes.length ? (
             <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
           ) : (
-            <Text size="sm" c="dimmed">No tienes nada pendiente.</Text>
+            <Text size="sm" c="dimmed">{lista.some((t) => t.me_toca) ? "Ningún pendiente cumple los filtros." : "No tienes nada pendiente."}</Text>
           )}
 
           <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>

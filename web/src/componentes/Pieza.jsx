@@ -64,11 +64,6 @@ export function BotonFiltros({ campos }) {
   );
 }
 
-// Valores distintos de un campo, en orden alfabético, para los filtros.
-export function opcionesDe(piezas, valorDe) {
-  return [...new Set(piezas.map(valorDe))].sort((a, b) => a.localeCompare(b, "es"));
-}
-
 export function Contador({ pieza }) {
   const abiertos = Number(pieza.comentarios_abiertos || 0);
   if (abiertos <= 0) return null;
