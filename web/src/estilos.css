@@ -410,6 +410,13 @@ body {
 .mantine-Chip-label[data-checked] .mantine-Chip-checkIcon {
   color: var(--mantine-color-cielo-8);
 }
+/* Borrar: en gris hasta que se pasa por encima (I57). */
+.boton-borrar { color: #5b6573; }
+.boton-borrar:hover, .boton-borrar:focus-visible {
+  color: var(--mantine-color-red-8);
+  border-color: var(--mantine-color-red-3);
+  background: var(--mantine-color-red-0);
+}
 /* Filtro por estado (I55): fondo blanco para que no parezca desactivado. */
 .filtro-estado .mantine-Chip-label:not([data-checked]) {
   background: white;

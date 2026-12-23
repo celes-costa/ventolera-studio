@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
-import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Menu, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
+import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { ArrowLeft, ChevronDown, ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, Trash2, TriangleAlert, Undo2, X } from "lucide-react";
+import { ArrowLeft, ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, RefreshCw, Send, Settings2, TriangleAlert, Undo2, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CabeceraPagina, EstadoBadge } from "../componentes/Pieza.jsx";
@@ -453,9 +453,14 @@ export default function Generar({ desde = null }) {
             ) : ultima ? (
               <Stack gap="sm">
                 <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onError={() => renovarImagen(ultima.activo_id)} />
-                <Text size="xs" c="dimmed">
-                  {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
-                </Text>
+                <Group gap="xs">
+                  <Text size="xs" c="dimmed">
+                    {ultima.modelo_nombre} · {cfg.estilos[ultima.estilo]} · {ultima.aspecto} · semilla {ultima.semilla}{ultima.semilla_aleatoria ? " (al azar)" : ""} · {formatoUsd(ultima.coste_usd)} · {formatoSegundos(ultima.segundos)}
+                  </Text>
+                  <Tooltip label="Usa la misma semilla en la próxima imagen, para comparar estilos con la misma base.">
+                    <Button size="compact-xs" variant="subtle" leftSection={<Pin size={12} />} onClick={() => { cambiar("semilla")(ultima.semilla); avisar(`Semilla ${ultima.semilla} fijada`); }}>Fijar semilla</Button>
+                  </Tooltip>
+                </Group>
                 <Group gap="sm"><EstadoBadge estado={ultima.estado} /><Text size="sm" c="dimmed">{FRASE_ESTADO[ultima.estado]}</Text></Group>
                 <Group gap="sm">
                   {ultima.estado === "borrador" && !ultima.falta_para_enviar && (
@@ -470,25 +475,7 @@ export default function Generar({ desde = null }) {
                   <Tooltip label="La misma descripción, estilo y formato con otra semilla.">
                     <Button variant="default" leftSection={<RefreshCw size={16} />} disabled={sinCupo} onClick={() => generar(cuerpoUltima)}>Otra variación</Button>
                   </Tooltip>
-                  {/* Lo que se usa poco va en un menú, y Borrar queda lejos de los botones principales (I52). */}
-                  <BotonBorrar
-                    pieza={ultima}
-                    alBorrar={() => quitarImagen(ultima.activo_id)}
-                    disparador={(borrar) => (
-                      <Menu position="bottom-end" withinPortal>
-                        <Menu.Target>
-                          <Button variant="subtle" rightSection={<ChevronDown size={16} />}>Más</Button>
-                        </Menu.Target>
-                        <Menu.Dropdown>
-                          <Menu.Item leftSection={<Pin size={16} />} onClick={() => { cambiar("semilla")(ultima.semilla); avisar(`Semilla ${ultima.semilla} fijada`); }}>
-                            Fijar semilla
-                            <Text size="xs" c="dimmed">Para comparar estilos con la misma base</Text>
-                          </Menu.Item>
-                          {borrar && <Menu.Item color="red.8" leftSection={<Trash2 size={16} />} onClick={borrar}>Borrar la imagen</Menu.Item>}
-                        </Menu.Dropdown>
-                      </Menu>
-                    )}
-                  />
+                  <BotonBorrar pieza={ultima} alBorrar={() => quitarImagen(ultima.activo_id)} />
                 </Group>
                 {sinCupo && ultima.estado === "borrador" && (
                   <Text size="sm" c="dimmed">

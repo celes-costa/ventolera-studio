@@ -34,6 +34,10 @@ export function nombrePila(nombre) {
   return (nombre || "").split(" (")[0];
 }
 
+export function nombreCliente(pieza) {
+  return pieza.cliente || "Sin cliente";
+}
+
 export function iniciales(nombre) {
   return (nombre || "")
     .replace("(", " ")
@@ -53,6 +57,21 @@ export function tituloCorto(texto, maximo = 70) {
 // encuentra "Horchatería" y "zapatillas brisa", las zapatillas de Brisa (I49).
 function normal(texto) {
   return (texto || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+}
+
+// Valores distintos de una lista, en orden alfabético. "brisa calzado" y "Brisa
+// Calzado" son el mismo cliente: se enseña la forma con mayúsculas (I58).
+export function distintos(valores) {
+  const vistos = new Map();
+  valores.forEach((v) => {
+    const visto = vistos.get(normal(v));
+    if (visto === undefined || visto === visto.toLowerCase()) vistos.set(normal(v), v);
+  });
+  return [...vistos.values()].sort((a, b) => a.localeCompare(b, "es"));
+}
+
+export function esUnoDe(valor, elegidos) {
+  return elegidos.some((e) => normal(e) === normal(valor));
 }
 
 export function coincide(busqueda, ...campos) {
