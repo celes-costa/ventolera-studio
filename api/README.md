@@ -31,7 +31,7 @@ Todas salvo `salud` y `login` piden el token en `Authorization: Bearer <token>`.
 | `PUT /api/textos/{id}/ajustes` {tono, marcas} | Guarda el tono y los nombres protegidos del texto (422 en revisión, 403 sin permiso) | R4, R5 |
 | `GET /api/textos/{id}/comparar?antes=&despues=` | Comparación palabra a palabra de dos versiones | R6 |
 | `POST /api/piezas/{id}/borrar` {estado, version} | Borra una pieza en borrador o con cambios pedidos (autor o admin); 409 si ha cambiado | R7, R9 |
-| `POST /api/piezas/{id}/estado` | Enviar, retirar, aprobar, pedir cambios o deshacer la aprobación (`deshacer_aprobacion`, solo el aprobador) con la vista que tenía el usuario (409 si cambió) | R7, R9 |
+| `POST /api/piezas/{id}/estado` | Al enviar un texto, antes pasa por el guardrail (422 con `bloqueo: true` si lo para, 502 si no responde). Enviar, retirar, aprobar, pedir cambios o deshacer la aprobación (`deshacer_aprobacion`, solo el aprobador) con la vista que tenía el usuario (409 si cambió) | R7, R9, R12 |
 | `POST /api/piezas/{id}/comentarios`, `.../comentarios/resolver`, `PUT .../encargo` | Comentarios y encargo del cliente. El encargo solo se cambia en borrador o con cambios pedidos (422 si no, 409 si el estado cambió mientras tanto) | R9 |
 
 Errores: 401 sin sesión, 403 sin permiso, 409 conflicto con otra sesión, 422 regla de revisión o filtro de Stability, 429 límite diario, 502 error de Bedrock.

@@ -578,7 +578,11 @@ export function PeticionCambios({ pieza, hilo, alCambiar }) {
     <Alert color="red" variant="light" mb="md" icon={<TriangleAlert size={18} />} title={`${quien} cambios${enVersion}`}>
       <Text size="sm" className="peticion-cita">{comentario.texto}</Text>
       {esTexto && (
-        <Text size="xs" c="dimmed" mt="sm">Corrige el texto y pulsa "Guardar y reenviar a revisión": se marca como resuelta al enviarlo.</Text>
+        <Text size="xs" c="dimmed" mt="sm">
+          {pieza.estado === "rechazado"
+            ? 'Corrige el texto y pulsa "Guardar y reenviar a revisión": se marca como resuelta al enviarlo.'
+            : "Cuando hayas hecho el cambio, márcala como resuelta en Comentarios y envía el texto a revisión."}
+        </Text>
       )}
     </Alert>
   );

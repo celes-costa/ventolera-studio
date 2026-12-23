@@ -8,7 +8,8 @@ Dos capas antes de que algo llegue a la galería o al editor:
    igual, así que se puede probar sin AWS.
 2. Un guardrail de Amazon Bedrock (`ventolera-moderacion`, definido en
    api/template.yaml) que revisa con ApplyGuardrail la descripción de la
-   imagen, la imagen generada, el texto que se manda a Claude y su propuesta.
+   imagen, la imagen generada, el texto que se manda a Claude, su propuesta y
+   cada texto al enviarlo a revisión, también si se ha escrito a mano (I56).
 
 Si el guardrail no está configurado (Streamlit, pruebas locales, modo
 simulado) se salta y queda en el log. Si está configurado y la llamada falla,
@@ -218,7 +219,7 @@ def _enumerar(motivos):
 
 
 def mensaje(revision, donde):
-    """Explica el bloqueo en una frase. donde: descripcion, referencia, imagen, texto o propuesta."""
+    """Explica el bloqueo en una frase. donde: descripcion, referencia, imagen, texto, propuesta o revision."""
     motivo = revision.motivo
     if donde == "descripcion":
         return (f"No se ha generado: la descripción pide {motivo}. "
@@ -232,5 +233,8 @@ def mensaje(revision, donde):
     if donde == "texto":
         return (f"No se ha enviado a Claude: el texto contiene {motivo}. "
                 "Tienes las pautas en Uso responsable.")
+    if donde == "revision":
+        return (f"No se ha enviado a revisión: el filtro ha parado el texto por {motivo}. "
+                "Cámbialo y vuelve a enviarlo. Tienes las pautas en Uso responsable.")
     return (f"Se ha descartado la propuesta de Claude porque contenía {motivo}. "
             "Prueba otra vez o edita el texto a mano.")

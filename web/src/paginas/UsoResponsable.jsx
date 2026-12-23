@@ -34,7 +34,8 @@ export function TextoPolitica() {
         <Text>
           Cada petición pasa por tres filtros. Primero, una lista propia de estudios, personajes y marcas ajenas
           (las del cliente de la pieza sí se pueden usar). Después, un guardrail de Amazon Bedrock que revisa la
-          descripción, la imagen generada, el texto que se envía a Claude y su propuesta. Por último, el filtro del
+          descripción, la imagen generada, el texto que se envía a Claude, su propuesta y cada texto al enviarlo a
+          revisión, también si se ha escrito a mano. Por último, el filtro del
           propio modelo de Stability. Si algo se bloquea, la app explica el motivo, la imagen no cuenta para el
           límite diario y el bloqueo queda en el registro de actividad que ve la administración.
         </Text>
