@@ -43,6 +43,29 @@ def test_la_marca_del_cliente_si_se_puede_usar():
     assert moderacion.filtro_propio("Zapatillas Nike en la pista", cliente="Brisa").bloqueado
 
 
+def test_el_mensaje_dice_que_palabra_lo_ha_parado():
+    revision = moderacion.filtro_propio("Zapatillas NIKE en la pista", cliente="Brisa")
+    texto = moderacion.mensaje(revision, "descripcion")
+    assert '"NIKE"' in texto and "Si el cliente es NIKE" in texto   # tal como se escribió
+    # Con algo que no se permite nunca, no se ofrece la salida del cliente.
+    revision = moderacion.filtro_propio("Unas Nike dibujadas por Joan Miró")
+    texto = moderacion.mensaje(revision, "descripcion")
+    assert '("Joan Miró" y "Nike")' in texto and "Si el cliente" not in texto
+
+
+def test_la_marca_del_cliente_vale_con_y_sin_guion():
+    assert not moderacion.filtro_propio("Lata de coca cola fría", cliente="Coca-Cola").bloqueado
+
+
+def test_las_palabras_del_guardrail_salen_en_el_mensaje():
+    revision = moderacion.leer_respuesta({
+        "action": "GUARDRAIL_INTERVENED",
+        "assessments": [{"wordPolicy": {"managedWordLists": [
+            {"match": "palabrota", "type": "PROFANITY", "action": "BLOCKED"},
+            {"match": "otra", "type": "PROFANITY", "action": "NONE"}]}}]})
+    assert 'lenguaje malsonante ("palabrota")' in moderacion.mensaje(revision, "revision")
+
+
 def test_lee_un_bloqueo_del_guardrail_con_sus_motivos():
     respuesta = {
         "action": "GUARDRAIL_INTERVENED",

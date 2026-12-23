@@ -53,9 +53,10 @@ export function tituloCorto(texto, maximo = 70) {
   return limpio.length > maximo ? `${limpio.slice(0, maximo - 1).trimEnd()}…` : limpio;
 }
 
-// Búsqueda sin tildes ni mayúsculas y por palabras sueltas: "horchateria"
-// encuentra "Horchatería" y "zapatillas brisa", las zapatillas de Brisa (I49).
-function normal(texto) {
+// Sin tildes, eñes ni mayúsculas: "Diseñador" es "disenador", el nombre de usuario.
+// En las búsquedas se comparan palabras sueltas: "horchateria" encuentra
+// "Horchatería" y "zapatillas brisa", las zapatillas de Brisa (I49).
+export function normal(texto) {
   return (texto || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
@@ -79,10 +80,16 @@ export function coincide(busqueda, ...campos) {
   return normal(busqueda).split(/\s+/).filter(Boolean).every((palabra) => donde.includes(palabra));
 }
 
+// "1 palabra quitada y 3 añadidas".
+export function fraseCambios({ quitadas, anadidas }) {
+  return `${quitadas} ${quitadas === 1 ? "palabra quitada" : "palabras quitadas"} y ${anadidas} ${anadidas === 1 ? "añadida" : "añadidas"}`;
+}
+
+// En el orden en que se enseñan en toda la app.
 export const ESTADOS = {
   borrador: "Borrador",
-  en_revision: "En revisión",
   rechazado: "Cambios pedidos",
+  en_revision: "En revisión",
   aprobado: "Aprobado",
 };
 

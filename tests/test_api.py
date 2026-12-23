@@ -100,7 +100,7 @@ def almacen(cliente, monkeypatch):
                "briefing": "Verano", "marcas": []},
         "i1": {"activo_id": "i1", "tipo": "imagen", "titulo": "Botella", "autor": "disenador",
                "autor_nombre": "Marta", "fecha": "2026-12-20", "estado": "aprobado",
-               "s3_key": "imagenes/i1.png", "cliente": "Brisa", "briefing": "x"},
+               "aspecto": "4:5", "s3_key": "imagenes/i1.png", "cliente": "Brisa", "briefing": "x"},
     }
     monkeypatch.setattr(main.datos, "listar_piezas", lambda: list(piezas.values()))
     monkeypatch.setattr(main.datos, "obtener_activo", lambda i: piezas.get(i))
@@ -136,11 +136,28 @@ def test_limite_diario_429(cliente, almacen, monkeypatch):
     assert cliente.eventos[-1] == ("disenador", "limite_alcanzado")
 
 
-def test_descarga_solo_si_aprobada(cliente, almacen):
+def test_descarga_solo_si_aprobada_y_queda_en_la_actividad(cliente, almacen, monkeypatch):
+    hilo = []
+    monkeypatch.setattr(main.datos, "_poner_comentario", hilo.append)
     cabecera = _token(cliente, REDACTORA)
     assert cliente.get("/api/piezas/t1/descarga", headers=cabecera).status_code == 403
+    assert not hilo
     r = cliente.get("/api/piezas/i1/descarga", headers=cabecera).json()
-    assert r["nombre"] == "ventolera_i1.png" and "ventolera_i1.png" in r["url"]
+    assert r["nombre"] == "brisa_botella_4-5.png" and r["nombre"] in r["url"]
+    # Se ve en la ficha quién la ha descargado (I59).
+    assert hilo[0]["autor"] == "redactor" and hilo[0]["texto"] == "descargó la imagen para publicar"
+    assert cliente.eventos[-1] == ("redactor", "descarga")
+
+
+@pytest.mark.parametrize("pieza, nombre", [
+    ({"tipo": "texto", "cliente": "Horchatería Ñu & Cía.", "titulo": "Post: ¡verano!", "version_actual": 3},
+     "horchateria-nu-cia_post-verano_v3.txt"),
+    ({"tipo": "imagen", "cliente": "", "titulo": "Botella de horchata artesanal sobre una mesa de madera…",
+      "aspecto": "1:1"}, "botella-de-horchata-artesanal-sobre-una_1-1.png"),
+    ({"tipo": "imagen", "cliente": None, "titulo": "¿?", "aspecto": "16:9"}, "16-9.png"),
+])
+def test_nombre_del_archivo_descargado(pieza, nombre):
+    assert main.datos.nombre_archivo(pieza) == nombre
 
 
 def test_cambio_de_estado_usa_lo_que_vio_el_usuario(cliente, almacen, monkeypatch):

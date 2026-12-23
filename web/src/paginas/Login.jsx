@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Anchor, Button, Modal, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
 import { CircleAlert, Info } from "lucide-react";
 import { entrar } from "../api.js";
+import { normal } from "../util.js";
 import { TextoPolitica } from "./UsoResponsable.jsx";
 
 export default function Login({ alEntrar, aviso }) {
@@ -20,7 +21,8 @@ export default function Login({ alEntrar, aviso }) {
     setEnviando(true);
     setError("");
     try {
-      alEntrar(await entrar(usuario.trim().toLowerCase(), contrasena));
+      // "Diseñador" también vale: los usuarios se crean sin tildes ni eñes (I59).
+      alEntrar(await entrar(normal(usuario.trim()), contrasena));
     } catch (e) {
       setError(e.message);
       setEnviando(false);

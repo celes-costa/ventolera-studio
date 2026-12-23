@@ -1,0 +1,40 @@
+// Cliente y encargo, iguales en Nuevo texto, Generar y la ficha (I59): se sugieren
+// los clientes que ya existen y se puede reutilizar el último encargo de cada uno.
+import { Autocomplete, Button, Text } from "@mantine/core";
+import { CopyPlus } from "lucide-react";
+import { useApp } from "../contexto.jsx";
+import { coincide, distintos, esUnoDe } from "../util.js";
+
+export function CampoCliente(props) {
+  const { piezas } = useApp();
+  return (
+    <Autocomplete
+      label="Cliente"
+      placeholder="Nombre del cliente"
+      maxLength={60}
+      limit={6}
+      data={distintos(piezas.map((p) => p.cliente).filter(Boolean))}
+      // Ya escrito igual, la lista no aporta nada y taparía lo de debajo.
+      filter={({ options, search }) => options.filter((o) => o.label !== search && coincide(search, o.label))}
+      {...props}
+    />
+  );
+}
+
+// Solo con el encargo vacío, para no pisar nada de lo escrito.
+export function UltimoEncargo({ cliente, encargo, alUsar }) {
+  const { piezas } = useApp();
+  if (!cliente.trim() || encargo.trim()) return null;
+  const ultima = piezas
+    .filter((p) => p.cliente && p.briefing && esUnoDe(p.cliente.trim(), [cliente.trim()]))
+    .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))[0];
+  if (!ultima) return null;
+  return (
+    <div>
+      <Button size="compact-sm" variant="light" leftSection={<CopyPlus size={14} />} onClick={() => alUsar(ultima.briefing)}>
+        Usar el último encargo de este cliente
+      </Button>
+      <Text size="xs" c="dimmed" mt={4} lineClamp={2}>"{ultima.briefing}"</Text>
+    </div>
+  );
+}

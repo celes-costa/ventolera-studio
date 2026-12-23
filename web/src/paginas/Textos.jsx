@@ -2,7 +2,7 @@
 // Claude a la izquierda y el encargo y los comentarios a la derecha (I29, I31).
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ActionIcon, Alert, Badge, Button, Card, Checkbox, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
+  ActionIcon, Alert, Anchor, Badge, Button, Card, Checkbox, Grid, Group, Modal, NativeSelect, Paper, Popover, Stack, Table, Tabs,
   TagsInput, Text, Textarea, TextInput, Title, Tooltip,
 } from "@mantine/core";
 import {
@@ -11,10 +11,11 @@ import {
 } from "lucide-react";
 import { ErrorApi, llamar } from "../api.js";
 import { avisar, Cargando, useApp, useDatos, useListaAlDia } from "../contexto.jsx";
-import { BotonFiltros, CabeceraPagina, FiltroEstados, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
+import { CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
+import { BotonFiltros, CabeceraPagina, FiltroEstados, FiltrosPuestos, FilaPieza, Trozos } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, PeticionCambios, ultimaPeticion } from "../componentes/Revision.jsx";
 import { ir, olvidarCambiosSinGuardar, useRecordado, useSinGuardar, volverA } from "../ruta.js";
-import { coincide, distintos, esUnoDe, fechaLocal, formatoSegundos, formatoUsd, fraseOrden, nombreCliente, ordenPendientes } from "../util.js";
+import { coincide, distintos, esUnoDe, fechaLocal, formatoSegundos, formatoUsd, fraseCambios, fraseOrden, nombreCliente, ordenPendientes } from "../util.js";
 
 const ICONO_OPERACION = { resumir: Minimize2, expandir: Maximize2, corregir: SpellCheck, variaciones: Shuffle };
 const MOSTRAR_OTROS = 6;
@@ -54,7 +55,7 @@ function NuevoTexto({ abierto, alCerrar }) {
       <Stack gap="sm">
         <Group grow align="flex-start">
           <TextInput label="Título" placeholder="Por ejemplo: Post de lanzamiento" maxLength={80} required value={campos.titulo} onChange={poner("titulo")} data-autofocus />
-          <TextInput label="Cliente" placeholder="Nombre del cliente" maxLength={60} required value={campos.cliente} onChange={poner("cliente")} />
+          <CampoCliente required value={campos.cliente} onChange={poner("cliente")} />
         </Group>
         <Textarea label="Texto" placeholder="Pega o escribe el borrador" autosize minRows={5} maxRows={14} maxLength={config.texto.max_caracteres} required value={campos.texto} onChange={poner("texto")} />
         <TagsInput
@@ -67,6 +68,7 @@ function NuevoTexto({ abierto, alCerrar }) {
           onSearchChange={setMarcaEscrita}
           onChange={poner("marcas")}
         />
+        <UltimoEncargo cliente={campos.cliente} encargo={campos.encargo} alUsar={poner("encargo")} />
         <Textarea label="Qué pidió el cliente" description={`${config.revision.ayuda_encargo} Hace falta para enviarlo a revisión, pero puedes escribirlo después.`} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
@@ -93,13 +95,18 @@ function Lista({ nuevo = false }) {
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;
 
-  const filtrados = lista.filter(
+  const sinEstado = lista.filter(
     (t) =>
       coincide(busqueda, t.titulo, t.cliente, t.texto_actual) &&
-      (!estados.length || estados.includes(t.estado)) &&
       (!clientes.length || esUnoDe(nombreCliente(t), clientes)) &&
       (!autores.length || autores.includes(t.autor_nombre)),
   );
+  const filtrados = sinEstado.filter((t) => !estados.length || estados.includes(t.estado));
+  const campos = [
+    { titulo: "Cliente", opciones: distintos(lista.map(nombreCliente)), valor: clientes, alCambiar: setClientes },
+    { titulo: "Autor", opciones: distintos(lista.map((t) => t.autor_nombre)), valor: autores, alCambiar: setAutores },
+  ];
+  const quitarTodo = () => { setBusqueda(""); setEstados([]); setClientes([]); setAutores([]); };
   const pendientes = ordenPendientes(filtrados.filter((t) => t.me_toca));
   const orden = { rechazado: 0, en_revision: 1, borrador: 2, aprobado: 3 };
   const otros = filtrados
@@ -118,35 +125,36 @@ function Lista({ nuevo = false }) {
         <Card className="lienzo"><Text size="sm" c="dimmed">Todavía no hay textos.{puede("editar_texto") ? " Crea el primero con Nuevo texto." : ""}</Text></Card>
       ) : (
         <>
-          <Group mb="lg" gap="sm" wrap="wrap">
+          <Group mb="md" gap="sm" wrap="wrap">
             <TextInput leftSection={<Search size={16} />} placeholder="Buscar por título, cliente o texto" value={busqueda} onChange={(e) => setBusqueda(e.currentTarget.value)} w={300} />
-            <FiltroEstados piezas={lista} valor={estados} alCambiar={setEstados} />
-            <BotonFiltros
-              campos={[
-                { titulo: "Cliente", opciones: distintos(lista.map(nombreCliente)), valor: clientes, alCambiar: setClientes },
-                { titulo: "Autor", opciones: distintos(lista.map((t) => t.autor_nombre)), valor: autores, alCambiar: setAutores },
-              ]}
-            />
+            <FiltroEstados piezas={lista} filtradas={sinEstado} valor={estados} alCambiar={setEstados} />
+            <BotonFiltros campos={campos} />
           </Group>
-
-          <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
-          {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
-          {pendientes.length ? (
-            <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
+          <FiltrosPuestos campos={campos} />
+          {!filtrados.length ? (
+            <Alert color="gray">Ningún texto cumple los filtros. <Anchor component="button" type="button" size="sm" onClick={quitarTodo}>Quitar la búsqueda y los filtros</Anchor></Alert>
           ) : (
-            <Text size="sm" c="dimmed">{lista.some((t) => t.me_toca) ? "Ningún pendiente cumple los filtros." : "No tienes nada pendiente."}</Text>
-          )}
+            <>
+              <Title order={2} mb={fraseOrden(pendientes) ? 2 : "xs"}>Esperan algo de ti <Text span c="dimmed" fw={400} inherit>({pendientes.length})</Text></Title>
+              {fraseOrden(pendientes) && <Text size="sm" c="dimmed" mb="xs">{fraseOrden(pendientes)}</Text>}
+              {pendientes.length ? (
+                <div className="lista">{pendientes.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
+              ) : (
+                <Text size="sm" c="dimmed">{lista.some((t) => t.me_toca) ? "Ningún pendiente cumple los filtros." : "No tienes nada pendiente."}</Text>
+              )}
 
-          <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>
-          {otros.length ? (
-            <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
-          ) : (
-            <Text c="dimmed" size="sm">{filtrados.length ? "No hay más textos." : "Ningún texto cumple los filtros."}</Text>
-          )}
-          {otros.length > visibles.length && (
-            <Button variant="subtle" mt="xs" size="compact-sm" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodos(true)}>
-              Ver {otros.length - visibles.length} más
-            </Button>
+              <Title order={2} mb="xs" mt="xl">Resto de textos <Text span c="dimmed" fw={400} inherit>({otros.length})</Text></Title>
+              {otros.length ? (
+                <div className="lista">{visibles.map((t) => <FilaPieza key={t.activo_id} pieza={t} conTexto />)}</div>
+              ) : (
+                <Text c="dimmed" size="sm">No hay más textos.</Text>
+              )}
+              {otros.length > visibles.length && (
+                <Button variant="subtle" mt="xs" size="compact-sm" leftSection={<ChevronDown size={16} />} onClick={() => setVerTodos(true)}>
+                  Ver {otros.length - visibles.length} más
+                </Button>
+              )}
+            </>
           )}
         </>
       )}
@@ -188,7 +196,7 @@ function Propuesta({ propuesta, pieza, alAceptar, alDescartar }) {
         <Trozos trozos={opcion.trozos} />
       </Paper>
       <Text size="xs" c="dimmed" mt={6}>
-        En rojo tachado, lo que quita; en verde, lo que añade. {opcion.cambios.quitadas} palabras quitadas y {opcion.cambios.anadidas} añadidas.
+        En rojo tachado, lo que quita; en verde, lo que añade. {fraseCambios(opcion.cambios)}.
       </Text>
       {opcion.avisos.length ? (
         opcion.avisos.map((a) => <Alert key={a} mt="sm" color="yellow" icon={<TriangleAlert size={18} />}>{a}</Alert>)
@@ -451,7 +459,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
             <Popover.Dropdown>
               <TextInput
                 label="Tono de marca (opcional)"
-                description="Claude lo tiene en cuenta en todas las propuestas de este texto."
+                description="Claude lo tiene en cuenta en todas las propuestas de este texto. El encargo del cliente no lo lee: si pide un tono, escríbelo aquí."
                 placeholder="Por ejemplo: cercano y de tú"
                 maxLength={200}
                 value={tono}
@@ -620,7 +628,7 @@ function Historial({ pieza, versiones, editable, sinGuardar, alGuardar, setConfl
           ) : comparacion ? (
             <>
               <Paper p="md" bg="gray.0" withBorder><Trozos trozos={comparacion.trozos} /></Paper>
-              <Text size="xs" c="dimmed" mt={6}>De v{antes} a v{despues}: {comparacion.cambios.quitadas} palabras quitadas y {comparacion.cambios.anadidas} añadidas.</Text>
+              <Text size="xs" c="dimmed" mt={6}>De v{antes} a v{despues}: {fraseCambios(comparacion.cambios)}.</Text>
             </>
           ) : <Cargando texto="Comparando..." />}
         </Card>
@@ -693,7 +701,7 @@ function TextoAbierto({ id }) {
   return (
     <>
       <Button variant="subtle" leftSection={<ArrowLeft size={16} />} component="a" href={vuelta} mb="sm" px={6}>{textoVuelta}</Button>
-      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir(vuelta)} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
+      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} titulo={p.titulo} detalle={`v${p.version_actual} · ${fechaLocal(p.actualizado)}`} avisos={datos.avisos || []} alCambiar={recargar} alBorrar={() => ir(vuelta)} sinGuardar={sinGuardar} guardarYEnviar={() => acciones.current()} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 7 }}>
           {conflicto !== null && (

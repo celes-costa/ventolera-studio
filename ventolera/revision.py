@@ -74,6 +74,7 @@ FRASES = {
     "aprobar": "aprobó {v}",
     "pedir_cambios": "pidió cambios en {v}",
     "deshacer_aprobacion": "deshizo la aprobación de {v}",
+    "descargar": "descargó {v} para publicar",
     "vuelve_a_borrador": "guardó {v}: la pieza vuelve a borrador",
 }
 

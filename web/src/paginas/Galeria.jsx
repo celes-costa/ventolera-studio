@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
-import { Accordion, Alert, Button, Card, Code, Grid, Group, Image, Loader, Modal, Pagination, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
+import { Accordion, Alert, Anchor, Button, Card, Code, Grid, Group, Image, Loader, Modal, Pagination, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Expand, ImagePlus, Search } from "lucide-react";
 import { Cargando, useApp, useDatos, useRenovarImagenes } from "../contexto.jsx";
-import { BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados } from "../componentes/Pieza.jsx";
+import { AmpliarImagen, BotonFiltros, CabeceraPagina, ClienteTexto, Contador, EstadoBadge, FiltroEstados, FiltrosPuestos, QUE_MIRAR } from "../componentes/Pieza.jsx";
 import { CabeceraPieza, Comentarios, Encargo, ImagenAnterior, lineaEstado, PeticionCambios } from "../componentes/Revision.jsx";
 import { ir, useRecordado, volverA } from "../ruta.js";
 import { coincide, distintos, esUnoDe, fechaLocal, formatoUsd, nombreCliente, nombrePila } from "../util.js";
@@ -14,6 +14,7 @@ const POR_PAGINA = 12;
 // carga: el aprobador no debe ver la ficha vacía ni decidir sin la imagen (I38).
 function ImagenFicha({ pieza, alFallar }) {
   const [estado, setEstado] = useState("cargando");
+  const [ampliada, setAmpliada] = useState(false);
   const [an, al] = (pieza.aspecto || "1:1").split(":").map(Number);
   return (
     <div className={`imagen-ficha${lineaEstado(pieza) ? " con-linea" : ""}`} style={{ aspectRatio: `${an} / ${al}` }}>
@@ -31,8 +32,10 @@ function ImagenFicha({ pieza, alFallar }) {
         alt={pieza.descripcion}
         onLoad={() => setEstado("lista")}
         onError={() => { setEstado("error"); alFallar(); }}
-        style={{ opacity: estado === "lista" ? 1 : 0 }}
+        style={{ opacity: estado === "lista" ? 1 : 0, cursor: "zoom-in" }}
+        onClick={() => setAmpliada(true)}
       />
+      {estado === "lista" && <AmpliarImagen pieza={pieza} abierta={ampliada} alCambiar={setAmpliada} revisar={pieza.acciones.includes("aprobar")} />}
     </div>
   );
 }
@@ -51,7 +54,7 @@ function Ficha({ id, alCambiar, alBorrar }) {
   const p = datos.pieza;
   return (
     <>
-      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} alBorrar={alBorrar} />
+      <CabeceraPieza nota={nota} setNota={setNota} pieza={p} hilo={datos.comentarios} titulo={p.titulo} detalle={fechaLocal(p.fecha)} alCambiar={cambiar} alBorrar={alBorrar} />
       <Grid gutter="lg">
         <Grid.Col span={{ base: 12, md: 6 }}>
           <ImagenFicha pieza={p} alFallar={renovar} />
@@ -60,6 +63,9 @@ function Ficha({ id, alCambiar, alBorrar }) {
           {datos.anterior && <ImagenAnterior anterior={datos.anterior} />}
           <PeticionCambios pieza={p} hilo={datos.comentarios} alCambiar={cambiar} />
           <Encargo key={`${p.cliente}|${p.briefing}`} pieza={p} alCambiar={cambiar} />
+          {p.acciones.includes("aprobar") && (
+            <Text size="sm" c="dimmed" mb="md" px="xs"><b className="oscuro">Antes de aprobar,</b> amplía la imagen y mira si hay {QUE_MIRAR}.</Text>
+          )}
           {/* Aquí y no bajo la imagen: allí obligaba a hacer scroll (I55). */}
           <Accordion variant="contained" mb="sm">
             <Accordion.Item value="datos">
@@ -105,20 +111,28 @@ export default function Galeria({ abrir }) {
   if (error) return <Alert color="red">{error}</Alert>;
   if (!datos) return <Cargando />;
 
-  const filtradas = imagenes.filter(
+  const sinEstado = imagenes.filter(
     (i) =>
       coincide(busqueda, i.cliente, i.descripcion) &&
-      (!estados.length || estados.includes(i.estado)) &&
       (!clientes.length || esUnoDe(nombreCliente(i), clientes)) &&
       (!autores.length || autores.includes(i.autor_nombre)) &&
       (!estilos.length || estilos.includes(i.estilo)),
   );
+  const filtradas = sinEstado.filter((i) => !estados.length || estados.includes(i.estado));
+  const campos = [
+    { titulo: "Cliente", opciones: distintos(imagenes.map(nombreCliente)), valor: clientes, alCambiar: (v) => { setClientes(v); setPagina(1); } },
+    { titulo: "Autor", opciones: distintos(imagenes.map((i) => i.autor_nombre)), valor: autores, alCambiar: (v) => { setAutores(v); setPagina(1); } },
+    { titulo: "Estilo", opciones: Object.entries(config.imagen.estilos).map(([value, label]) => ({ value, label })), valor: estilos, alCambiar: (v) => { setEstilos(v); setPagina(1); } },
+  ];
+  const quitarTodo = () => { setBusqueda(""); setEstados([]); setClientes([]); setAutores([]); setEstilos([]); setPagina(1); };
   const paginas = Math.max(Math.ceil(filtradas.length / POR_PAGINA), 1);
   const actual = Math.min(pagina, paginas);
   const visibles = filtradas.slice((actual - 1) * POR_PAGINA, actual * POR_PAGINA);
   const n = imagenes.length;
   // Al cerrar la ficha se vuelve a donde se abrió: Inicio, Tablero, Generar o la Galería.
   const cerrar = () => ir(volverA("#/galeria"));
+  // Con otra ventana encima (ampliar, borrar...), Esc cierra solo esa y no también la ficha (I59).
+  const cerrarFicha = () => document.querySelectorAll(".mantine-Modal-content").length < 2 && cerrar();
 
   return (
     <>
@@ -131,17 +145,14 @@ export default function Galeria({ abrir }) {
         <>
           <Group mb="md" gap="sm" wrap="wrap">
             <TextInput leftSection={<Search size={16} />} placeholder="Buscar por cliente o descripción" value={busqueda} onChange={(e) => { setBusqueda(e.currentTarget.value); setPagina(1); }} w={300} />
-            <FiltroEstados piezas={imagenes} valor={estados} alCambiar={(v) => { setEstados(v); setPagina(1); }} />
-            <BotonFiltros
-              campos={[
-                { titulo: "Cliente", opciones: distintos(imagenes.map(nombreCliente)), valor: clientes, alCambiar: (v) => { setClientes(v); setPagina(1); } },
-                { titulo: "Autor", opciones: distintos(imagenes.map((i) => i.autor_nombre)), valor: autores, alCambiar: (v) => { setAutores(v); setPagina(1); } },
-                { titulo: "Estilo", opciones: Object.entries(config.imagen.estilos).map(([value, label]) => ({ value, label })), valor: estilos, alCambiar: (v) => { setEstilos(v); setPagina(1); } },
-              ]}
-            />
+            <FiltroEstados piezas={imagenes} filtradas={sinEstado} valor={estados} alCambiar={(v) => { setEstados(v); setPagina(1); }} />
+            <BotonFiltros campos={campos} />
           </Group>
+          <FiltrosPuestos campos={campos} />
           {filtradas.length !== n && <Text size="sm" c="dimmed" mb="sm">{filtradas.length} de {n} imágenes</Text>}
-          {!filtradas.length && <Alert color="gray">Ninguna imagen cumple los filtros.</Alert>}
+          {!filtradas.length && (
+            <Alert color="gray">Ninguna imagen cumple los filtros. <Anchor component="button" type="button" size="sm" onClick={quitarTodo}>Quitar la búsqueda y los filtros</Anchor></Alert>
+          )}
           <SimpleGrid cols={{ base: 1, xs: 2, md: 3, lg: 4 }} spacing="md">
             {visibles.map((i) => (
               <Card key={i.activo_id} padding="xs" className="tarjeta-imagen">
@@ -165,7 +176,7 @@ export default function Galeria({ abrir }) {
           {paginas > 1 && <Group justify="center" mt="lg"><Pagination total={paginas} value={actual} onChange={setPagina} getControlProps={(c) => ({ "aria-label": c === "previous" ? "Página anterior" : "Página siguiente" })} /></Group>}
         </>
       )}
-      <Modal opened={Boolean(abrir)} onClose={cerrar} size="90rem" yOffset={16} fullScreen={movil} title="Ficha de la imagen" padding="lg">
+      <Modal opened={Boolean(abrir)} onClose={cerrarFicha} size="90rem" yOffset={16} fullScreen={movil} title="Ficha de la imagen" padding="lg">
         {abrir && <Ficha key={abrir} id={abrir} alCambiar={recargar} alBorrar={() => { cerrar(); recargar(); }} />}
       </Modal>
     </>

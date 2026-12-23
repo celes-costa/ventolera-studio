@@ -51,6 +51,8 @@ class Revision:
     motivos: list = field(default_factory=list)   # en palabras, para el usuario
     capa: str = ""                                # "filtro propio" o "guardrail"
     coste_usd: float = 0.0
+    terminos: list = field(default_factory=list)  # las palabras que lo han parado, si se saben (I59)
+    marcas: list = field(default_factory=list)    # las que son marcas: se permiten si son el cliente
 
     @property
     def motivo(self):
@@ -87,8 +89,24 @@ def normalizar(texto):
     return "".join(c for c in texto if unicodedata.category(c) != "Mn")
 
 
-def _aparece(termino, texto):
-    return re.search(rf"(?<![\w-]){re.escape(termino)}(?![\w-])", texto) is not None
+def _buscar(terminos, texto):
+    """Los términos de la lista que aparecen en el texto, tal como se han escrito."""
+    # En NFC cada letra ocupa lo mismo con tilde que sin ella, así que la posición
+    # encontrada en el texto normalizado sirve para el original.
+    original = unicodedata.normalize("NFC", texto)
+    comparable = normalizar(original)
+    encontrados = []
+    for termino in terminos:
+        m = re.search(rf"(?<![\w-]){re.escape(termino)}(?![\w-])", comparable)
+        if m:
+            escrito = original[m.start():m.end()]
+            encontrados.append(escrito if normalizar(escrito) == termino else termino)
+    return encontrados
+
+
+def _clave(nombre):
+    """Para comparar una marca con el cliente: "Coca-Cola" y "coca cola" son la misma."""
+    return re.sub(r"[^a-z0-9]", "", normalizar(nombre))
 
 
 def filtro_propio(descripcion, cliente=""):
@@ -97,21 +115,23 @@ def filtro_propio(descripcion, cliente=""):
     Las marcas de la propia pieza (el cliente) no se bloquean: trabajar con
     ellas es lo normal en la agencia.
     """
-    texto = normalizar(descripcion)
-    permitido = normalizar(cliente).strip()
     motivos = []
 
-    if any(_aparece(t, texto) for t in ESTILOS_PROTEGIDOS):
+    estilos = _buscar(ESTILOS_PROTEGIDOS, descripcion)
+    if estilos:
         motivos.append("copiar el estilo de un estudio o artista con obra protegida")
 
-    if any(_aparece(t, texto) for t in PERSONAJES):
+    personajes = _buscar(PERSONAJES, descripcion)
+    if personajes:
         motivos.append("usar personajes con derechos de autor")
 
-    if any(_aparece(t, texto) and t != permitido for t in MARCAS_AJENAS):
+    marcas = [m for m in _buscar(MARCAS_AJENAS, descripcion) if _clave(m) != _clave(cliente)]
+    if marcas:
         motivos.append("usar marcas de otras empresas")
 
     return Revision(bloqueado=bool(motivos), motivos=motivos,
-                    capa="filtro propio" if motivos else "")
+                    capa="filtro propio" if motivos else "",
+                    terminos=estilos + personajes + marcas, marcas=marcas)
 
 
 # --- 2. Guardrail de Bedrock --------------------------------------------------
@@ -151,7 +171,7 @@ def leer_respuesta(respuesta):
     revision = Revision(coste_usd=coste(respuesta.get("usage")))
     if respuesta.get("action") != "GUARDRAIL_INTERVENED":
         return revision
-    motivos = []
+    motivos, terminos = [], []
     for evaluacion in respuesta.get("assessments", []):
         for f in evaluacion.get("contentPolicy", {}).get("filters", []):
             if f.get("action") == "BLOCKED":
@@ -160,11 +180,14 @@ def leer_respuesta(respuesta):
             if t.get("action") == "BLOCKED":
                 motivos.append(MOTIVOS_TEMA.get(t.get("name"), "un tema no permitido"))
         palabras = evaluacion.get("wordPolicy", {})
-        if any(p.get("action") == "BLOCKED"
-               for p in palabras.get("managedWordLists", []) + palabras.get("customWords", [])):
+        paradas = [p for p in palabras.get("managedWordLists", []) + palabras.get("customWords", [])
+                   if p.get("action") == "BLOCKED"]
+        if paradas:
             motivos.append("lenguaje malsonante")
+            terminos += [p["match"] for p in paradas if p.get("match")]
     revision.bloqueado = True
     revision.motivos = list(dict.fromkeys(motivos)) or ["contenido no permitido"]
+    revision.terminos = list(dict.fromkeys(terminos))
     revision.capa = "guardrail"
     return revision
 
@@ -221,8 +244,15 @@ def _enumerar(motivos):
 def mensaje(revision, donde):
     """Explica el bloqueo en una frase. donde: descripcion, referencia, imagen, texto, propuesta o revision."""
     motivo = revision.motivo
+    if revision.terminos:
+        motivo += " (" + _enumerar([f'"{t}"' for t in revision.terminos]) + ")"
     if donde == "descripcion":
-        return (f"No se ha generado: la descripción pide {motivo}. "
+        # La marca del propio cliente está permitida: se dice cómo indicarlo (I59).
+        salida = ""
+        if len(revision.marcas) == 1 and revision.terminos == revision.marcas:
+            salida = (f"Si el cliente es {revision.marcas[0]}, escríbelo en \"Cliente y encargo\" "
+                      "y se permite. ")
+        return (f"No se ha generado: la descripción pide {motivo}. {salida}"
                 "No cuenta para tu límite diario. Tienes las pautas en Uso responsable.")
     if donde == "referencia":
         return (f"No se ha generado: la imagen de referencia contiene {motivo}. "
