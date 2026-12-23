@@ -53,10 +53,11 @@ function NuevoTexto({ abierto, alCerrar }) {
   return (
     <Modal opened={abierto} onClose={alCerrar} title="Nuevo texto" size="lg">
       <Stack gap="sm">
-        <Group grow align="flex-start">
-          <TextInput label="Título" placeholder="Por ejemplo: Post de lanzamiento" maxLength={80} required value={campos.titulo} onChange={poner("titulo")} data-autofocus />
-          <CampoCliente required value={campos.cliente} onChange={poner("cliente")} />
-        </Group>
+        {/* Primero para quién es y qué pidió, como en Generar imagen (I61). */}
+        <CampoCliente required value={campos.cliente} onChange={poner("cliente")} data-autofocus />
+        <UltimoEncargo tipo="texto" cliente={campos.cliente} encargo={campos.encargo} alUsar={poner("encargo")} />
+        <Textarea label="Qué pidió el cliente" description={`${config.revision.ayuda_encargo} Hace falta para enviarlo a revisión, pero puedes escribirlo después.`} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
+        <TextInput label="Título" placeholder="Por ejemplo: Post de lanzamiento" maxLength={80} required value={campos.titulo} onChange={poner("titulo")} />
         <Textarea label="Texto" placeholder="Pega o escribe el borrador" autosize minRows={5} maxRows={14} maxLength={config.texto.max_caracteres} required value={campos.texto} onChange={poner("texto")} />
         <TagsInput
           label="Marcas y nombres que no se pueden perder"
@@ -68,8 +69,6 @@ function NuevoTexto({ abierto, alCerrar }) {
           onSearchChange={setMarcaEscrita}
           onChange={poner("marcas")}
         />
-        <UltimoEncargo cliente={campos.cliente} encargo={campos.encargo} alUsar={poner("encargo")} />
-        <Textarea label="Qué pidió el cliente" description={`${config.revision.ayuda_encargo} Hace falta para enviarlo a revisión, pero puedes escribirlo después.`} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
         {error && <Alert color="red">{error}</Alert>}
         <Group justify="flex-end">
           <Button variant="subtle" onClick={alCerrar}>Cancelar</Button>
