@@ -472,12 +472,13 @@ def listar_piezas():
     return _listar_activos()
 
 
-def cambiar_estado(usuario, pieza, accion, comentario=""):
+def cambiar_estado(usuario, pieza, accion, comentario="", coste_moderacion_usd=None):
     """Aplica una acción del flujo de revisión (R9) y la deja registrada.
 
     `pieza` es la ficha tal como la vio el usuario. La escritura solo se acepta
     si la pieza sigue en ese estado (y, en los textos, en esa versión): si otra
     persona la ha movido mientras tanto, lanza Conflicto y no cambia nada (R7).
+    `coste_moderacion_usd` es lo que ha costado revisar el texto al enviarlo (I56).
     """
     revision.comprobar(pieza, usuario, accion, comentario)
     regla = revision.ACCIONES[accion]
@@ -521,7 +522,7 @@ def cambiar_estado(usuario, pieza, accion, comentario=""):
         comentar(usuario, pieza, comentario, version)
     registrar_evento(usuario["usuario"], "estado_cambiado", activo_id=pieza["activo_id"],
                      accion=accion, desde=regla["desde"], hacia=regla["hacia"],
-                     version=version)
+                     version=version, coste_moderacion_usd=coste_moderacion_usd)
     return {**pieza, "estado": regla["hacia"]}
 
 

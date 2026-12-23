@@ -354,17 +354,21 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
           return;
         }
       }
-      if (devuelta && puedeResolver && resolverAlEnviar) {
-        await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: peticion.comentario.fecha_id, resuelto: true } });
-      }
       const nueva = guardada.pieza;
       await llamar(`api/piezas/${pieza.activo_id}/estado`, {
         metodo: "POST",
         cuerpo: { accion: "enviar", comentario: "", estado: nueva.estado, version: nueva.version_actual ?? null },
       });
       avisar(`Guardado como v${v + 1} y enviado a revisión`);
+      // La petición se resuelve después de enviar: si la moderación para el texto,
+      // sigue a la vista (I56).
+      if (devuelta && puedeResolver && resolverAlEnviar) {
+        await llamar(`api/piezas/${pieza.activo_id}/comentarios/resolver`, { metodo: "POST", cuerpo: { fecha_id: peticion.comentario.fecha_id, resuelto: true } })
+          .catch(() => avisar("El texto se ha enviado, pero la petición de cambios no se ha marcado como resuelta", "error"));
+      }
     } catch (e) {
-      avisar(`Guardado como v${v + 1}, pero no se ha podido enviar: ${e.message}`, "error");
+      // Se queda en pantalla, no en un aviso de 4 segundos: explica qué hay que cambiar.
+      setError(`Se ha guardado como v${v + 1}. ${e.message}`);
     }
     alGuardar(guardada);
     refrescarPendientes();

@@ -98,6 +98,7 @@ const BLOQUEO = {
   imagen: "imagen generada descartada",
   texto: "texto bloqueado antes de Claude",
   propuesta: "propuesta de Claude descartada",
+  revision: "texto bloqueado al enviarlo a revisión",
 };
 
 function fraseEvento(e) {
