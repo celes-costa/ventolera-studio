@@ -349,7 +349,7 @@ export function Encargo({ pieza, alCambiar, sinGuardar }) {
         <Stack gap="sm">
           {/* El cursor va a lo que falta. Al enfocarse solo, el campo no abre la lista de clientes. */}
           <CampoCliente value={cliente} onChange={setCliente} autoFocus={!pieza.cliente} />
-          <UltimoEncargo cliente={cliente} encargo={encargo} alUsar={setEncargo} />
+          <UltimoEncargo tipo={pieza.tipo} cliente={cliente} encargo={encargo} alUsar={setEncargo} />
           <Textarea
             label="Qué pidió el cliente"
             placeholder="Objetivo, público, tono y palabras que evitar"

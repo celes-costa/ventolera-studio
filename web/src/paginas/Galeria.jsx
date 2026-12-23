@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Accordion, Alert, Anchor, Button, Card, Code, Grid, Group, Image, Loader, Modal, Pagination, SimpleGrid, Stack, Text, TextInput } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { Expand, ImagePlus, Search } from "lucide-react";
@@ -15,6 +15,15 @@ const POR_PAGINA = 12;
 function ImagenFicha({ pieza, alFallar }) {
   const [estado, setEstado] = useState("cargando");
   const [ampliada, setAmpliada] = useState(false);
+  // Al recargar la ficha, el enlace puede ser otro para la misma imagen. Se sigue con el
+  // que ya ha cargado: si no, tras aprobar quedaba en gris hasta bajarla otra vez (I59).
+  const [url, setUrl] = useState(pieza.url);
+  useEffect(() => {
+    if (estado === "error") setUrl(pieza.url);
+    // Solo cuando llega un enlace nuevo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pieza.url]);
+  const fallo = () => { setEstado("error"); alFallar(); };   // enlace caducado: se pide otro
   const [an, al] = (pieza.aspecto || "1:1").split(":").map(Number);
   return (
     <div className={`imagen-ficha${lineaEstado(pieza) ? " con-linea" : ""}`} style={{ aspectRatio: `${an} / ${al}` }}>
@@ -27,15 +36,15 @@ function ImagenFicha({ pieza, alFallar }) {
         </Stack>
       )}
       <img
-        key={pieza.url}
-        src={pieza.url}
+        key={url}
+        src={url}
         alt={pieza.descripcion}
         onLoad={() => setEstado("lista")}
-        onError={() => { setEstado("error"); alFallar(); }}
+        onError={fallo}
         style={{ opacity: estado === "lista" ? 1 : 0, cursor: "zoom-in" }}
         onClick={() => setAmpliada(true)}
       />
-      {estado === "lista" && <AmpliarImagen pieza={pieza} abierta={ampliada} alCambiar={setAmpliada} revisar={pieza.acciones.includes("aprobar")} />}
+      {estado === "lista" && <AmpliarImagen pieza={{ ...pieza, url }} abierta={ampliada} alCambiar={setAmpliada} alFallar={fallo} revisar={pieza.acciones.includes("aprobar")} />}
     </div>
   );
 }

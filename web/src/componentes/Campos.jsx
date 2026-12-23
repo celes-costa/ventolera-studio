@@ -21,18 +21,19 @@ export function CampoCliente(props) {
   );
 }
 
-// Solo con el encargo vacío, para no pisar nada de lo escrito.
-export function UltimoEncargo({ cliente, encargo, alUsar }) {
+// Solo con el encargo vacío, para no pisar nada de lo escrito. Se busca entre las piezas
+// del mismo tipo: el encargo de una foto no sirve para un texto (I61).
+export function UltimoEncargo({ tipo, cliente, encargo, alUsar }) {
   const { piezas } = useApp();
   if (!cliente.trim() || encargo.trim()) return null;
   const ultima = piezas
-    .filter((p) => p.cliente && p.briefing && esUnoDe(p.cliente.trim(), [cliente.trim()]))
+    .filter((p) => p.tipo === tipo && p.cliente && p.briefing && esUnoDe(p.cliente.trim(), [cliente.trim()]))
     .sort((a, b) => (b.fecha || "").localeCompare(a.fecha || ""))[0];
   if (!ultima) return null;
   return (
     <div>
       <Button size="compact-sm" variant="light" leftSection={<CopyPlus size={14} />} onClick={() => alUsar(ultima.briefing)}>
-        Usar el último encargo de este cliente
+        {tipo === "texto" ? "Usar el encargo de su último texto" : "Usar el encargo de su última imagen"}
       </Button>
       <Text size="xs" c="dimmed" mt={4} lineClamp={2}>"{ultima.briefing}"</Text>
     </div>

@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef, useSyncExternalStore } from "react";
 import { Accordion, Alert, Anchor, Badge, Checkbox, Button, Card, Chip, Code, Grid, Group, Image, Modal, NumberInput, Paper, Progress, SimpleGrid, Slider, Stack, Text, Textarea, TextInput, Tooltip } from "@mantine/core";
 import { Dropzone } from "@mantine/dropzone";
-import { ArrowLeft, ClipboardList, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, PinOff, RefreshCw, Send, Settings2, TriangleAlert, Undo2, X } from "lucide-react";
+import { ArrowLeft, Download, Eraser, FlaskConical, ImagePlus, Palette, Pin, PinOff, RefreshCw, Send, Settings2, TriangleAlert, Undo2, X } from "lucide-react";
 import { llamar } from "../api.js";
 import { avisar, useApp } from "../contexto.jsx";
 import { CampoCliente, UltimoEncargo } from "../componentes/Campos.jsx";
@@ -128,19 +128,26 @@ export default function Generar({ desde = null }) {
 
   // Al volver, la última imagen puede haber cambiado de estado o estar borrada.
   // Si ya se envió a revisión, ese trabajo está hecho y se empieza en blanco (I51).
+  // Se guarda también su id, porque al recargar el resultado se pierde y el formulario
+  // no: sin él volvían el cliente y el encargo de una imagen ya enviada (I61).
+  const idUltima = useRef(guardado?.id || "");
   useEffect(() => {
-    if (!ultima || generando) return;
+    const id = ultima?.activo_id || idUltima.current;
+    if (!id || generando) return;
     const enviada = (p) => !desde && p && p.estado !== "borrador";
     if (enviada(ultima)) vaciar();
-    else renovarImagen(ultima.activo_id).then((p) => enviada(p) && vaciar());
+    else renovarImagen(id).then((p) => enviada(p) && vaciar());
     // Solo al abrir la página.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (desde && !origen) return;   // aún no se han copiado los datos de la imagen
-    sessionStorage.setItem(clave, JSON.stringify({ form }));
-  }, [form, desde, origen, clave]);
+    if (ultima) idUltima.current = ultima.estado === "borrador" ? ultima.activo_id : "";
+    sessionStorage.setItem(clave, JSON.stringify({ form, id: idUltima.current }));
+    // Solo el id: al enviarla cambia el estado y no hay que volver a guardar el formulario.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [form, ultima?.activo_id, desde, origen, clave]);
 
   useEffect(() => {
     if (!desde) return;
@@ -164,6 +171,7 @@ export default function Generar({ desde = null }) {
     setForm((f) => ({ ...f, [campo]: nuevo }));
   };
   function vaciar() {
+    idUltima.current = "";
     setForm(enBlanco);
     setReferencia(null);
     ponerResultado({ ultima: null, cuerpo: null, archivo: null, error: "", bloqueo: false });
@@ -307,15 +315,33 @@ export default function Generar({ desde = null }) {
                   </Text>
                 </Paper>
               )}
+              {/* Lo primero, como en Nuevo texto (I61). No es obligatorio para generar. */}
               <div>
-                <Group justify="space-between" mb={6} mih={26}>
-                  <Text component="label" htmlFor="descripcion" size="sm" fw={500}>1. Describe la imagen</Text>
+                <Group justify="space-between" mb={2} mih={26}>
+                  <Text size="sm" fw={500}>1. Cliente y encargo</Text>
                   {!desde && !generando && (hayAlgo ? (
                     <Button size="compact-sm" variant="subtle" leftSection={<Eraser size={14} />} onClick={empezarDeCero}>Empezar de cero</Button>
                   ) : previo && (
                     <Button size="compact-sm" variant="subtle" leftSection={<Undo2 size={14} />} onClick={recuperar}>Recuperar lo anterior</Button>
                   ))}
                 </Group>
+                <Text size="xs" c="dimmed" mb="xs">Hacen falta para enviarla a revisión. Para probar una idea puedes dejarlos en blanco.</Text>
+                <Stack gap="sm">
+                  <CampoCliente value={form.cliente} onChange={cambiar("cliente")} />
+                  <UltimoEncargo tipo="imagen" cliente={form.cliente} encargo={form.encargo} alUsar={cambiar("encargo")} />
+                  <Textarea
+                    label="Qué pidió el cliente"
+                    placeholder="Objetivo, público, tono y palabras que evitar"
+                    autosize
+                    minRows={2}
+                    maxLength={config.revision.max_encargo}
+                    value={form.encargo}
+                    onChange={cambiar("encargo")}
+                  />
+                </Stack>
+              </div>
+              <div>
+                <Text component="label" htmlFor="descripcion" size="sm" fw={500} display="block" mb={6}>2. Describe la imagen</Text>
                 <Textarea
                   id="descripcion"
                   placeholder="Qué sale, dónde, con qué luz y colores. Por ejemplo: botella de horchata sobre una mesa de madera, luz de mañana"
@@ -340,7 +366,7 @@ export default function Generar({ desde = null }) {
                 </Group>
               </div>
               <div>
-                <Text size="sm" fw={500} mb={6}>2. Estilo</Text>
+                <Text size="sm" fw={500} mb={6}>3. Estilo</Text>
                 <Chip.Group value={form.estilo} onChange={cambiar("estilo")}>
                   <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
                     {Object.entries(cfg.estilos).map(([id, nombre]) => <Chip key={id} value={id} size="sm">{nombre}</Chip>)}
@@ -348,7 +374,7 @@ export default function Generar({ desde = null }) {
                 </Chip.Group>
               </div>
               <div>
-                <Text size="sm" fw={500} mb={6}>3. Formato</Text>
+                <Text size="sm" fw={500} mb={6}>4. Formato</Text>
                 <Chip.Group value={form.aspecto} onChange={cambiar("aspecto")}>
                   <SimpleGrid type="container" cols={{ base: 2, "560px": 3 }} spacing="xs" className="rejilla-opciones">
                     {Object.entries(FORMATOS).map(([id, nombre]) => (
@@ -364,27 +390,6 @@ export default function Generar({ desde = null }) {
                 onChange={(e) => { const v = e.currentTarget.checked; setForm((f) => ({ ...f, diversidad: v })); }}
               />
               <Accordion variant="contained" chevronPosition="right">
-                <Accordion.Item value="cliente">
-                  <Accordion.Control icon={<ClipboardList size={16} />}>
-                    {form.cliente.trim() ? <>Cliente: <b>{form.cliente.trim()}</b>{form.encargo.trim() ? "" : " (falta el encargo)"}</> : "Cliente y encargo (para enviarla)"}
-                  </Accordion.Control>
-                  <Accordion.Panel>
-                    <Stack gap="sm">
-                      <Text size="xs" c="dimmed">Hacen falta para enviarla a revisión. Puedes ponerlos ahora o después de generar.</Text>
-                      <CampoCliente value={form.cliente} onChange={cambiar("cliente")} />
-                      <UltimoEncargo cliente={form.cliente} encargo={form.encargo} alUsar={cambiar("encargo")} />
-                      <Textarea
-                        label="Qué pidió el cliente"
-                        placeholder="Objetivo, público, tono y palabras que evitar"
-                        autosize
-                        minRows={2}
-                        maxLength={config.revision.max_encargo}
-                        value={form.encargo}
-                        onChange={cambiar("encargo")}
-                      />
-                    </Stack>
-                  </Accordion.Panel>
-                </Accordion.Item>
                 <Accordion.Item value="referencia">
                   <Accordion.Control icon={<Palette size={16} />}>
                     {referencia ? <>Copiando el estilo de <b>{tituloCorto(referencia.name, 30)}</b></> : "Copiar el estilo de una imagen (opcional)"}
@@ -481,7 +486,7 @@ export default function Generar({ desde = null }) {
               <Stack gap="sm">
                 <div className="marco-resultado">
                   <Image key={ultima.activo_id} src={ultima.url} alt={ultima.descripcion} radius="md" className="imagen-resultado" onClick={() => setAmpliada(true)} onError={() => renovarImagen(ultima.activo_id)} />
-                  <AmpliarImagen pieza={ultima} abierta={ampliada} alCambiar={setAmpliada} />
+                  <AmpliarImagen pieza={ultima} abierta={ampliada} alCambiar={setAmpliada} alFallar={() => renovarImagen(ultima.activo_id)} />
                 </div>
                 <Group gap="xs">
                   <Text size="xs" c="dimmed">
@@ -548,22 +553,29 @@ export default function Generar({ desde = null }) {
         </Grid.Col>
       </Grid>
 
-      {ultima && <CompletarYEnviar key={ultima.activo_id} abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} enviar={enviar} ocupado={ocupado} />}
+      {ultima && <CompletarYEnviar key={ultima.activo_id} abierto={completar} cerrar={() => setCompletar(false)} pieza={ultima} form={form} enviar={enviar} ocupado={ocupado} />}
     </>
   );
 }
 
-function CompletarYEnviar({ abierto, cerrar, pieza, enviar, ocupado }) {
+function CompletarYEnviar({ abierto, cerrar, pieza, form, enviar, ocupado }) {
   const { config } = useApp();
   const [cliente, setCliente] = useState(pieza.cliente || "");
   const [encargo, setEncargo] = useState(pieza.briefing || "");
+  // Lo que se escriba en el formulario después de generar no se pide otra vez (I61).
+  useEffect(() => {
+    if (!abierto) return;
+    setCliente((c) => c || form.cliente);
+    setEncargo((e) => e || form.encargo);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abierto]);
   useSinGuardar("completar", abierto && (cliente !== (pieza.cliente || "") || encargo !== (pieza.briefing || "")));
   return (
     <Modal opened={abierto} onClose={cerrar} title="Completar y enviar a revisión" centered>
       <Stack>
         <Text size="sm" c="dimmed">El aprobador necesita saber para quién es y qué pidió el cliente.</Text>
         <CampoCliente value={cliente} onChange={setCliente} data-autofocus={!cliente || undefined} />
-        <UltimoEncargo cliente={cliente} encargo={encargo} alUsar={setEncargo} />
+        <UltimoEncargo tipo="imagen" cliente={cliente} encargo={encargo} alUsar={setEncargo} />
         <Textarea label="Qué pidió el cliente" description={config.revision.ayuda_encargo} autosize minRows={3} maxLength={config.revision.max_encargo} value={encargo} onChange={(e) => setEncargo(e.currentTarget.value)} data-autofocus={pieza.cliente ? true : undefined} />
         <Group justify="flex-end">
           <Button variant="subtle" onClick={cerrar}>Cancelar</Button>

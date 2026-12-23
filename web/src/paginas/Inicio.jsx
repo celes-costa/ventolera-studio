@@ -161,7 +161,8 @@ function Actividad({ eventos, piezas, nombresUsuarios = {} }) {
       <Accordion.Item value="actividad">
         <Accordion.Control icon={<ReceiptText size={18} />}>Registro de actividad de hoy ({filas.length} eventos)</Accordion.Control>
         <Accordion.Panel>
-          <Table.ScrollContainer minWidth={600} mah={360}>
+          {/* maxHeight y no mah: mah recortaba la tabla sin dejar bajar (I61). */}
+          <Table.ScrollContainer minWidth={600} maxHeight={360} scrollAreaProps={{ type: "auto" }}>
             <Table striped highlightOnHover stickyHeader fz="sm">
               <Table.Thead><Table.Tr>{Object.keys(filas[0]).map((k) => <Table.Th key={k}>{k}</Table.Th>)}</Table.Tr></Table.Thead>
               <Table.Tbody>

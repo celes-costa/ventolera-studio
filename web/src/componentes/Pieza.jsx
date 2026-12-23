@@ -89,13 +89,13 @@ export const QUE_MIRAR = "letras o logotipos inventados, manos y caras raras, y 
 
 // Imagen a tamaño real (I59): en la ficha se ve reducida y hay fallos que no se notan.
 // Va dentro del marco de la imagen, que debe tener position: relative.
-export function AmpliarImagen({ pieza, abierta, alCambiar, revisar = false }) {
+export function AmpliarImagen({ pieza, abierta, alCambiar, alFallar, revisar = false }) {
   return (
     <>
       <Button size="compact-sm" variant="default" className="boton-ampliar" leftSection={<ZoomIn size={14} />} onClick={() => alCambiar(true)}>Ampliar</Button>
       <Modal opened={abierta} onClose={() => alCambiar(false)} fullScreen title="Imagen a tamaño real" padding="md" zIndex={250} classNames={{ content: "ampliada-ventana", body: "ampliada-cuerpo" }}>
         {revisar && <Text size="sm" ta="center" mb="sm"><b>Antes de aprobar, mira si hay</b> {QUE_MIRAR}.</Text>}
-        <div className="imagen-ampliada"><img src={pieza.url} alt={pieza.descripcion} /></div>
+        <div className="imagen-ampliada"><img src={pieza.url} alt={pieza.descripcion} onError={alFallar} /></div>
       </Modal>
     </>
   );
