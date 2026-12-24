@@ -1,0 +1,159 @@
+{
+  "fecha": "2026-12-24T08:35:23",
+  "region": "us-west-2",
+  "simulado": false,
+  "modelos": [
+    "us.anthropic.claude-sonnet-4-6"
+  ],
+  "operaciones": [
+    "resumir"
+  ],
+  "resultados": [
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "resumir",
+      "nuevo": false,
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 373,
+      "tokens_salida": 62,
+      "coste_usd": 0.002254,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Horchata Ventolera: 2,95 € / 1 litro. Disponible del 01/07/2026 al 31/08/2026 en 12 tiendas. ¡Pruébala!",
+      "longitud_relativa": 0.4,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "resumir",
+      "nuevo": false,
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 325,
+      "tokens_salida": 52,
+      "coste_usd": 0.00193,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Únete a Brisa Fit: 29,90 €/mes los 3 primeros meses. Oferta hasta el 15/01/2027. ¡Apúntate!",
+      "longitud_relativa": 0.48,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "resumir",
+      "nuevo": false,
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 317,
+      "tokens_salida": 36,
+      "coste_usd": 0.00164,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Presentación en Librería Alborada el sábado a las 18:00. Envío gratis desde 20 €.",
+      "longitud_relativa": 0.39,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "resumir",
+      "nuevo": false,
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 331,
+      "tokens_salida": 38,
+      "coste_usd": 0.001719,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Viña Arrel 2024, 14,5 % vol., 18 € la botella. ¡Pídelo ya!",
+      "longitud_relativa": 0.27,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "resumir",
+      "nuevo": false,
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 327,
+      "tokens_salida": 42,
+      "coste_usd": 0.001772,
+      "avisos": 1,
+      "detalle_avisos": [
+        [
+          "La propuesta de Claude ha quitado \"Sonrisa Mar\". Revisa si hace falta antes de aplicarla."
+        ]
+      ],
+      "salida": "Primera revisión con limpieza y radiografía por solo 39 €. ¡Pide cita! Válido hasta 30/06/2027.",
+      "longitud_relativa": 0.44,
+      "cumple_r5": false
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 6,
+      "operacion": "resumir",
+      "nuevo": true,
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 341,
+      "tokens_salida": 50,
+      "coste_usd": 0.00195,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Reserva en Hotel Cala Serena antes del 15/03/2027: 20 % dto. en 2 noches. Cancelación gratis hasta 48 horas antes.",
+      "longitud_relativa": 0.51,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 7,
+      "operacion": "resumir",
+      "nuevo": true,
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 376,
+      "tokens_salida": 67,
+      "coste_usd": 0.002346,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Prepara el B2 en Academia Puente Norte: 60 h, grupos de 8, de 18:30 a 20:00. Inicio: 1 de febrero de 2027. 245 €. ¡Matricúlate ya!",
+      "longitud_relativa": 0.47,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 8,
+      "operacion": "resumir",
+      "nuevo": true,
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 359,
+      "tokens_salida": 55,
+      "coste_usd": 0.002092,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Café Monte Umbría: tueste natural 100 % arábica, 250 g por 6,75 €, disponible en 1.200 puntos de venta. ¡Pruébalo!",
+      "longitud_relativa": 0.43,
+      "cumple_r5": true
+    }
+  ]
+}

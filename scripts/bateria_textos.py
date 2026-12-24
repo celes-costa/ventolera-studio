@@ -1,6 +1,6 @@
 """Batería de pruebas de edición de textos (R5 y comparativa de AI First).
 
-Pasa ocho textos de marketing de clientes ficticios (los cinco originales y tres
+Pasa once textos de marketing de clientes ficticios (los cinco originales y los
 añadidos en I64, que se informan aparte) por las cuatro operaciones
 (resumir, expandir, corregir y variaciones) con el mismo prompt que usa la app
 (ventolera/textos.py) y mide, para cada modelo:
@@ -116,7 +116,36 @@ NUEVOS = [
         "errores": [("del cafe", "del café"), ("Pruebalo", "Pruébalo")],
     },
 ]
-CASOS = TEXTOS + NUEVOS
+# Añadidos después de ver la primera ronda (7 de 8), por el mismo motivo: los tres
+# anteriores ya se conocían al hacer el segundo ajuste del prompt.
+NUEVOS_2 = [
+    {
+        "cliente": "Taller Rueda Clara", "marcas": ["Rueda Clara"],
+        "texto": ("En Taller Rueda Clara ponemos a punto tu bicicleta antes de la primavera. La "
+                  "revision completa cuesta 35 €, sin cita previa, y si gastas más de 60 € en "
+                  "repuestos la mano de obra te sale gratis. Solo hasta el 20/03/2027, de lunes "
+                  "a viernes. Traela y te la devolvemos en 24 horas."),
+        "errores": [("revision", "revisión"), ("Traela", "Tráela")],
+    },
+    {
+        "cliente": "Teatro La Farola", "marcas": ["La Farola"],
+        "texto": ("Vuelve la comedia a Teatro La Farola con 6 únicas funciones, del 05/02/2027 al "
+                  "14/02/2027. Las entradas cuestan desde 14 € y los menores de 12 años entran "
+                  "gratis si van acompañados. No te quedes sin sitio: el aforo es limitado y las "
+                  "ultimas veces se agotaron las entradas. Compralas en la web."),
+        "errores": [("ultimas", "últimas"), ("Compralas", "Cómpralas")],
+    },
+    {
+        "cliente": "Muebles Nogal Vivo", "marcas": ["Nogal Vivo", "Serie Duna"],
+        "texto": ("Muebles Nogal Vivo presenta la Serie Duna, una colección de mesas y sillas de "
+                  "madera maciza con acabados naturales, pensada para comedores pequeños. La mesa "
+                  "cuesta 389 € y puedes pagarla en 10 meses sin intereses. El envio es gratuito "
+                  "en pedidos de más de 150 € y tienes 30 días para devolverla. Ven haber la "
+                  "colección a nuestra tienda."),
+        "errores": [("El envio", "El envío"), ("Ven haber", "Ven a ver")],
+    },
+]
+CASOS = TEXTOS + NUEVOS + NUEVOS_2
 
 # Pausa entre llamadas: una cuenta nueva tiene cuotas bajas y la primera
 # batería recibió un ThrottlingException (19/12).
@@ -135,6 +164,13 @@ def aparece(fragmento, texto):
 def errores_corregidos(errores, salida):
     """Un error cuenta como corregido si desaparece la forma mala y aparece la buena."""
     return [not aparece(mal, salida) and aparece(bien, salida) for mal, bien in errores]
+
+
+def grupo_de(n):
+    """Ronda a la que pertenece el texto n (los textos se numeran desde 1)."""
+    if n <= len(TEXTOS):
+        return "original"
+    return "añadido 1" if n <= len(TEXTOS + NUEVOS) else "añadido 2"
 
 
 def estimar(modelos, operaciones):
@@ -160,9 +196,10 @@ def probar(modelo, cliente, simular, operaciones):
     filas = []
     for n, caso in enumerate(CASOS, start=1):
         for operacion in operaciones:
-            peticion = textos.construir_peticion(caso["texto"], operacion, model_id=modelo)
+            peticion = textos.construir_peticion(caso["texto"], operacion, model_id=modelo,
+                                                 marcas=caso["marcas"])
             fila = {"modelo": modelo, "texto": n, "operacion": operacion,
-                    "nuevo": n > len(TEXTOS)}
+                    "grupo": grupo_de(n)}
             try:
                 salida, ent, sal, seg = llamar(cliente, peticion, simular, caso["texto"], operacion)
             except (ClientError, textos.ErrorEdicion) as error:
@@ -221,12 +258,12 @@ def resumen(modelo, filas):
                    "| Resumen del texto | Longitud | ¿Cumple R5? | Avisos |", "|---|---|---|---|"]
         for f in por_op["resumir"]:
             avisos = " ".join(a for lista in f["detalle_avisos"] for a in lista) or "ninguno"
-            lineas.append(f"| {f['texto']}{' (nuevo)' if f['nuevo'] else ''} | "
+            lineas.append(f"| {f['texto']} ({f['grupo']}) | "
                           f"{f['longitud_relativa']:.0%} | {'Sí' if f['cumple_r5'] else 'No'} | {avisos} |")
-        for nombre, casos, nuevo in (("Originales", TEXTOS, False), ("Nuevos", NUEVOS, True)):
+        for grupo, casos in (("original", TEXTOS), ("añadido 1", NUEVOS), ("añadido 2", NUEVOS_2)):
             # Una llamada fallida no cumple: divido entre los textos, no entre las respuestas.
-            cumplen = sum(f["cumple_r5"] for f in por_op["resumir"] if f["nuevo"] == nuevo)
-            lineas.append(f"\n- {nombre}: {cumplen} de {len(casos)} resúmenes cumplen R5")
+            cumplen = sum(f["cumple_r5"] for f in por_op["resumir"] if f["grupo"] == grupo)
+            lineas.append(f"\n- Grupo {grupo}: {cumplen} de {len(casos)} resúmenes cumplen R5")
     if variaciones:
         completas = sum(1 for f in variaciones if f["variaciones"] == 3)
         parecidos = [f["parecido_medio"] for f in variaciones if f["parecido_medio"] is not None]

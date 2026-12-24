@@ -130,8 +130,16 @@ def datos_a_conservar(texto):
     return datos
 
 
-def construir_peticion(texto, operacion, tono="", model_id=None):
-    """Argumentos de bedrock-runtime converse() para una operación."""
+def marcas_presentes(texto, marcas):
+    """Marcas que salen en el texto, sin repetir: las que revisar() exige conservar."""
+    return list(dict.fromkeys(m for m in marcas if m and m.lower() in texto.lower()))
+
+
+def construir_peticion(texto, operacion, tono="", model_id=None, marcas=()):
+    """Argumentos de bedrock-runtime converse() para una operación.
+
+    marcas son los nombres protegidos de la pieza y su cliente (los usa resumir).
+    """
     if operacion not in OPERACIONES:
         raise ValueError(f"Operación desconocida: {operacion}")
     texto = texto.strip()
@@ -150,11 +158,17 @@ def construir_peticion(texto, operacion, tono="", model_id=None):
         instruccion += f" Usa como máximo {limite_palabras_resumen(texto)} palabras."
         # La regla general de conservar las cifras no bastaba: con los dos modelos
         # se perdían "1 litro" y "12 tiendas" (I64). Se las doy en una lista.
-        conservar = datos_a_conservar(texto)
+        # Las marcas van por el mismo motivo: en la prueba del 24/12 perdió una.
+        conservar = marcas_presentes(texto, marcas) + datos_a_conservar(texto)
         if conservar:
-            instruccion += (" Estos datos tienen que aparecer todos, con las mismas cifras y "
-                            f"las fechas completas: {'; '.join(conservar)}. Si no cabe todo, "
-                            "quita descripción, nunca datos.")
+            instruccion += (" Estos nombres y datos tienen que aparecer todos, con las mismas "
+                            "cifras y las fechas completas: "
+                            f"{_como_dato('; '.join(conservar))}.")
+        # Los avisos no ven estas pérdidas: con la primera lista desaparecieron "sin
+        # matrícula" y el "o más" de "2 noches o más", que cambian la oferta (I64).
+        instruccion += (" Di qué se ofrece o se anuncia y no quites ni cambies sus condiciones "
+                        "(por ejemplo, \"sin permanencia\", \"desde\" o \"más de\"). Si no cabe "
+                        "todo, quita adjetivos y descripción.")
     model_id = model_id or config.modelo_texto(operacion)
     peticion = {
         "modelId": model_id,
@@ -221,7 +235,7 @@ def mensaje_error(error):
 
 def editar(texto, operacion, tono="", marcas=()):
     """Pide la edición a Claude (o la simula) y devuelve una Propuesta revisada."""
-    peticion = construir_peticion(texto, operacion, tono)
+    peticion = construir_peticion(texto, operacion, tono, marcas=marcas)
     if config.SIMULAR_BEDROCK:
         salida, entrada_tokens, salida_tokens = _simular(texto, operacion)
         model_id, segundos = costes.MODELO_SIMULADO, 0.0
@@ -314,8 +328,7 @@ def revisar(original, propuesta, operacion, marcas=()):
         if nuevos:
             avisos.append("Cifras que no estaban en el original: " + ", ".join(nuevos) + ".")
     minusculas = propuesta.lower()
-    perdidas = [m for m in marcas if m and m.lower() in original.lower()
-                and m.lower() not in minusculas]
+    perdidas = [m for m in marcas_presentes(original, marcas) if m.lower() not in minusculas]
     if faltan or perdidas:
         avisos.append(_aviso_perdidos(faltan + perdidas, operacion))
     if operacion == "resumir" and len(propuesta) > 0.6 * len(original):

@@ -207,6 +207,9 @@ def test_resumir_da_la_lista_de_datos_y_las_demas_operaciones_no():
         return textos.construir_peticion(texto, operacion)["messages"][0]["content"][0]["text"]
     assert "2,95 €; 1 litro; 01/07/2026; 31/08/2026; 15 %" in mensaje(ORIGINAL, "resumir")
     assert "tienen que aparecer" not in mensaje(ORIGINAL, "corregir")
+    con_marca = textos.construir_peticion(ORIGINAL, "resumir", marcas=["Ventolera", "Otra", "Ventolera"])
+    texto_enviado = con_marca["messages"][0]["content"][0]["text"]
+    assert "completas: Ventolera; 2,95 €" in texto_enviado and "Otra" not in texto_enviado
     assert "tienen que aparecer" not in mensaje("Un texto sin ninguna cifra.", "resumir")
 
 
