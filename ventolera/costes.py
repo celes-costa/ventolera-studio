@@ -57,8 +57,8 @@ def formato_segundos(segundos):
 
 # Modelos de texto: precio por token en USD, de la Price List API (18/12/2026).
 # El razonamiento de Claude cuenta como salida. Cuál se usa lo deciden
-# MODELO_TEXTO, MODELO_CORREGIR y REGION_TEXTO (config.py), para poder cambiarlo
-# con un secreto.
+# MODELO_TEXTO, MODELO_CORREGIR, MODELO_RESUMIR y REGION_TEXTO (config.py), para
+# poder cambiarlo con un secreto.
 # "esfuerzo" indica si el modelo acepta output_config.effort.
 MODELOS_TEXTO = {
     # Londres, sin perfil (D20). La cuenta necesita un acceso extra de AWS (I16).
@@ -75,14 +75,14 @@ MODELOS_TEXTO = {
         "salida": 0.55 / 1_000_000,
         "esfuerzo": True,
     },
-    # El que usa la app salvo para corregir (D21, D22): sin ajuste de esfuerzo.
+    # El que usa la app para expandir y variaciones (D21, D22, D39): sin ajuste de esfuerzo.
     "us.anthropic.claude-haiku-4-5-20251001-v1:0": {
         "nombre": "Claude Haiku 4.5",
         "entrada": 1.10 / 1_000_000,
         "salida": 5.50 / 1_000_000,
         "esfuerzo": False,
     },
-    # Corrige mejor (10 de 10 errores frente a 8, D22); tres veces más caro.
+    # Para corregir (10 de 10 errores frente a 8, D22) y resumir (D39); tres veces más caro.
     "us.anthropic.claude-sonnet-4-6": {
         "nombre": "Claude Sonnet 4.6",
         "entrada": 3.30 / 1_000_000,
@@ -104,6 +104,23 @@ def nombre_modelo_texto(model_id):
     if model_id == MODELO_SIMULADO:
         return "texto simulado"
     return MODELOS_TEXTO.get(model_id, {}).get("nombre", model_id)
+
+
+def modelos_usados(modelo_de, operaciones):
+    """Qué modelo hace qué: 'Claude Sonnet 4.6 para resumir y corregir; ...'.
+
+    modelo_de es una función operación -> model_id, como en rango_coste_texto.
+    """
+    grupos = {}
+    for operacion in operaciones:
+        grupos.setdefault(nombre_modelo_texto(modelo_de(operacion)), []).append(operacion)
+    if len(grupos) == 1:
+        return next(iter(grupos))
+    trozos = []
+    for nombre, ops in grupos.items():
+        lista = ops[0] if len(ops) == 1 else ", ".join(ops[:-1]) + " y " + ops[-1]
+        trozos.append(f"{nombre} para {lista}")
+    return "; ".join(trozos)
 
 
 def coste_texto(model_id, tokens_entrada, tokens_salida):

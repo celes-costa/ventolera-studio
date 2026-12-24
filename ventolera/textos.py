@@ -109,6 +109,27 @@ def limite_palabras_resumen(texto):
     return max(12, round(len(texto.split()) / 2))
 
 
+# Palabras que pueden ir detrás de una cifra sin decir qué se cuenta ("2024 con...").
+_SIN_UNIDAD = {"con", "del", "por", "para", "las", "los", "una", "uno", "sin", "que", "hasta"}
+
+
+def datos_a_conservar(texto):
+    """Cifras, horas y fechas del texto con su unidad ("1 litro"), para el prompt.
+
+    datos_clave comprueba solo el número; aquí añado la palabra de al lado porque
+    a Claude un "1" suelto no le dice qué tiene que conservar.
+    """
+    datos = []
+    for encontrado in _DATO.finditer(texto):
+        numero, unidad = encontrado["numero"], encontrado["unidad"]
+        dato = encontrado["fecha"] or encontrado["hora"] or numero
+        if numero and unidad and unidad.lower() not in _SIN_UNIDAD:
+            dato += f" {unidad}"
+        if dato not in datos:
+            datos.append(dato)
+    return datos
+
+
 def construir_peticion(texto, operacion, tono="", model_id=None):
     """Argumentos de bedrock-runtime converse() para una operación."""
     if operacion not in OPERACIONES:
@@ -127,6 +148,13 @@ def construir_peticion(texto, operacion, tono="", model_id=None):
         # "La mitad de su longitud" no bastaba: Haiku 4.5 recortaba solo un 6-28 %
         # (batería del 19/12). Un número concreto de palabras funciona mejor.
         instruccion += f" Usa como máximo {limite_palabras_resumen(texto)} palabras."
+        # La regla general de conservar las cifras no bastaba: con los dos modelos
+        # se perdían "1 litro" y "12 tiendas" (I64). Se las doy en una lista.
+        conservar = datos_a_conservar(texto)
+        if conservar:
+            instruccion += (" Estos datos tienen que aparecer todos, con las mismas cifras y "
+                            f"las fechas completas: {'; '.join(conservar)}. Si no cabe todo, "
+                            "quita descripción, nunca datos.")
     model_id = model_id or config.modelo_texto(operacion)
     peticion = {
         "modelId": model_id,
@@ -236,6 +264,10 @@ def editar(texto, operacion, tono="", marcas=()):
 
 _FECHA = r"\d{1,2}/\d{1,2}/\d{2,4}"
 _NUMERO = r"\d+(?:[.,]\d+)*"
+_DATO = re.compile(
+    rf"(?P<fecha>{_FECHA}|\d{{1,2}} de [^\W\d]+(?: de \d{{4}})?)"
+    r"|(?P<hora>\d{1,2}:\d{2})"
+    rf"|(?P<numero>[^\W\d]*{_NUMERO})(?:\s?(?P<unidad>[%€]|(?:kg|g|ml|cl|l|km|cm|m|h)\b|[^\W\d]{{3,}}))?")
 
 
 def datos_clave(texto):
