@@ -131,10 +131,11 @@ def coste_texto(model_id, tokens_entrada, tokens_salida):
     return round(tokens_entrada * precio["entrada"] + tokens_salida * precio["salida"], 6)
 
 
-# Tokens medios por operación en las baterías de R5 del 19/12 (sin razonamiento).
+# Tokens medios por operación en las baterías de R5 (sin razonamiento): resumir, de la
+# del 24/12 (I64); el resto, de las del 19/12.
 # Sirven para el coste orientativo que ve el redactor antes de pedir una edición.
 TOKENS_MEDIDOS = {
-    "resumir": (277, 55),
+    "resumir": (398, 55),
     "expandir": (267, 373),
     "corregir": (291, 81),
     "variaciones": (277, 283),

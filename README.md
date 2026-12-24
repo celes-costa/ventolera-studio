@@ -23,7 +23,7 @@ Para ver la moderación sin gastar, pide en Generar una imagen "al estilo de Pix
 | Bloque | Requisitos | Estado |
 |---|---|---|
 | 1. Generación de imágenes | R1, R2, R3 | Hecho y probado con Bedrock real |
-| 2. Edición de contenido | R4, R5, R6 | Hecho y probado con Claude real; batería de R5 con Sonnet 4.6 para corregir y Haiku 4.5 para el resto |
+| 2. Edición de contenido | R4, R5, R6 | Hecho y probado con Claude real; baterías de R5 con Sonnet 4.6 para corregir y resumir y Haiku 4.5 para el resto |
 | 3. Colaboración | R7, R8, R9 | Hecho y probado en la aplicación publicada con los cuatro roles, incluido el conflicto entre dos sesiones |
 | 4. Ética y seguridad | R10, R11, R12 | Hecho y probado en real: filtro propio, Guardrails (batería 9/10 sin falsos positivos), prueba de sesgo con mitigación y página de uso responsable. |
 | 5. Despliegue y medición | R13, R14 | Panel de costes hecho, con datos reales y cuadrado con Cost Explorer. R14: reintentos y límite diario hechos |
@@ -35,7 +35,7 @@ Navegador ──> Amplify Hosting: la web en React (carpeta web/)
     │
     └─HTTPS + token──> AWS Lambda en Oregón: la API en Python (carpeta api/)
                          ├─ Bedrock: Stability Control Structure y Style Guide para las imágenes
-                         ├─ Bedrock: Claude Sonnet 4.6 para corregir y Haiku 4.5 para el resto (D21, D22)
+                         ├─ Bedrock: Claude Sonnet 4.6 para corregir y resumir, Haiku 4.5 para el resto (D22, D39)
                          ├─ Bedrock Guardrails: moderación de lo que entra y lo que sale (D30)
                          ├─ S3 privado, cifrado SSE-KMS: las imágenes
                          └─ DynamoDB cifrado: usuarios, piezas, versiones, comentarios y eventos (auditoría y costes)
@@ -170,11 +170,11 @@ Inicio cambia según el rol y empieza por lo que espera algo de esa persona. En 
 
 En la página Textos el redactor crea un texto (queda como v1) y pide a Claude que lo resuma, lo expanda, lo corrija o proponga tres variaciones. Lo que devuelve Claude es una propuesta: se ve comparada con la versión actual, palabra a palabra, junto con avisos si se ha perdido alguna cifra, fecha o marca del original, si aparece una cifra nueva o si el resumen no acorta lo suficiente. Solo pasa al historial si el redactor la acepta. Todo ocurre en una sola tarjeta (I31): arriba, una barra "Mejorar con Claude" con un botón por operación que actúa en un clic sobre lo que hay escrito en el editor, guardado o no, y el tono de marca en un desplegable; en medio, el texto; abajo, "Cambios sin guardar", Deshacer y "Guardar cambios", que crea una versión nueva y solo se resalta cuando hay cambios. La propuesta de Claude ocupa el sitio del editor mientras se decide, y "Descartar" devuelve el texto tal como estaba. El historial permite comparar dos versiones cualesquiera y revertir, que crea una versión nueva con el texto antiguo sin borrar nada (D19).
 
-Los textos los edita Claude con el perfil `us.` desde Oregón: Sonnet 4.6 para corregir y Haiku 4.5 para resumir, expandir y variaciones (D21, D22). Íbamos a usar Haiku 5.5 en Londres (D20), pero la cuenta, que es nueva, necesita un acceso adicional que solo concede AWS (I16); volver a él es cambiar `MODELO_TEXTO` y `REGION_TEXTO`, y la política ya lo permite. El texto del usuario va entre etiquetas `<texto>` y se trata como dato, no como orden. Haiku 4.5 y Sonnet 4.6 se usan sin razonamiento, así que lo que cambia entre operaciones es el prompt; resumir pide un número máximo de palabras (I17). La pantalla dice qué modelo hace cada operación y el coste orientativo (entre 0,0006 y 0,0024 USD por edición, con los tokens medios de la batería), y cada edición guarda sus tokens y su coste reales.
+Los textos los edita Claude con el perfil `us.` desde Oregón: Sonnet 4.6 para corregir y resumir y Haiku 4.5 para expandir y variaciones (D21, D22, D39). Íbamos a usar Haiku 5.5 en Londres (D20), pero la cuenta, que es nueva, necesita un acceso adicional que solo concede AWS (I16); volver a él es cambiar `MODELO_TEXTO` y `REGION_TEXTO`, y la política ya lo permite. El texto del usuario va entre etiquetas `<texto>` y se trata como dato, no como orden. Haiku 4.5 y Sonnet 4.6 se usan sin razonamiento, así que lo que cambia entre operaciones es el prompt; resumir pide un número máximo de palabras (I17) y lleva la lista de marcas, cifras y fechas que debe conservar (I64). La pantalla dice qué modelo hace cada operación y el coste orientativo (entre 0,0019 y 0,0023 USD por edición, con los tokens medios de la batería), y cada edición guarda sus tokens y su coste reales.
 
 ### Batería de pruebas de textos (R5)
 
-`scripts/bateria_textos.py` pasa cinco textos de clientes ficticios, con dos errores sembrados cada uno, por las cuatro operaciones y usa los mismos avisos que ve el redactor. Resultados del 19/12 (I17, I18):
+`scripts/bateria_textos.py` pasa textos de clientes ficticios, con dos errores sembrados cada uno, por las cuatro operaciones y usa los mismos avisos que ve el redactor. Resultados del 19/12 con los cinco textos originales (I17, I18):
 
 | | Claude Haiku 4.5 | Claude Sonnet 4.6 |
 |---|---|---|
@@ -185,7 +185,21 @@ Los textos los edita Claude con el perfil `us.` desde Oregón: Sonnet 4.6 para c
 | Coste medio por edición (USD) | 0,0014 | 0,0042 |
 | Segundos (mediana) al expandir | 2,7 | 5,5 |
 
-Con la combinación elegida (Sonnet solo para corregir) una edición cuesta de media unos 0,0018 USD si las cuatro operaciones se usan por igual. Es una estimación a partir de los costes medidos.
+**Resumir, 24/12 (I64).** Para cumplir R5, un resumen tiene que acortar al menos un 40 % sin perder ninguna cifra, fecha ni marca. El 19/12 no pasaba siempre, así que resumir va ahora con Sonnet 4.6 y con la lista de lo que debe conservar. Lo probamos en dos rondas, con tres textos nuevos en cada una:
+
+| | Primera ronda | Segunda ronda |
+|---|---|---|
+| Qué cambia en el prompt | Lista de cifras y fechas | Además, las marcas y la orden de no cambiar las condiciones |
+| Textos originales que cumplen | 4 de 5 (uno pierde la marca) | 5 de 5 |
+| Textos nuevos que cumplen | 3 de 3 | 6 de 6 (los 3 de la primera ronda y 3 más) |
+| Longitud frente al original | 27-51 % | 28-57 % |
+| Coste medio por resumen (USD) | 0,0020 | 0,0022 |
+
+Con la segunda ronda **se cumple el criterio de R5** ([informe](evidencias/R5_bateria4_sonnet46.json); el de la primera, [aquí](evidencias/R5_bateria3_sonnet46.json)). Es una sola pasada por texto y Claude no responde siempre igual, así que la app sigue revisando cada resumen y avisa si falta algo.
+
+**Lo que el criterio no ve.** Al leer los 11 resúmenes de la segunda ronda, 5 pierden o cambian un matiz de la oferta aunque conserven todas las cifras: el taller pierde "sin cita previa"; el teatro, que los menores entran gratis "si van acompañados"; la librería, que el envío gratis es para compras en la web; la bodega, que 18 € es el precio de lanzamiento; y la tienda de muebles pasa de "la mesa cuesta 389 €" a "desde 389 €". Pedirlo en el prompt ayuda, pero no lo asegura. Por eso el resumen es una propuesta que la persona compara con el original antes de aceptarla, y después pasa por el aprobador.
+
+Con la combinación elegida (Sonnet para corregir y resumir) una edición cuesta de media unos 0,0022 USD si las cuatro operaciones se usan por igual. Es una estimación a partir de los costes medidos.
 
 ## Revisión y aprobación (bloque 3)
 
@@ -261,7 +275,7 @@ La página Costes, para el administrador y el aprobador, resume el gasto de cada
 | Guardrails (Bedrock) | Dos baterías de moderación | 0,01 | 0,01 |
 | **Total** | | **3,15** | **3,15** |
 
-Las 3 imágenes de la mañana del 22/12 no están en la tabla: AWS tarda hasta 24 horas en actualizar los datos y la cuenta sale exacta sin ellas. Lambda, S3, DynamoDB y el resto de servicios salen a 0,00 USD con este uso.
+Las 3 imágenes de la mañana del 22/12 no están en la tabla: AWS tarda hasta 24 horas en actualizar los datos y la cuenta sale exacta sin ellas. Tampoco están las dos rondas de resúmenes del 24/12 (unos 0,04 USD). Lambda, S3, DynamoDB y el resto de servicios salen a 0,00 USD con este uso.
 
 ## Roles y permisos (R8)
 
@@ -287,7 +301,7 @@ Las 3 imágenes de la mañana del 22/12 no están en la tabla: AWS tarda hasta 2
 | R2 | `ventolera/estilos.py`, `web/src/paginas/Generar.jsx` | `tests/test_imagenes.py`; [la misma descripción y semilla en realista, anime y óleo](evidencias/R2_tres_estilos_misma_semilla.jpg) (22/12) | Hecho |
 | R3 | `web/src/paginas/Galeria.jsx`, `datos.url_firmada` | [Galería en la versión de Streamlit](evidencias/R3_galeria_demo.png); [enlace caducado a los 15 minutos](evidencias/R3_enlace_caducado_real.png) (22/12) | Hecho |
 | R4 | `web/src/paginas/Textos.jsx`, `ventolera/textos.py` (resumir, expandir, corregir, variaciones) | `tests/test_textos.py`; [propuesta de corrección](evidencias/R4_propuesta_corregir_simulado.png) y [variaciones](evidencias/R4_variaciones_simulado.png) en modo simulado; [corrección con Claude Haiku 4.5 real](evidencias/R4_corregir_haiku45_real.png) y [con Claude Sonnet 4.6](evidencias/R4_corregir_sonnet46_real.png) | Hecho: las cuatro operaciones probadas con Claude real en la batería de R5 |
-| R5 | `textos.revisar` (cifras, fechas, marcas, longitud) y prompts por operación | `tests/test_textos.py`; batería `scripts/bateria_textos.py` con informes en `evidencias/R5_bateria*.json`: 10 de 10 errores corregidos con Sonnet 4.6, sin cifras perdidas al corregir (I17, I18) | Hecho |
+| R5 | `textos.revisar` (cifras, fechas, marcas, longitud) y prompts por operación | `tests/test_textos.py`; batería `scripts/bateria_textos.py` con informes en `evidencias/R5_bateria*.json`: 10 de 10 errores corregidos con Sonnet 4.6, sin cifras perdidas al corregir (I17, I18); 11 de 11 resúmenes cumplen en la segunda ronda del 24/12, 7 de 8 en la primera (I64) | Hecho, con una limitación: las condiciones de la oferta escritas con palabras no se comprueban solas |
 | R6 | `textos.nueva_version`, `textos.revertir`, `datos.guardar_version` | `test_r6_tres_ediciones_comparar_y_revertir`; [historial en la aplicación publicada](evidencias/R6_historial_real.png) | Hecho |
 | R7 | Transacción condicional al guardar versiones y condición de estado y versión al cambiar el estado (`datos.guardar_version`, `datos.cambiar_estado`) | [Conflicto real entre dos sesiones](evidencias/R7_conflicto_real.png); en modo simulado, [al aprobar una pieza retirada](evidencias/R7_conflicto_al_aprobar_simulado.png) (I19) | Hecho |
 | R9 | `ventolera/revision.py`, `web/src/componentes/Revision.jsx`, `web/src/paginas/Tablero.jsx`, `datos.cambiar_estado`, `datos.comentar` | `tests/test_revision.py`, `tests/test_api.py`; en la aplicación publicada: [texto corregido y reenviado](evidencias/R9_reenvio_real.png) y [tablero](evidencias/R9_tablero_real.png); en modo simulado, [pedir cambios sin comentario](evidencias/R9_pedir_cambios_exige_comentario_simulado.png) | Hecho |
