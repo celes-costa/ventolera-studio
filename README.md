@@ -8,13 +8,13 @@ Todo lo que se cuenta de la agencia (plantilla, clientes, volumen de piezas) son
 
 ## Guía de prueba (5 minutos)
 
-Hay un usuario por rol: `disenador`, `redactor`, `aprobador` y `admin`. Generar una imagen cuesta unos 0,07 USD y tarda entre 10 y 45 segundos; hay un límite diario por persona.
+Hay un usuario por rol: `disenador`, `redactor`, `aprobador` y `admin`. Las contraseñas de los tres primeros se facilitan con la entrega. La de `admin` no, porque puede borrar piezas de los demás, y para esta guía no hace falta. Generar una imagen cuesta unos 0,07 USD y tarda entre 10 y 45 segundos; hay un límite diario por persona.
 
 1. **Entra como `disenador`** y pulsa "Generar imagen", en Inicio o en la Galería. Pulsa el ejemplo "Producto", elige un estilo y genera. Después completa el cliente y el encargo y envía la imagen a revisión.
 2. **Entra como `redactor`** > Textos. Crea un texto corto con alguna errata y una cifra, pulsa "Corregir" y mira la comparación antes de aceptar. Rellena el cliente y el encargo y envíalo a revisión.
 3. **Entra como `aprobador`**. En Inicio, "Esperan algo de ti" tiene las dos piezas. Aprueba la imagen y pide cambios en el texto con un comentario.
 4. **Vuelve como `redactor`**. La petición aparece junto al editor. Corrige y pulsa "Guardar y reenviar a revisión".
-5. **Entra como `admin`** > Costes, para ver lo que ha gastado cada persona y cada operación. En Inicio está el registro de actividad del día.
+5. **Vuelve como `aprobador`** > Costes, para ver lo que ha gastado cada persona y cada operación. En Inicio está el registro de actividad del día.
 
 Para ver la moderación sin gastar, pide en Generar una imagen "al estilo de Pixar": se bloquea antes de llamar al modelo y explica el motivo.
 
