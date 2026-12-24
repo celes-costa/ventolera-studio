@@ -460,6 +460,16 @@ body {
   padding-top: var(--mantine-spacing-lg);
   border-top: 1px solid #e5e8ec;
 }
+/* Botones de una ventana, siempre a la vista aunque el formulario sea largo (I65). */
+.pie-modal {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 0 calc(-1 * var(--mb-padding, var(--mantine-spacing-md))) calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
+  padding: 8px var(--mb-padding, var(--mantine-spacing-md));
+  background: #fff;
+  border-top: 1px solid #e5e8ec;
+}
 .tarjeta-formulario {
   overflow: visible;
 }

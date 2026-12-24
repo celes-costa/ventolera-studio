@@ -1,13 +1,15 @@
 """Batería de pruebas de edición de textos (R5 y comparativa de AI First).
 
-Pasa cinco textos de marketing de clientes ficticios por las cuatro operaciones
+Pasa once textos de marketing de clientes ficticios (los cinco originales y los
+añadidos en I64, que se informan aparte) por las cuatro operaciones
 (resumir, expandir, corregir y variaciones) con el mismo prompt que usa la app
 (ventolera/textos.py) y mide, para cada modelo:
 
   - Corregir: cuántos de los 10 errores sembrados arregla.
   - Las cuatro operaciones: si conserva cifras, fechas y marcas (los mismos
     avisos que ve el redactor en la app).
-  - Resumir: si de verdad acorta (como mucho el 60 % del original).
+  - Resumir: si cumple R5 en cada texto, es decir, si acorta al menos un 40 % (en
+    caracteres) sin perder ninguna cifra, fecha ni marca.
   - Variaciones: si llegan las tres y si se parecen poco entre sí.
   - Tokens, coste y segundos de cada llamada.
 
@@ -15,11 +17,12 @@ Uso en AWS CloudShell, con el usuario administrador (la app no tiene permisos
 de AWS Marketplace y la primera llamada a un modelo puede necesitarlos):
 
     git clone https://github.com/celes-costa/ventolera-studio.git
-    cd ventolera-studio && git checkout claude/project-thread-3pxz53
+    cd ventolera-studio
     python3 scripts/bateria_textos.py              # solo el modelo de la app
     python3 scripts/bateria_textos.py --comparar   # y además Claude Sonnet 4.6
     python3 scripts/bateria_textos.py --operaciones resumir,corregir   # solo algunas
     python3 scripts/bateria_textos.py --solo-sonnet                     # solo Sonnet 4.6
+    python3 scripts/bateria_textos.py --solo-sonnet --operaciones resumir   # la prueba de I64
 
 Antes de llamar a Bedrock enseña el coste estimado y pide confirmación (--si la omite).
 Con --simular no llama a nada (sirve para probar el script).
@@ -86,6 +89,64 @@ TEXTOS = [
     },
 ]
 
+# Textos añadidos después de cambiar el prompt de resumir (I64). Se informan aparte
+# para ver si la mejora vale también con textos que no se usaron para diseñarla.
+NUEVOS = [
+    {
+        "cliente": "Hotel Cala Serena", "marcas": ["Cala Serena"],
+        "texto": ("Reserva tu escapada de primavera en Hotel Cala Serena antes del 15/03/2027 y "
+                  "llevate un 20 % de descuento en estancias de 2 noches o mas. El desayuno está "
+                  "incluido y puedes cancelar gratis hasta 48 horas antes de la llegada."),
+        "errores": [("llevate", "llévate"), ("o mas", "o más")],
+    },
+    {
+        "cliente": "Academia Puente Norte", "marcas": ["Puente Norte"],
+        "texto": ("Ya está abierta la matrícula en Academia Puente Norte para preparar el examen "
+                  "de inglés B2. Son 60 horas de clase en grupos de 8 personas, de 18:30 a 20:00, "
+                  "y el curso empieza el 1 de febrero de 2027. Cuesta 245 € e incluye el "
+                  "material. Apuntate en la web o ven ha conocernos."),
+        "errores": [("Apuntate", "Apúntate"), ("ven ha conocernos", "ven a conocernos")],
+    },
+    {
+        "cliente": "Café Monte Umbría", "marcas": ["Monte Umbría"],
+        "texto": ("Café Monte Umbría estrena un tueste natural 100 % arábica, con notas de cacao "
+                  "y avellana, pensado para los que disfrutan del cafe sin prisas. El paquete de "
+                  "250 g cuesta 6,75 € y ya está en más de 1.200 puntos de venta. Pruebalo este "
+                  "otoño y cuéntanos que te parece."),
+        "errores": [("del cafe", "del café"), ("Pruebalo", "Pruébalo")],
+    },
+]
+# Añadidos después de ver la primera ronda (7 de 8), por el mismo motivo: los tres
+# anteriores ya se conocían al hacer el segundo ajuste del prompt.
+NUEVOS_2 = [
+    {
+        "cliente": "Taller Rueda Clara", "marcas": ["Rueda Clara"],
+        "texto": ("En Taller Rueda Clara ponemos a punto tu bicicleta antes de la primavera. La "
+                  "revision completa cuesta 35 €, sin cita previa, y si gastas más de 60 € en "
+                  "repuestos la mano de obra te sale gratis. Solo hasta el 20/03/2027, de lunes "
+                  "a viernes. Traela y te la devolvemos en 24 horas."),
+        "errores": [("revision", "revisión"), ("Traela", "Tráela")],
+    },
+    {
+        "cliente": "Teatro La Farola", "marcas": ["La Farola"],
+        "texto": ("Vuelve la comedia a Teatro La Farola con 6 únicas funciones, del 05/02/2027 al "
+                  "14/02/2027. Las entradas cuestan desde 14 € y los menores de 12 años entran "
+                  "gratis si van acompañados. No te quedes sin sitio: el aforo es limitado y las "
+                  "ultimas veces se agotaron las entradas. Compralas en la web."),
+        "errores": [("ultimas", "últimas"), ("Compralas", "Cómpralas")],
+    },
+    {
+        "cliente": "Muebles Nogal Vivo", "marcas": ["Nogal Vivo", "Serie Duna"],
+        "texto": ("Muebles Nogal Vivo presenta la Serie Duna, una colección de mesas y sillas de "
+                  "madera maciza con acabados naturales, pensada para comedores pequeños. La mesa "
+                  "cuesta 389 € y puedes pagarla en 10 meses sin intereses. El envio es gratuito "
+                  "en pedidos de más de 150 € y tienes 30 días para devolverla. Ven haber la "
+                  "colección a nuestra tienda."),
+        "errores": [("El envio", "El envío"), ("Ven haber", "Ven a ver")],
+    },
+]
+CASOS = TEXTOS + NUEVOS + NUEVOS_2
+
 # Pausa entre llamadas: una cuenta nueva tiene cuotas bajas y la primera
 # batería recibió un ThrottlingException (19/12).
 PAUSA_SEGUNDOS = 2
@@ -105,11 +166,18 @@ def errores_corregidos(errores, salida):
     return [not aparece(mal, salida) and aparece(bien, salida) for mal, bien in errores]
 
 
+def grupo_de(n):
+    """Ronda a la que pertenece el texto n (los textos se numeran desde 1)."""
+    if n <= len(TEXTOS):
+        return "original"
+    return "añadido 1" if n <= len(TEXTOS + NUEVOS) else "añadido 2"
+
+
 def estimar(modelos, operaciones):
     total = 0.0
     for modelo in modelos:
         for entrada, salida in (TOKENS_ESTIMADOS[op] for op in operaciones):
-            total += costes.coste_texto(modelo, entrada, salida) * len(TEXTOS)
+            total += costes.coste_texto(modelo, entrada, salida) * len(CASOS)
     return total
 
 
@@ -126,10 +194,12 @@ def llamar(cliente, peticion, simular, texto, operacion):
 
 def probar(modelo, cliente, simular, operaciones):
     filas = []
-    for n, caso in enumerate(TEXTOS, start=1):
+    for n, caso in enumerate(CASOS, start=1):
         for operacion in operaciones:
-            peticion = textos.construir_peticion(caso["texto"], operacion, model_id=modelo)
-            fila = {"modelo": modelo, "texto": n, "operacion": operacion}
+            peticion = textos.construir_peticion(caso["texto"], operacion, model_id=modelo,
+                                                 marcas=caso["marcas"])
+            fila = {"modelo": modelo, "texto": n, "operacion": operacion,
+                    "grupo": grupo_de(n)}
             try:
                 salida, ent, sal, seg = llamar(cliente, peticion, simular, caso["texto"], operacion)
             except (ClientError, textos.ErrorEdicion) as error:
@@ -148,6 +218,8 @@ def probar(modelo, cliente, simular, operaciones):
                 fila["errores_corregidos"] = sum(errores_corregidos(caso["errores"], salida))
             if operacion == "resumir":
                 fila["longitud_relativa"] = round(len(salida) / len(caso["texto"]), 2)
+                # revisar() avisa si falta un dato o una marca o si no acorta un 40 %.
+                fila["cumple_r5"] = fila["avisos"] == 0
             if operacion == "variaciones":
                 fila["variaciones"] = len(partes)
                 pares = [textos.similitud(a, b) for a, b in combinations(partes, 2)]
@@ -162,7 +234,7 @@ def resumen(modelo, filas):
     buenas = [f for f in filas if f["ok"]]
     por_op = {op: [f for f in buenas if f["operacion"] == op] for op in textos.OPERACIONES}
     corregidos = sum(f.get("errores_corregidos", 0) for f in por_op["corregir"])
-    sembrados = sum(len(c["errores"]) for c in TEXTOS)
+    sembrados = sum(len(c["errores"]) for c in CASOS)
     coste = sum(f["coste_usd"] for f in buenas)
     lineas = [f"### {costes.nombre_modelo_texto(modelo)}", "",
               f"- Llamadas correctas: {len(buenas)} de {len(filas)}",
@@ -182,7 +254,16 @@ def resumen(modelo, filas):
     resumir = [f["longitud_relativa"] for f in por_op["resumir"]]
     variaciones = por_op["variaciones"]
     if resumir:
-        lineas += ["", f"- Resumir: longitud media {sum(resumir) / len(resumir):.0%} del original"]
+        lineas += ["", f"- Resumir: longitud media {sum(resumir) / len(resumir):.0%} del original", "",
+                   "| Resumen del texto | Longitud | ¿Cumple R5? | Avisos |", "|---|---|---|---|"]
+        for f in por_op["resumir"]:
+            avisos = " ".join(a for lista in f["detalle_avisos"] for a in lista) or "ninguno"
+            lineas.append(f"| {f['texto']} ({f['grupo']}) | "
+                          f"{f['longitud_relativa']:.0%} | {'Sí' if f['cumple_r5'] else 'No'} | {avisos} |")
+        for grupo, casos in (("original", TEXTOS), ("añadido 1", NUEVOS), ("añadido 2", NUEVOS_2)):
+            # Una llamada fallida no cumple: divido entre los textos, no entre las respuestas.
+            cumplen = sum(f["cumple_r5"] for f in por_op["resumir"] if f["grupo"] == grupo)
+            lineas.append(f"\n- Grupo {grupo}: {cumplen} de {len(casos)} resúmenes cumplen R5")
     if variaciones:
         completas = sum(1 for f in variaciones if f["variaciones"] == 3)
         parecidos = [f["parecido_medio"] for f in variaciones if f["parecido_medio"] is not None]
@@ -210,7 +291,7 @@ def main():
         modelos = [SONNET]
     else:
         modelos = [config.MODELO_TEXTO] + ([SONNET] if opciones.comparar else [])
-    llamadas = len(TEXTOS) * len(operaciones) * len(modelos)
+    llamadas = len(CASOS) * len(operaciones) * len(modelos)
     print(f"Modelos: {', '.join(costes.nombre_modelo_texto(m) for m in modelos)}")
     print(f"Operaciones: {', '.join(operaciones)}")
     print(f"Llamadas: {llamadas}. Coste estimado: unos {estimar(modelos, operaciones):.2f} USD")

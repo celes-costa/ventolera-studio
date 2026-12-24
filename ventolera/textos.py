@@ -109,8 +109,37 @@ def limite_palabras_resumen(texto):
     return max(12, round(len(texto.split()) / 2))
 
 
-def construir_peticion(texto, operacion, tono="", model_id=None):
-    """Argumentos de bedrock-runtime converse() para una operación."""
+# Palabras que pueden ir detrás de una cifra sin decir qué se cuenta ("2024 con...").
+_SIN_UNIDAD = {"con", "del", "por", "para", "las", "los", "una", "uno", "sin", "que", "hasta"}
+
+
+def datos_a_conservar(texto):
+    """Cifras, horas y fechas del texto con su unidad ("1 litro"), para el prompt.
+
+    datos_clave comprueba solo el número; aquí añado la palabra de al lado porque
+    a Claude un "1" suelto no le dice qué tiene que conservar.
+    """
+    datos = []
+    for encontrado in _DATO.finditer(texto):
+        numero, unidad = encontrado["numero"], encontrado["unidad"]
+        dato = encontrado["fecha"] or encontrado["hora"] or numero
+        if numero and unidad and unidad.lower() not in _SIN_UNIDAD:
+            dato += f" {unidad}"
+        if dato not in datos:
+            datos.append(dato)
+    return datos
+
+
+def marcas_presentes(texto, marcas):
+    """Marcas que salen en el texto, sin repetir: las que revisar() exige conservar."""
+    return list(dict.fromkeys(m for m in marcas if m and m.lower() in texto.lower()))
+
+
+def construir_peticion(texto, operacion, tono="", model_id=None, marcas=()):
+    """Argumentos de bedrock-runtime converse() para una operación.
+
+    marcas son los nombres protegidos de la pieza y su cliente (los usa resumir).
+    """
     if operacion not in OPERACIONES:
         raise ValueError(f"Operación desconocida: {operacion}")
     texto = texto.strip()
@@ -127,6 +156,19 @@ def construir_peticion(texto, operacion, tono="", model_id=None):
         # "La mitad de su longitud" no bastaba: Haiku 4.5 recortaba solo un 6-28 %
         # (batería del 19/12). Un número concreto de palabras funciona mejor.
         instruccion += f" Usa como máximo {limite_palabras_resumen(texto)} palabras."
+        # La regla general de conservar las cifras no bastaba: con los dos modelos
+        # se perdían "1 litro" y "12 tiendas" (I64). Se las doy en una lista.
+        # Las marcas van por el mismo motivo: en la prueba del 24/12 perdió una.
+        conservar = marcas_presentes(texto, marcas) + datos_a_conservar(texto)
+        if conservar:
+            instruccion += (" Estos nombres y datos tienen que aparecer todos, con las mismas "
+                            "cifras y las fechas completas: "
+                            f"{_como_dato('; '.join(conservar))}.")
+        # Los avisos no ven estas pérdidas: con la primera lista desaparecieron "sin
+        # matrícula" y el "o más" de "2 noches o más", que cambian la oferta (I64).
+        instruccion += (" Di qué se ofrece o se anuncia y no quites ni cambies sus condiciones "
+                        "(por ejemplo, \"sin permanencia\", \"desde\" o \"más de\"). Si no cabe "
+                        "todo, quita adjetivos y descripción.")
     model_id = model_id or config.modelo_texto(operacion)
     peticion = {
         "modelId": model_id,
@@ -193,7 +235,7 @@ def mensaje_error(error):
 
 def editar(texto, operacion, tono="", marcas=()):
     """Pide la edición a Claude (o la simula) y devuelve una Propuesta revisada."""
-    peticion = construir_peticion(texto, operacion, tono)
+    peticion = construir_peticion(texto, operacion, tono, marcas=marcas)
     if config.SIMULAR_BEDROCK:
         salida, entrada_tokens, salida_tokens = _simular(texto, operacion)
         model_id, segundos = costes.MODELO_SIMULADO, 0.0
@@ -236,6 +278,10 @@ def editar(texto, operacion, tono="", marcas=()):
 
 _FECHA = r"\d{1,2}/\d{1,2}/\d{2,4}"
 _NUMERO = r"\d+(?:[.,]\d+)*"
+_DATO = re.compile(
+    rf"(?P<fecha>{_FECHA}|\d{{1,2}} de [^\W\d]+(?: de \d{{4}})?)"
+    r"|(?P<hora>\d{1,2}:\d{2})"
+    rf"|(?P<numero>[^\W\d]*{_NUMERO})(?:\s?(?P<unidad>[%€]|(?:kg|g|ml|cl|l|km|cm|m|h)\b|[^\W\d]{{3,}}))?")
 
 
 def datos_clave(texto):
@@ -282,8 +328,7 @@ def revisar(original, propuesta, operacion, marcas=()):
         if nuevos:
             avisos.append("Cifras que no estaban en el original: " + ", ".join(nuevos) + ".")
     minusculas = propuesta.lower()
-    perdidas = [m for m in marcas if m and m.lower() in original.lower()
-                and m.lower() not in minusculas]
+    perdidas = [m for m in marcas_presentes(original, marcas) if m.lower() not in minusculas]
     if faltan or perdidas:
         avisos.append(_aviso_perdidos(faltan + perdidas, operacion))
     if operacion == "resumir" and len(propuesta) > 0.6 * len(original):

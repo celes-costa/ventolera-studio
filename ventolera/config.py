@@ -46,11 +46,15 @@ REGION_TEXTO = os.getenv("REGION_TEXTO", "us-west-2")
 # sembrados frente a 8 de Haiku 4.5, por unos 0,0023 USD (D22). Tiene que poder
 # llamarse desde REGION_TEXTO.
 MODELO_CORREGIR = os.getenv("MODELO_CORREGIR", "us.anthropic.claude-sonnet-4-6")
+# Resumir también (D39): Haiku se quedaba en un 35 % en uno de los cinco textos y
+# R5 pide acortar al menos un 40 %.
+MODELO_RESUMIR = os.getenv("MODELO_RESUMIR", "us.anthropic.claude-sonnet-4-6")
 
 
 def modelo_texto(operacion):
     """Modelo de Claude que hace cada operación de texto."""
-    return MODELO_CORREGIR if operacion == "corregir" else MODELO_TEXTO
+    propios = {"corregir": MODELO_CORREGIR, "resumir": MODELO_RESUMIR}
+    return propios.get(operacion, MODELO_TEXTO)
 
 # Las URL de descarga de S3 caducan a los 15 minutos (R3).
 CADUCIDAD_URL_SEGUNDOS = 15 * 60

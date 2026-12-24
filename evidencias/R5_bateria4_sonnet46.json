@@ -1,0 +1,211 @@
+{
+  "fecha": "2026-12-24T08:40:19",
+  "region": "us-west-2",
+  "simulado": false,
+  "modelos": [
+    "us.anthropic.claude-sonnet-4-6"
+  ],
+  "operaciones": [
+    "resumir"
+  ],
+  "resultados": [
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 1,
+      "operacion": "resumir",
+      "grupo": "original",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 419,
+      "tokens_salida": 55,
+      "coste_usd": 0.00229,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Horchata Ventolera, 1 litro por 2,95 €. Disponible del 01/07/2026 al 31/08/2026 en las 12 tiendas.",
+      "longitud_relativa": 0.38,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 2,
+      "operacion": "resumir",
+      "grupo": "original",
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 372,
+      "tokens_salida": 51,
+      "coste_usd": 0.002069,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Brisa Fit: 29,90 €/mes los 3 primeros meses sin matrícula. Oferta hasta 15/01/2027. ¡Apúntate!",
+      "longitud_relativa": 0.5,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 3,
+      "operacion": "resumir",
+      "grupo": "original",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 363,
+      "tokens_salida": 35,
+      "coste_usd": 0.001775,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Librería Alborada presenta novela el sábado a las 18:00. Envío gratis desde 20 €.",
+      "longitud_relativa": 0.39,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 4,
+      "operacion": "resumir",
+      "grupo": "original",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 379,
+      "tokens_salida": 38,
+      "coste_usd": 0.001878,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Viña Arrel 2024, 14,5 % vol., 18 € la botella. ¡Descúbrelo!",
+      "longitud_relativa": 0.28,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 5,
+      "operacion": "resumir",
+      "grupo": "original",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 374,
+      "tokens_salida": 47,
+      "coste_usd": 0.00201,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Primera revisión en Sonrisa Mar: 39 € (limpieza y radiografía). Válido hasta 30/06/2027. ¡Pide cita!",
+      "longitud_relativa": 0.46,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 6,
+      "operacion": "resumir",
+      "grupo": "añadido 1",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 389,
+      "tokens_salida": 51,
+      "coste_usd": 0.002125,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Reserva en Cala Serena antes del 15/03/2027: 20 % dto. en 2 noches o más. Cancelación gratis hasta 48 horas antes.",
+      "longitud_relativa": 0.51,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 7,
+      "operacion": "resumir",
+      "grupo": "añadido 1",
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 422,
+      "tokens_salida": 69,
+      "coste_usd": 0.002531,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Academia Puente Norte abre matrícula: curso B2 de inglés, 60 horas, grupos de 8 personas, 18:30–20:00, desde 1 de febrero de 2027, 245 €. Apúntate en la web.",
+      "longitud_relativa": 0.57,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 8,
+      "operacion": "resumir",
+      "grupo": "añadido 1",
+      "ok": true,
+      "segundos": 1.0,
+      "tokens_entrada": 405,
+      "tokens_salida": 59,
+      "coste_usd": 0.00231,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Café Monte Umbría lanza tueste natural 100 % arábica: 250 g por 6,75 € en más de 1.200 puntos de venta. ¡Pruébalo este otoño!",
+      "longitud_relativa": 0.47,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 9,
+      "operacion": "resumir",
+      "grupo": "añadido 2",
+      "ok": true,
+      "segundos": 1.5,
+      "tokens_entrada": 406,
+      "tokens_salida": 66,
+      "coste_usd": 0.002429,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Rueda Clara: revisión completa 35 €. Más de 60 € en repuestos, mano de obra gratis. Oferta hasta 20/03/2027. Entrega en 24 horas. ¡Tráela!",
+      "longitud_relativa": 0.5,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 10,
+      "operacion": "resumir",
+      "grupo": "añadido 2",
+      "ok": true,
+      "segundos": 0.9,
+      "tokens_entrada": 421,
+      "tokens_salida": 66,
+      "coste_usd": 0.002478,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Teatro La Farola: 6 únicas funciones del 05/02/2027 al 14/02/2027. Entradas desde 14 €; menores de 12 años gratis. Aforo limitado. Compra en la web.",
+      "longitud_relativa": 0.51,
+      "cumple_r5": true
+    },
+    {
+      "modelo": "us.anthropic.claude-sonnet-4-6",
+      "texto": 11,
+      "operacion": "resumir",
+      "grupo": "añadido 2",
+      "ok": true,
+      "segundos": 1.1,
+      "tokens_entrada": 424,
+      "tokens_salida": 64,
+      "coste_usd": 0.002455,
+      "avisos": 0,
+      "detalle_avisos": [
+        []
+      ],
+      "salida": "Nogal Vivo presenta Serie Duna desde 389 €, en 10 meses sin intereses. Envío gratis en pedidos de más de 150 €. Devolución en 30 días. ¡Visítanos!",
+      "longitud_relativa": 0.43,
+      "cumple_r5": true
+    }
+  ]
+}

@@ -52,19 +52,20 @@ function NuevoTexto({ abierto, alCerrar }) {
 
   return (
     <Modal opened={abierto} onClose={alCerrar} title="Nuevo texto" size="lg">
-      <Stack gap="lg">
+      <Stack gap="md">
+        {/* Campos bajos al abrir (crecen al escribir) para que quepa sin scroll (I65). */}
         {/* Primero para quién es y qué pidió, como en Generar imagen (I61). */}
         <Bloque titulo="1. Cliente y encargo" ayuda="El encargo hace falta para enviarlo a revisión, pero puedes escribirlo después.">
-          <Stack gap="sm">
+          <Stack gap={10}>
             <CampoCliente required value={campos.cliente} onChange={poner("cliente")} data-autofocus />
             <UltimoEncargo tipo="texto" cliente={campos.cliente} encargo={campos.encargo} alUsar={poner("encargo")} />
             <Textarea label="Qué pidió el cliente" description={config.revision.ayuda_encargo} autosize minRows={2} maxLength={config.revision.max_encargo} value={campos.encargo} onChange={poner("encargo")} />
           </Stack>
         </Bloque>
         <Bloque titulo="2. Título y texto">
-          <Stack gap="sm">
+          <Stack gap={10}>
             <TextInput label="Título" placeholder="Por ejemplo: Post de lanzamiento" maxLength={80} required value={campos.titulo} onChange={poner("titulo")} />
-            <Textarea label="Texto" placeholder="Pega o escribe el borrador" autosize minRows={5} maxRows={14} maxLength={config.texto.max_caracteres} required value={campos.texto} onChange={poner("texto")} />
+            <Textarea label="Texto" placeholder="Pega o escribe el borrador" autosize minRows={3} maxRows={14} maxLength={config.texto.max_caracteres} required value={campos.texto} onChange={poner("texto")} />
             <TagsInput
               label="Marcas y nombres que no se pueden perder"
               description="Si una propuesta de Claude los quita, te aviso. El cliente ya se comprueba solo."
@@ -78,7 +79,7 @@ function NuevoTexto({ abierto, alCerrar }) {
           </Stack>
         </Bloque>
         {error && <Alert color="red">{error}</Alert>}
-        <Group justify="flex-end">
+        <Group justify="flex-end" className="pie-modal">
           <Button variant="subtle" onClick={alCerrar}>Cancelar</Button>
           <Button leftSection={<FilePlus2 size={16} />} disabled={!completo} loading={creando} onMouseDown={(e) => e.preventDefault()} onClick={crear}>Crear texto</Button>
         </Group>
@@ -445,9 +446,6 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     );
   }
 
-  const modelos = config.texto.modelo_corregir && config.texto.modelo_corregir !== config.texto.modelo
-    ? `${config.texto.modelo}; para corregir, ${config.texto.modelo_corregir}`
-    : config.texto.modelo;
   const coste = config.texto.coste_min != null ? `entre ${formatoUsd(config.texto.coste_min)} y ${formatoUsd(config.texto.coste_max)}` : "unos céntimos";
 
   const avisoRecuperado = recuperado && (
@@ -469,7 +467,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     <Card className="tarjeta-editor" padding="md">
       <div className="barra-claude">
         <Group justify="space-between" mb="xs" wrap="nowrap">
-          <Tooltip label={`Claude escribe una propuesta sobre lo que hay en el editor y tú decides si se queda. Modelo: ${modelos}. Cada propuesta cuesta ${coste}.`}>
+          <Tooltip label={`Claude escribe una propuesta sobre lo que hay en el editor y tú decides si se queda. Modelo: ${config.texto.modelos || "Claude"}. Cada propuesta cuesta ${coste}.`}>
             <Text fw={600} size="sm">Mejorar con Claude</Text>
           </Tooltip>
           <Popover width={340} position="bottom-end" shadow="md" opened={ajustesAbiertos} onChange={setAjustesAbiertos} trapFocus>

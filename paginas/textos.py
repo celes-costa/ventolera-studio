@@ -34,11 +34,7 @@ if _rango:
 else:
     COSTE_ORIENTATIVO = "menos de 0,01 USD"
 # Qué modelo hace qué, para decirlo en la pantalla.
-if config.MODELO_CORREGIR != config.MODELO_TEXTO:
-    MODELOS_USADOS = (f"Corregir usa {costes.nombre_modelo_texto(config.MODELO_CORREGIR)}; "
-                      f"el resto, {costes.nombre_modelo_texto(config.MODELO_TEXTO)}")
-else:
-    MODELOS_USADOS = f"Usa {costes.nombre_modelo_texto(config.MODELO_TEXTO)}"
+MODELOS_USADOS = "Usa " + costes.modelos_usados(config.modelo_texto, textos.OPERACIONES)
 
 
 @st.dialog("Nuevo texto")
