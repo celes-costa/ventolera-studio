@@ -2,6 +2,7 @@
 
 import pytest
 
+from scripts import bateria_textos
 from ventolera import config, costes, textos
 
 AUTOR = {"usuario": "pablo", "nombre": "Pablo (redacción)"}
@@ -191,8 +192,39 @@ def test_resumir_pide_un_numero_de_palabras():
     assert textos.limite_palabras_resumen("dos palabras") == 12
 
 
-def test_corregir_va_con_sonnet_y_el_resto_con_haiku():
+def test_datos_a_conservar_llevan_su_unidad():
+    assert textos.datos_a_conservar(ORIGINAL) == [
+        "2,95 €", "1 litro", "01/07/2026", "31/08/2026", "15 %"]
+    assert textos.datos_a_conservar("De 18:30 a 20:00, el 1 de febrero de 2027, 250 g.") == [
+        "18:30", "20:00", "1 de febrero de 2027", "250 g"]
+    # Sin la palabra de detrás cuando no dice qué se cuenta.
+    assert textos.datos_a_conservar("La cosecha 2024 con 12 meses") == ["2024", "12 meses"]
+    assert textos.datos_a_conservar("Inglés B2, 60 horas") == ["B2", "60 horas"]
+
+
+def test_resumir_da_la_lista_de_datos_y_las_demas_operaciones_no():
+    def mensaje(texto, operacion):
+        return textos.construir_peticion(texto, operacion)["messages"][0]["content"][0]["text"]
+    assert "2,95 €; 1 litro; 01/07/2026; 31/08/2026; 15 %" in mensaje(ORIGINAL, "resumir")
+    assert "tienen que aparecer" not in mensaje(ORIGINAL, "corregir")
+    con_marca = textos.construir_peticion(ORIGINAL, "resumir", marcas=["Ventolera", "Otra", "Ventolera"])
+    texto_enviado = con_marca["messages"][0]["content"][0]["text"]
+    assert "completas: Ventolera; 2,95 €" in texto_enviado and "Otra" not in texto_enviado
+    assert "tienen que aparecer" not in mensaje("Un texto sin ninguna cifra.", "resumir")
+
+
+def test_la_lista_cubre_todo_lo_que_comprueba_r5():
+    # Si datos_clave exige un dato, la lista que recibe Claude tiene que llevarlo.
+    for caso in bateria_textos.CASOS:
+        lista = " ".join(textos.datos_a_conservar(caso["texto"]))
+        assert set(textos.datos_clave(caso["texto"])) <= set(textos.datos_clave(lista))
+
+
+def test_corregir_y_resumir_van_con_sonnet_y_el_resto_con_haiku():
     assert textos.construir_peticion(ORIGINAL, "corregir")["modelId"] == config.MODELO_CORREGIR
-    assert textos.construir_peticion(ORIGINAL, "resumir")["modelId"] == config.MODELO_TEXTO
+    assert textos.construir_peticion(ORIGINAL, "resumir")["modelId"] == config.MODELO_RESUMIR
+    assert textos.construir_peticion(ORIGINAL, "expandir")["modelId"] == config.MODELO_TEXTO
+    assert costes.modelos_usados(config.modelo_texto, textos.OPERACIONES) == (
+        "Claude Sonnet 4.6 para resumir y corregir; Claude Haiku 4.5 para expandir y variaciones")
     minimo, maximo = costes.rango_coste_texto(config.modelo_texto)
     assert 0 < minimo < maximo < 0.01

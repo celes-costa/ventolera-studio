@@ -445,9 +445,6 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     );
   }
 
-  const modelos = config.texto.modelo_corregir && config.texto.modelo_corregir !== config.texto.modelo
-    ? `${config.texto.modelo}; para corregir, ${config.texto.modelo_corregir}`
-    : config.texto.modelo;
   const coste = config.texto.coste_min != null ? `entre ${formatoUsd(config.texto.coste_min)} y ${formatoUsd(config.texto.coste_max)}` : "unos céntimos";
 
   const avisoRecuperado = recuperado && (
@@ -469,7 +466,7 @@ function Editor({ pieza, avisos = [], alGuardar, setConflicto, peticion = null, 
     <Card className="tarjeta-editor" padding="md">
       <div className="barra-claude">
         <Group justify="space-between" mb="xs" wrap="nowrap">
-          <Tooltip label={`Claude escribe una propuesta sobre lo que hay en el editor y tú decides si se queda. Modelo: ${modelos}. Cada propuesta cuesta ${coste}.`}>
+          <Tooltip label={`Claude escribe una propuesta sobre lo que hay en el editor y tú decides si se queda. Modelo: ${config.texto.modelos || "Claude"}. Cada propuesta cuesta ${coste}.`}>
             <Text fw={600} size="sm">Mejorar con Claude</Text>
           </Tooltip>
           <Popover width={340} position="bottom-end" shadow="md" opened={ajustesAbiertos} onChange={setAjustesAbiertos} trapFocus>
