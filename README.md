@@ -203,7 +203,7 @@ Con la combinación elegida (Sonnet para corregir y resumir) una edición cuesta
 
 ## Revisión y aprobación (bloque 3)
 
-Antes de diseñarlo revisamos cómo lo resuelven cinco herramientas del sector en sus páginas oficiales (Adobe GenStudio for Performance Marketing, Canva, Jasper, Frame.io y Filestage) para copiar patrones de uso, no su aspecto. La comparativa y la propuesta, validadas por Crash el 19/12, están en [este documento](https://claude.ai/artifact/3oCwcFXrvYdzkZEiFJT1eK).
+Antes de diseñarlo revisamos cómo lo resuelven cinco herramientas del sector en sus páginas oficiales (Adobe GenStudio for Performance Marketing, Canva, Jasper, Frame.io y Filestage) para copiar patrones de uso, no su aspecto.
 
 ```
 borrador ──enviar (autor)──> en revisión ──aprobar (aprobador)──> aprobado ──> Descargar para publicar
